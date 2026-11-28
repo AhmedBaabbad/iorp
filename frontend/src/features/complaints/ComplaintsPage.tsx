@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { PageFrame } from '@/components/layout/page-frame';
 import { PermissionGuard } from '@/components/PermissionGuard';
 import { Pagination } from '@/components/pagination/Pagination';
+import { SortChoice } from "@/components/pagination/SortChoice";
 import { UnitSelect } from '@/components/forms/UnitSelect';
 import { usePermission } from '@/features/auth/permission-hooks';
 import { RecordReportButton } from '@/features/reports/RecordReportButton';
@@ -109,6 +110,7 @@ export function ComplaintsList() {
     </div>
     {summary && <div className={s.grid}>{SUMMARY.map(k => <div className={s.panel} key={k}><span className={s.muted}>{t(`summary.${k}`)}</span><div className={s.metric}>{summary[k]}</div></div>)}</div>}
     <div className={s.toolbar}>
+      <SortChoice sort={list.sort} onSort={list.setSort} />
       <input aria-label={t('search')} placeholder={t('searchPlaceholder')} value={list.filters.search} onChange={e => list.setFilter('search', e.target.value)} />
       <select aria-label={t('fields.status')} value={list.filters.status} onChange={e => list.setFilter('status', e.target.value)}>
         <option value="">{t('allStatuses')}</option>{STATUSES.map(k => <option key={k} value={k}>{t(`statuses.${k}`)}</option>)}

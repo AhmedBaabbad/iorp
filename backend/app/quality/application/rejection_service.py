@@ -10,7 +10,7 @@ from sqlalchemy import and_, func, or_, select
 
 from app.core.interfaces.reference_lists import unknown_list_values
 from app.core.interfaces import approvals
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.interfaces.order_close_guards import Blocker
 from app.core.utils import utc_now
 from app.quality.domain import rules
@@ -62,7 +62,7 @@ class QualityRejectionService:
             query = query.where(QualityRejection.rejection_date <= date_to)
         if search:
             query = query.where(QualityRejection.rejection_code.icontains(search, autoescape=True))
-        return paginate(self.db, query.order_by(QualityRejection.rejection_date.desc(), QualityRejection.created_at.desc(), QualityRejection.id.desc()), params)
+        return paginate(self.db, query.order_by(*newest_first(QualityRejection, QualityRejection.rejection_date, params.sort)), params)
 
     def views(self, rejections, can, *, detail=False) -> list[dict]:
         orders = self.production.numbers([r.production_order_id for r in rejections])

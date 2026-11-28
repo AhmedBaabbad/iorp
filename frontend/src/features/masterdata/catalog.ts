@@ -88,6 +88,18 @@ export function useListName(list: ListName, fallback?: (key: string) => string |
   };
 }
 
+/** A value a record keeps as the canonical text of a reference-list item (its English name, ReferenceTextSelect: a
+ * downtime or waste reason, a skill) as people read it: the item's name in the screen's language, else the stored text. */
+export function useReferenceText(list: ListName): (stored: string | null | undefined) => string {
+  const locale = useLocale();
+  const all = useListItems(list);
+  return (stored) => {
+    if (!stored) return "—";
+    const found = all?.find(i => i.name_en === stored || i.name_ar === stored);
+    return found ? localName(found, locale) : stored;
+  };
+}
+
 /** All the organization's products (active and not), or null while loading. */
 export function useProducts(): Product[] | null {
   const [value, setValue] = useState<Product[] | null>(products?.value ?? null);

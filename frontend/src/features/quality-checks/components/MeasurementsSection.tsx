@@ -15,6 +15,7 @@ import { Q } from "@/lib/quality-permissions";
 import { applyPlan, getPlanCandidates, recordMeasurement } from "../api/quality-checks-api";
 import type { Measurement, PlanCandidate, QualityCheckData } from "../types";
 import { qualityErrorMessage } from "./quality-errors";
+import { useProductName } from "@/features/masterdata";
 
 const VERDICT_CLASS = { pass: s.green, fail: s.urgent, recorded: s.blue, pending: "" } as const;
 
@@ -51,6 +52,7 @@ export function MeasurementsSection({ check, onChange }: { check: QualityCheckDa
   const t = useTranslations("quality.measurements");
   const errors = useTranslations("quality.errors");
   const ar = useLocale() === "ar";
+  const productName = useProductName();
   const canReadSpecs = usePermission(Q.SPECS_READ);
   const editable = check.actions.includes("measure");
   const [candidates, setCandidates] = useState<PlanCandidate[] | null>(null);
@@ -108,7 +110,7 @@ export function MeasurementsSection({ check, onChange }: { check: QualityCheckDa
           <button type="button" className={`${s.button} ${s.primary}`} disabled={busy || !choice || !valuesReady}
             onClick={() => void run(() => applyPlan(check.id, choice, Object.fromEntries(missing.map(k => [k, typeof numericSpecOrText(lotValues[k], true) === "number" ? normalizeReading(lotValues[k]) : numericSpecOrText(lotValues[k], true)]))))}>{t("applyPlan")}</button>
         </div>
-        {chosen && !chosen.matches_product && <p className={s.muted} style={{ margin: "8px 0 0" }}>{t("otherProductHint", { product: chosen.product_type })}</p>}
+        {chosen && !chosen.matches_product && <p className={s.muted} style={{ margin: "8px 0 0" }}>{t("otherProductHint", { product: productName(chosen.product_type) })}</p>}
         {missing.length > 0 && <p className={s.muted} style={{ margin: "8px 0 0" }}>{t("missingValuesHint")}</p>}
       </>)}
     {planned && <MeasurementTable check={check} ar={ar} editable={editable} busy={busy} setBusy={setBusy} setError={setError} onChange={onChange}

@@ -11,7 +11,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.db import Base
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.interfaces.activity_log import get_registered_activity_logger
 from app.production.domain import waste_rules as rules
 from app.production.domain.enums import ProductionOrderStatus as S, WasteCategory
@@ -183,9 +183,10 @@ class WasteService:
 
     def list(self, params, **filters):
         """One page of records and the total matching the filters (ARCH-PAGE-001)."""
-        return paginate(self.db, self.query(**filters), params)
+        return paginate(self.db, self.query(**filters, sort=params.sort), params)
 
-    def query(self, production_order_id=None, production_run_id=None, work_center_id=None, waste_category=None, date_from=None, date_to=None):
+    def query(self, production_order_id=None, production_run_id=None, work_center_id=None, waste_category=None, date_from=None, date_to=None,
+              sort="newest"):
         query = select(WasteRecord).where(WasteRecord.organization_id == self.org_id)
         for column, value in ((WasteRecord.production_order_id, production_order_id), (WasteRecord.production_run_id, production_run_id),
                               (WasteRecord.work_center_id, work_center_id)):
@@ -200,7 +201,7 @@ class WasteService:
             query = query.where(WasteRecord.waste_date >= date_from)
         if date_to is not None:
             query = query.where(WasteRecord.waste_date <= date_to)
-        return query.order_by(WasteRecord.waste_date.desc(), WasteRecord.created_at.desc(), WasteRecord.id.desc())
+        return query.order_by(*newest_first(WasteRecord, WasteRecord.waste_date, sort))
 
     def labels(self, records, can: PermissionCheck):
         """Display labels and allowed actions for a page of records, in a fixed number of queries."""

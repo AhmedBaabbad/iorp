@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useReferenceText } from "@/features/masterdata";
 import { useUnitSymbol } from "../unit-symbol";
 import { deleteWasteRecord, getWasteRecordById } from "../api";
 import type { WasteRecordData } from "../types";
@@ -20,6 +21,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 export function WasteRecordDetail({ recordId }: { recordId: string }) {
   const t = useTranslations("production.wasteRecords");
+  const reasonName = useReferenceText("waste_reason");
   const orderStatus = useTranslations("enums.productionOrder.status");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
@@ -74,7 +76,7 @@ export function WasteRecordDetail({ recordId }: { recordId: string }) {
         <Item label={t("fields.wasteDate")}>{fmt.date(record.waste_date)}</Item>
         <Item label={t("fields.workCenter")}>{labels?.work_center_name ?? "—"}</Item>
         <Item label={t("fields.run")}>{labels?.run_date ? fmt.date(labels.run_date) : "—"}</Item>
-        <Item label={t("fields.reasonCode")}>{record.reason_code ?? "—"}</Item>
+        <Item label={t("fields.reasonCode")}>{reasonName(record.reason_code)}</Item>
         <Item label={t("fields.recordedBy")}>{labels?.created_by_name ?? "—"}</Item>
         <Item label={t("fields.createdAt")}>{fmt.dateTime(record.created_at)}</Item>
       </dl>

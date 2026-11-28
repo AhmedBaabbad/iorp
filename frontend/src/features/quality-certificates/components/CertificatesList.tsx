@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { Pagination } from "@/components/pagination/Pagination";
+import { SortChoice } from "@/components/pagination/SortChoice";
 import { usePagedFilters, type Page } from "@/lib/pagination";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
@@ -54,6 +55,7 @@ export function CertificatesList() {
 
   return <PageFrame title={t("listTitle")} subtitle={t("subtitle")}>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
+      <SortChoice sort={paged.sort} onSort={paged.setSort} />
       <label className={s.field}>{t("search")}<input type="search" value={search} placeholder={t("searchPlaceholder")} onChange={e => setSearch(e.target.value)} /></label>
       <label className={s.field}>{t("fields.status")}
         <select value={status} onChange={e => setStatus(e.target.value as CertificateStatus | "")}>

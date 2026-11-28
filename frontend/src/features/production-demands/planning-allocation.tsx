@@ -14,6 +14,8 @@ import { ArrangementTable, type ArrangedLine } from "./arrangement-table";
 import { ExistingOrderDialog } from "./existing-order-dialog";
 import s from "./demands.module.css";
 import { P } from "@/lib/production-permissions";
+import { useUnitLabel } from "@/components/UnitLabel";
+import { useProductName } from "@/features/masterdata";
 
 // Integer thousandths avoid floating-point drift when summing decimal quantities.
 function milli(value: string): bigint | null {
@@ -32,6 +34,8 @@ export function PlanningAllocation({ demands, busy, onRefresh }: { demands: Dema
   const p = useTranslations("production.productionOrders");
   const common = useTranslations("common");
   const messages=useTranslations("messages");
+  const unitText = useUnitLabel();
+  const productName = useProductName();
   const errorText=(code:string)=>code==="UNIT_UNKNOWN"?messages("validation.unitUnknown"):t(code);
   const canAllocate = usePermission(P.PLANNING_ALLOCATE);
   const canCreate = usePermission(P.ORDERS_CREATE);
@@ -100,11 +104,11 @@ export function PlanningAllocation({ demands, busy, onRefresh }: { demands: Dema
     <div className={s.tableWrap}><table className={s.table}><thead><tr><th>{t("select")}</th><th>{d("customer")}</th><th>{d("demandNumber")}</th><th>{d("lineNo")}</th><th>{d("productType")}</th><th>{d("specifications")}</th><th>{t("required")}</th><th>{t("allocated")}</th><th>{t("remaining")}</th><th>{t("quantity")}</th></tr></thead>
       <tbody>{demands.flatMap(demand => demand.items.map(item => { const id = item.id!; return <tr key={id}>
         <td><input type="checkbox" aria-label={`${t("select")} ${demand.demand_number} ${item.line_no}`} disabled={busy || sending || Number(item.remaining_quantity) <= 0 || !item.product_type} checked={!!selected[id]} onChange={e => setSelected(old => { const next = { ...old }; if (e.target.checked) next[id] = { demand, item, quantity: item.remaining_quantity ?? "0" }; else delete next[id]; return next; })} /></td>
-        <td>{customerDisplayName(demand.customer, locale)}</td><td>{demand.demand_number}</td><td>{item.line_no}</td><td>{item.product_type || <span role="alert">{t("missingProductType")}</span>}</td><td><Specs value={item.target_spec_json} /></td><td>{item.required_quantity} {item.unit}</td><td>{item.allocated_quantity} {item.unit}</td><td>{item.remaining_quantity} {item.unit}</td>
+        <td>{customerDisplayName(demand.customer, locale)}</td><td>{demand.demand_number}</td><td>{item.line_no}</td><td>{item.product_type ? productName(item.product_type) : <span role="alert">{t("missingProductType")}</span>}</td><td><Specs value={item.target_spec_json} /></td><td>{item.required_quantity} {unitText(item.unit)}</td><td>{item.allocated_quantity} {unitText(item.unit)}</td><td>{item.remaining_quantity} {unitText(item.unit)}</td>
         <td>{selected[id] && <input aria-label={`${t("quantity")} ${demand.demand_number} ${item.line_no}`} type="number" min="0.001" max={item.remaining_quantity} step="0.001" value={selected[id].quantity} disabled={sending} onChange={e => setSelected(old => ({ ...old, [id]: { ...old[id], quantity: e.target.value } }))} />}</td>
       </tr>; }))}</tbody></table></div>
     {rows.length > 0 && <div className={s.panel} style={{ position: "sticky", bottom: 0, zIndex: 2 }}>
-      <p>{t("selected", { count: rows.length })} · {t("total")}: {total} {compatible ? base?.unit : ""}</p>
+      <p>{t("selected", { count: rows.length })} · {t("total")}: {total} {compatible ? unitText(base?.unit) : ""}</p>
       {!compatible && <p role="alert">{t("incompatible")}</p>}{missingProductType && <p role="alert">{t("missingProductType")}</p>}{!missingProductType && !valid && <p role="alert">{t("invalid")}</p>}
       <div className={s.actions}><button className={s.button} disabled={sending} onClick={() => setSelected({})}>{t("clear")}</button>{rows.length === 1 && <button className={s.button} disabled={!valid || busy || sending} onClick={() => setToExisting(true)}>{t("addToExisting")}</button>}
         {canCreate && <button className={`${s.button} ${s.primary}`} disabled={!compatible || !valid || busy || sending} onClick={() => setReview(true)}>{t("create")}</button>}</div>
@@ -113,7 +117,7 @@ export function PlanningAllocation({ demands, busy, onRefresh }: { demands: Dema
     {toExisting && rows.length === 1 && <ExistingOrderDialog item={rows[0].item} quantity={rows[0].quantity} onClose={() => setToExisting(false)} />}
     <dialog ref={dialog} onCancel={() => setReview(false)} className={s.panel} aria-labelledby="allocation-review-title" style={{ width: "min(850px, 90vw)", maxHeight: "85vh", overflow: "auto" }}>
       <h2 id="allocation-review-title">{t("review")}</h2>
-      <p>{d("productType")}: <strong>{base?.product_type}</strong> · {t("total")}: <strong>{total} {base?.unit}</strong> · {t("lineCount", { count: arranged.length })}</p>
+      <p>{d("productType")}: <strong>{productName(base?.product_type)}</strong> · {t("total")}: <strong>{total} {unitText(base?.unit)}</strong> · {t("lineCount", { count: arranged.length })}</p>
       <h3>{t("arrangement")}</h3><p className={s.muted}>{t("arrangementHint")}</p>
       {previewError && <p role="alert" className={s.error}>{errorText(previewError)}</p>}
       {!valid && <p role="alert">{t("invalid")}</p>}

@@ -70,7 +70,7 @@ export function OrdersList() {
 
   return <PageFrame title={t("orders.title")} subtitle={t("orders.subtitle")}
     action={canCreate ? <Link href="/purchase-orders/new" className={`${s.button} ${s.primary}`}>{t("orders.new")}</Link> : undefined}>
-    <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("search")} onClear={page.clear} hasFilters={page.hasFilters}/>
+    <ListToolbar sort={page.sort} onSort={page.setSort} search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("search")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
       <label className={s.field}>{t("fields.status")}
         <select value={filters.status} onChange={e => set("status", e.target.value)}>

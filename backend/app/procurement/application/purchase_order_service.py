@@ -5,7 +5,7 @@ receipts made against the order's lines; ReceiptService calls refresh_received()
 Every write records the procurement history and the activity log.
 """
 from __future__ import annotations
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 
 from decimal import Decimal
 
@@ -70,7 +70,7 @@ class PurchaseOrderService:
             items = select(PurchaseOrderLine.order_id).where(like(PurchaseOrderLine.description))
             query = query.where(or_(like(PurchaseOrder.po_number), like(PurchaseOrder.supplier_name), like(PurchaseOrder.supplier_quote_ref),
                                     like(PurchaseOrder.subject), PurchaseOrder.id.in_(items)))
-        query = query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.created_at.desc(), PurchaseOrder.id.desc())
+        query = query.order_by(*newest_first(PurchaseOrder, PurchaseOrder.order_date, page.sort if page is not None else "newest"))
         return paginate(self.db, query, page) if page is not None else list(self.db.scalars(query.limit(limit)))
 
     def views(self, orders, can, detail=False) -> list[dict]:

@@ -3,16 +3,20 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import type { ListSort } from "@/lib/pagination";
 import { sharedStyles } from "@/styles/shared-styles";
+
+import { SortChoice } from "./SortChoice";
 
 /**
  * Search and a status filter above a paged list (ARCH-PAGE-001). Typing searches the server after a short pause; a new
- * search or filter goes back to page 1 (the caller's useListQuery does that).
+ * search or filter goes back to page 1 (the caller's useListQuery does that). A list of dated records also offers its
+ * order (`sort`/`onSort`: newest added, or newest by date).
  */
-export function ListToolbar({ search, onSearch, searchHint, status, onStatus, statuses, statusLabel, onClear, hasFilters }: {
+export function ListToolbar({ search, onSearch, searchHint, status, onStatus, statuses, statusLabel, onClear, hasFilters, sort, onSort }: {
   search: string; onSearch: (value: string) => void; searchHint: string;
   status?: string; onStatus?: (value: string) => void; statuses?: { value: string; label: string }[]; statusLabel?: string;
-  onClear: () => void; hasFilters?:boolean;
+  onClear: () => void; hasFilters?:boolean; sort?: ListSort; onSort?: (value: ListSort) => void;
 }) {
   const t = useTranslations("common.listFilters");
   const [text, setText] = useState(search);
@@ -39,6 +43,7 @@ export function ListToolbar({ search, onSearch, searchHint, status, onStatus, st
           </select>
         </label>
       ) : null}
+      {sort && onSort ? <SortChoice sort={sort} onSort={onSort} /> : null}
       {filtered ? <button type="button" style={sharedStyles.secondaryButton} onClick={() => { setText(""); onClear(); }}>{t("clear")}</button> : null}
     </section>
   );

@@ -15,7 +15,7 @@ from app.core.interfaces import approvals
 from app.core.authorization.scope_resolver import resolve_effective_scope
 from app.core.interfaces.authorization_policy import AccessScope
 from app.core.interfaces.product_catalog import products
-from app.core.pagination import page_of, paginate
+from app.core.pagination import newest_first, page_of, paginate
 from app.core.units import UNITS
 from app.core.utils import utc_now
 from app.core import files
@@ -364,7 +364,7 @@ class ComplaintService:
         return row
 
     # ── reads ─────────────────────────────────────────────────────────────────────────────────────
-    def filtered(self, search='', status=None, customer_id=None, department=None, overdue=False):
+    def filtered(self, search='', status=None, customer_id=None, department=None, overdue=False, sort='newest'):
         q = self.query()
         if search:
             q = q.where(or_(Complaint.number.icontains(search, autoescape=True), Complaint.title.icontains(search, autoescape=True)))
@@ -373,10 +373,10 @@ class ComplaintService:
                 q = q.where(col == value)
         if overdue:
             q = q.where(Complaint.due_date < organization_today(self.db, self.org), Complaint.status.not_in(ACTIVE_FILTER_EXCLUDED))
-        return q.order_by(Complaint.created_at.desc(), Complaint.id.desc())
+        return q.order_by(*newest_first(Complaint, Complaint.received_date, sort))
 
     def list(self, params, can, **filters):
-        rows, total = paginate(self.db, self.filtered(**filters), params)
+        rows, total = paginate(self.db, self.filtered(**filters, sort=params.sort), params)
         return page_of(self.views(rows, can, detail=False), total, params)
 
     def summary(self, customer_id=None, department=None):

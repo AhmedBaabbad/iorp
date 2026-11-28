@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.interfaces import approvals
 from app.core.units import to_kilograms
 from app.core.utils import utc_now
@@ -89,7 +89,7 @@ class ReturnService:
             notes = select(Shipment.id).where(Shipment.organization_id == self.org, Shipment.shipment_no.icontains(search, autoescape=True))
             query = query.where(ShipmentReturn.return_no.icontains(search, autoescape=True) | ShipmentReturn.customer_name.icontains(search, autoescape=True)
                                 | ShipmentReturn.customer_reference.icontains(search, autoescape=True) | ShipmentReturn.shipment_id.in_(notes))
-        query = query.order_by(ShipmentReturn.created_at.desc(), ShipmentReturn.id.desc())
+        query = query.order_by(*newest_first(ShipmentReturn, ShipmentReturn.requested_at, page.sort if page is not None else "newest"))
         if page is not None:
             return paginate(self.db, query, page)
         return list(self.db.scalars(query.limit(limit)))

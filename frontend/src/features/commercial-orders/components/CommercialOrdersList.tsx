@@ -295,7 +295,7 @@ export function CommercialOrdersList() {
           </Link></PermissionGuard>
         }
       >
-        <ListToolbar search={list.filters.search} onSearch={(v) => list.setFilter("search", v)} searchHint={t("searchHint")}
+        <ListToolbar sort={list.sort} onSort={list.setSort} search={list.filters.search} onSearch={(v) => list.setFilter("search", v)} searchHint={t("searchHint")}
           status={list.filters.status} onStatus={(v) => list.setFilter("status", v)} statusLabel={t("fields.status")}
           statuses={["draft", "confirmed", "cancelled"].map((value) => ({ value, label: tStatus(value) }))} onClear={list.clearFilters} />
 

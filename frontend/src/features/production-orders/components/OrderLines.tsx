@@ -89,7 +89,7 @@ export function OrderLines({ order, onChanged }: { order: ProductionOrderData; o
         const changed = value !== a.allocated_quantity;
         return <span className={s.actions}>
           <input aria-label={`${t("quantity")} ${a.demand_number} ${a.demand_item_line_no}`} type="number" min="0.001" step="0.001" value={value} disabled={busy}
-            onChange={e => setDrafts(old => ({ ...old, [a.key]: e.target.value }))} /> {line.unit}
+            onChange={e => setDrafts(old => ({ ...old, [a.key]: e.target.value }))} /> {unitText(line.unit)}
           {changed && <button type="button" className={`${s.button} ${s.primary}`} disabled={busy || !QUANTITY.test(value) || Number(value) <= 0}
             onClick={() => run(() => changeAllocationQuantity(a.key, value))}>{t("saveQuantity")}</button>}
         </span>;

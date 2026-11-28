@@ -58,10 +58,10 @@ def test_filters_sort_and_pages_together(env):
         waste(env, po, day, category="changeover")
     waste(env, po, "2026-10-06", category="other")
     waste(env, other, "2026-10-07", category="changeover")
-    first = env.client.get(WASTE, params={"production_order_id": po["id"], "waste_category": "changeover", "page_size": 2}).json()
-    second = env.client.get(WASTE, params={"production_order_id": po["id"], "waste_category": "changeover", "page_size": 2, "page": 2}).json()
+    first = env.client.get(WASTE, params={"production_order_id": po["id"], "waste_category": "changeover", "page_size": 2, "sort": "date"}).json()
+    second = env.client.get(WASTE, params={"production_order_id": po["id"], "waste_category": "changeover", "page_size": 2, "page": 2, "sort": "date"}).json()
     assert first["total"] == 5 and first["pages"] == 3
-    # Newest first, filtered before the page is cut.
+    # Newest date first, filtered before the page is cut.
     assert [r["waste_date"] for r in first["items"] + second["items"]] == ["2026-10-05", "2026-10-04", "2026-10-03", "2026-10-02"]
 
 
@@ -107,3 +107,21 @@ def test_unresolved_rejections_are_counted_on_the_server(q):
     q.client.post(f"{REJECTIONS}/{rid}/decide", json=dict(disposition="scrap"))
     count = lambda **f: q.client.get(REJECTIONS, params=dict(production_order_id=po["id"], page_size=1, **f)).json()["total"]  # noqa: E731
     assert count() == 2 and count(unresolved=True) == 1
+
+
+def test_lists_open_newest_added_first_and_can_be_read_newest_date_first(env):
+    """Every list opens with the newest added at the top; `sort=date` reads it by the record's own date instead."""
+    po = env.order()
+    added = [waste(env, po, day) for day in ("2026-10-03", "2026-10-01", "2026-10-02")]
+    newest = env.client.get(WASTE, params={"production_order_id": po["id"]}).json()["items"]
+    assert [r["id"] for r in newest] == added[::-1]
+    by_date = env.client.get(WASTE, params={"production_order_id": po["id"], "sort": "date"}).json()["items"]
+    assert [r["waste_date"] for r in by_date] == ["2026-10-03", "2026-10-02", "2026-10-01"]
+    assert env.client.get(WASTE, params={"sort": "name"}).status_code == 422
+
+
+def test_production_orders_open_newest_added_first(env):
+    orders = [env.order() for _ in range(3)]
+    listed = env.client.get(ORDERS).json()["items"]
+    assert [o["id"] for o in listed] == [o["id"] for o in orders[::-1]]
+    assert env.client.get(ORDERS, params={"sort": "date"}).status_code == 200

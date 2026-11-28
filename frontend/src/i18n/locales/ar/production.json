@@ -896,7 +896,36 @@
       "ended": "منتهي"
     },
     "noMembers": "لا يوجد أعضاء بعد",
-    "unnamed": "بدون اسم"
+    "unnamed": "بدون اسم",
+    "errors": {
+      "WORKER_INACTIVE": "العامل غير نشط.",
+      "WORKER_ON_OVERLAPPING_ROSTER": "العامل مسجَّل في فريق آخر بفترة متداخلة؛ أغلق ذلك الفريق أو استبدله أولًا.",
+      "ROSTER_PERIOD_OVERLAP": "لا يمكن أن تتداخل فترات الفرق في الوردية نفسها؛ استبدل الفريق الحالي.",
+      "DUPLICATE_ROSTER_MEMBER": "العامل مضاف إلى الفريق مسبقًا.",
+      "REPLACEMENT_SHIFT_MISMATCH": "الفريق البديل يجب أن يكون على الوردية نفسها؛ أنشئ فريقًا مستقلًا للوردية الأخرى.",
+      "REPLACEMENT_START_INVALID": "يجب أن يبدأ الفريق البديل اليوم أو بعده، وبعد بداية الفريق السابق.",
+      "REPLACEMENT_EXTENDS_CLOSED": "لا يمكن للفريق البديل أن يمدّد فترة مغلقة سابقة.",
+      "ROSTER_REFERENCED_BY_RUN": "هذه الفترة مستخدمة في تشغيل لاحق.",
+      "ROSTER_HISTORY_LOCKED": "لا يمكن تعديل فترة فريق سابقة.",
+      "ROSTER_CLOSE_CANNOT_EXTEND": "الإغلاق لا يمدّد فترة الفريق.",
+      "ROSTER_TEAM_LOCKED": "هذا الفريق مستخدم في تشغيل إنتاج أو مغلق؛ أنشئ فريقًا بديلًا لتغييره.",
+      "RUN_ORDER_STATUS_INVALID": "التشغيل متاح فقط لأوامر الإنتاج المسودة أو المُصدرة أو قيد التنفيذ.",
+      "RUN_ROSTER_SHIFT_MISMATCH": "الفريق والوردية غير متطابقين.",
+      "RUN_ROSTER_NOT_EFFECTIVE": "الفريق غير ساري في تاريخ التشغيل.",
+      "RUN_TERMINAL": "التشغيل منتهٍ ولا يمكن تعديله.",
+      "PARTICIPATION_RUN_NOT_STARTED": "أوقات المشاركة تُسجَّل بعد بدء التشغيل.",
+      "PARTICIPATION_BEFORE_RUN_START": "لا يمكن أن تبدأ المشاركة قبل بدء التشغيل.",
+      "PARTICIPATION_WINDOW_INVALID": "وقت المشاركة غير صحيح.",
+      "DUPLICATE_RUN_MEMBER": "العامل مضاف إلى التشغيل مسبقًا.",
+      "PARTICIPATION_OVERLAP": "المشاركة تتداخل مع مشاركة سابقة لهذا العامل.",
+      "PARTICIPATION_IDENTITY_LOCKED": "لا يمكن تغيير العامل في مشاركة مسجَّلة.",
+      "PARTICIPATION_END_INSTEAD": "بعد البدء أنهِ المشاركة بدل حذفها.",
+      "LOAD_ROSTER_NOT_ALLOWED": "تحميل الفريق متاح فقط لتشغيل مخطَّط مرتبط بفريق.",
+      "RUN_STATUS_TRANSITION_INVALID": "لا يمكن نقل التشغيل إلى هذه الحالة.",
+      "EXECUTION_CONFLICT": "السجل مرتبط بسجلات أخرى أو يتعارض معها.",
+      "EXECUTION_RULE": "تعذّر حفظ التغيير؛ راجع البيانات وحاول مرة أخرى.",
+      "request_failed": "تعذّر تنفيذ الطلب. حاول مرة أخرى."
+    }
   },
   "results": {
     "title": "النتيجة النهائية للإنتاج",

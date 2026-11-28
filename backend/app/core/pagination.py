@@ -7,7 +7,7 @@ before the page is cut, never by the browser on one page. The order always ends 
 never repeats or disappears between two pages.
 """
 from math import ceil
-from typing import Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from fastapi import Depends, Query, Request
 from pydantic import BaseModel
@@ -20,18 +20,32 @@ MAX_PAGE_SIZE = 100
 T = TypeVar("T")
 
 
+ListSort = Literal["newest", "date"]
+
+
 class PageParams(BaseModel):
     page: int = 1
     page_size: int = DEFAULT_PAGE_SIZE
+    sort: ListSort = "newest"
 
     @property
     def offset(self) -> int:
         return (self.page - 1) * self.page_size
 
 
-def page_params(page: int = Query(1, ge=1), page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)) -> PageParams:
-    """FastAPI dependency: `?page=2&page_size=50`."""
-    return PageParams(page=page, page_size=page_size)
+def page_params(page: int = Query(1, ge=1), page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+                sort: ListSort = Query("newest")) -> PageParams:
+    """FastAPI dependency: `?page=2&page_size=50&sort=date`."""
+    return PageParams(page=page, page_size=page_size, sort=sort)
+
+
+def newest_first(model: Any, document_date: Any = None, sort: ListSort = "newest") -> tuple:
+    """The order of a list of records: the newest added first, or with `sort="date"` the newest `document_date` first
+    (records without one last). Always ends with the id, so paging is stable."""
+    tail = (model.created_at.desc(), model.id.desc())
+    if sort == "date" and document_date is not None:
+        return (document_date.desc().nulls_last(), *tail)
+    return tail
 
 
 def optional_page_params(request: Request, params: PageParams = Depends(page_params)) -> PageParams | None:

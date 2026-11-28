@@ -141,14 +141,14 @@ def change_password(
     if not verify_password(payload.current_password, account.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Current password is incorrect.",
+            detail={"code": "CURRENT_PASSWORD_INCORRECT", "message": "Current password is incorrect."},
         )
     try:
         validate_password(payload.new_password, payload.password_confirmation, account.email)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail={"code": exc.code, "message": str(exc)} if hasattr(exc, "code") else str(exc)) from exc
     if verify_password(payload.new_password, account.password_hash):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must be different from current password.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail={"code": "PASSWORD_SAME_AS_CURRENT", "message": "New password must be different from current password."})
     account.password_hash = hash_password(payload.new_password)
     account.password_changed_at = datetime.now(timezone.utc)
     account.token_version += 1

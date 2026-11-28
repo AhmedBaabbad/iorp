@@ -50,7 +50,7 @@ export function ShipmentsList() {
       {canSeeReturns && <Link href="/shipment-returns" className={s.button}>{t("actions.returnsList")}</Link>}
       {canCreate && <Link href="/shipments/new" className={`${s.button} ${s.primary}`}>{t("newButton")}</Link>}
     </span>}>
-    <ListToolbar search={filters.search} onSearch={value=>page.set("search",value)} searchHint={t("filters.searchPlaceholder")} onClear={page.clear} hasFilters={page.hasFilters}/>
+    <ListToolbar sort={page.sort} onSort={page.setSort} search={filters.search} onSearch={value=>page.set("search",value)} searchHint={t("filters.searchPlaceholder")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
 
       <label className={s.field}>{t("fields.status")}

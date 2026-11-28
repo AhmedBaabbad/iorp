@@ -10,6 +10,8 @@ import { ReasonDialog } from "./reason-dialog";
 import { canReleaseFromOrder, lifecycleErrorCode, PLANNABLE_STATUSES, progress } from "./planning-lifecycle";
 import s from "./demands.module.css";
 import { P } from "@/lib/production-permissions";
+import { formatDate, formatDateTime } from "@/lib/formatters";
+import type { Locale } from "@/i18n/config";
 import {Specs} from "./shared";
 
 export function AllocationStatusBadge({ status }: { status: DemandItemAllocation["status"] }) {
@@ -26,6 +28,8 @@ export function DemandAllocations({ demand, onChanged }: { demand: Demand; onCha
   const t = useTranslations("production.allocation");
   const d = useTranslations("production.demands");
   const enums = useTranslations();
+  // Dates in the screen's language (lib/formatters, the same words as useFormatter).
+  const fmt = { date: (v: string) => formatDate(v, locale as Locale), dateTime: (v: string) => formatDateTime(v, locale as Locale) };
   const canAllocate = usePermission(P.PLANNING_ALLOCATE);
   const canRelease = usePermission(P.PLANNING_RELEASE_ALLOCATION);
   const [busy, setBusy] = useState(false);
@@ -64,8 +68,8 @@ export function DemandAllocations({ demand, onChanged }: { demand: Demand; onCha
         <td>{a.allocated_quantity} <UnitLabel value={a.unit??item.unit}/></td>
         <td><Specs value={a.target_spec_json_snapshot??null}/></td>
         <td><AllocationStatusBadge status={a.status} /></td>
-        <td>{new Date(a.created_at).toLocaleString()}</td>
-        <td>{a.released_at ? new Date(a.released_at).toLocaleString() : "—"}</td>
+        <td>{fmt.dateTime(a.created_at)}</td>
+        <td>{a.released_at ? fmt.dateTime(a.released_at) : "—"}</td>
         <td>{a.release_reason ?? "—"}</td>
         {canRelease && <td>{a.status === "active" && canReleaseFromOrder(a.production_order_status) && <button className={s.button} disabled={busy} onClick={() => { setNotice(""); setReleasing(a); }}>{t("release")}</button>}</td>}
       </tr>)}</tbody></table></div> : <p>{t("empty")}</p>}

@@ -23,7 +23,7 @@ import { createShipment, getShipment, getShippingCustomers, getShippingProductio
 import { DECIMAL, shippingErrorMessage, todayIso } from "../shipping-errors";
 import { DELIVERY_METHODS, type CustomerOption, type DeliveryMethod, type ProductionOrderOption, type ShipmentHeader, type ShipmentLineInput } from "../types";
 import { MapLink } from "@/components/MapLink";
-import { useListName } from "@/features/masterdata";
+import { useListName, useProductName } from "@/features/masterdata";
 import { ListSelect } from "@/features/masterdata";
 import { useRevealNewRow } from "@/hooks/useRevealNewRow";
 
@@ -47,6 +47,7 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const errors = useTranslations("shipping.errors");
   const messages = useTranslations("messages");
   const router = useRouter();
+  const productName = useProductName();
   const editing = Boolean(shipmentId);
   const locale = useLocale();
   const d=useTranslations("directory");
@@ -290,7 +291,7 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
               <div className={s.field}><span>{t("lineFields.net_weight")}</span><output aria-label={t("lineFields.net_weight")}><bdi dir="ltr">{lineNet(l) ? `${lineNet(l)!.value} ${unitLabel(lineNet(l)!.unit)}` : "—"}</bdi></output>
                 {l.id && !isWeightUnit(l.unit) && !l.unit_net_weight.trim() && l.legacy_weight != null && unchangedLegacyQuantity(l) && <small>{t("legacyNetHint")}</small>}</div>
               <Combobox label={t("lineFields.production_order")} value={l.production_order_id} onSearch={setOrderQuery}
-                options={orders.map(order=>({...order,name:order.number,detail:order.product_type}))} onChange={id=>setLine(i,"production_order_id",id)}/>
+                options={orders.map(order=>({...order,name:order.number,detail:productName(order.product_type)}))} onChange={id=>setLine(i,"production_order_id",id)}/>
             </div>
           </div>)}
           <div className={s.actions}>

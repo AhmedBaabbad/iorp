@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useProductName } from "@/features/masterdata";
 import { getResultsOverview } from "../api";
 import type { ResultOverviewRow } from "../types";
 import { resultErrorMessage } from "./result-errors";
@@ -24,6 +25,7 @@ export function ResultsList() {
   const common = useTranslations("common");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
+  const productName = useProductName();
   const page=useListPage<ResultOverviewRow>({status:"",search:""});
   const {params,accept}=page;
   const [rows, setRows] = useState<ResultOverviewRow[] | null>(null);
@@ -49,7 +51,7 @@ export function ResultsList() {
           <th>{t("columns.actions")}</th>
         </tr></thead>
         <tbody>{rows.flatMap(row => (row.totals.length ? row.totals : [null]).map((total, n) => <tr key={`${row.id}-${total?.unit ?? "none"}`}>
-          {n === 0 ? <td rowSpan={Math.max(row.totals.length, 1)}><strong>{row.number}</strong><div className={s.muted}>{row.product_type}</div></td> : null}
+          {n === 0 ? <td rowSpan={Math.max(row.totals.length, 1)}><strong>{row.number}</strong><div className={s.muted}>{productName(row.product_type)}</div></td> : null}
           {n === 0 ? <td rowSpan={Math.max(row.totals.length, 1)}>
             <span className={`${s.badge} ${row.status === "closed" ? "" : s.blue}`}>{orders(row.status)}</span>
             {row.status === "completed" && <div className={s.muted} style={{ marginTop: 4 }}>{row.ready_to_close ? t("list.readyToClose") : t("list.needsResult")}</div>}

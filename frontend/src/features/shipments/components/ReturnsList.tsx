@@ -42,7 +42,7 @@ export function ReturnsList() {
   const set = (field: keyof typeof EMPTY, value: string) => page.set(field,value);
 
   return <PageFrame title={t("listTitle")} subtitle={t("subtitle")} action={<Link href="/shipments" className={s.button}>{shipping("backToList")}</Link>}>
-    <ListToolbar search={filters.search} onSearch={value=>page.set("search",value)} searchHint={t("searchPlaceholder")} onClear={page.clear} hasFilters={page.hasFilters}/>
+    <ListToolbar sort={page.sort} onSort={page.setSort} search={filters.search} onSearch={value=>page.set("search",value)} searchHint={t("searchPlaceholder")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
 
       <label className={s.field}>{t("fields.kind")}

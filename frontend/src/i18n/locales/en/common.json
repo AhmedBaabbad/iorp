@@ -307,5 +307,14 @@
   "optionalDate": {
     "set": "Set a date",
     "none": "No date"
+  },
+  "referenceList": {
+    "loadFailed": "Could not load the list; check the permission to read reference lists.",
+    "loading": "Loading"
+  },
+  "listSort": {
+    "label": "Order",
+    "newest": "Newest added",
+    "date": "Newest document date"
   }
 }

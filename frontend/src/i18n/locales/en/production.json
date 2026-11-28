@@ -896,7 +896,36 @@
       "ended": "Ended"
     },
     "noMembers": "No members yet",
-    "unnamed": "Unnamed"
+    "unnamed": "Unnamed",
+    "errors": {
+      "WORKER_INACTIVE": "The worker is not active.",
+      "WORKER_ON_OVERLAPPING_ROSTER": "The worker is already on a team with an overlapping period; close or replace that team first.",
+      "ROSTER_PERIOD_OVERLAP": "Team periods on the same shift cannot overlap; replace the current team.",
+      "DUPLICATE_ROSTER_MEMBER": "The worker is already on the team.",
+      "REPLACEMENT_SHIFT_MISMATCH": "A replacement team must use the same shift; create a separate team for the other shift.",
+      "REPLACEMENT_START_INVALID": "A replacement must start today or later, and after the previous team started.",
+      "REPLACEMENT_EXTENDS_CLOSED": "A replacement cannot extend a closed earlier period.",
+      "ROSTER_REFERENCED_BY_RUN": "This period is used by a later run.",
+      "ROSTER_HISTORY_LOCKED": "An earlier team period cannot be changed.",
+      "ROSTER_CLOSE_CANNOT_EXTEND": "Closing does not extend a team's period.",
+      "ROSTER_TEAM_LOCKED": "This team is used by a production run or is closed; create a replacement team to change it.",
+      "RUN_ORDER_STATUS_INVALID": "Runs are only for draft, released or in-progress production orders.",
+      "RUN_ROSTER_SHIFT_MISMATCH": "The team and the shift do not match.",
+      "RUN_ROSTER_NOT_EFFECTIVE": "The team is not in effect on the run date.",
+      "RUN_TERMINAL": "The run has ended and cannot be changed.",
+      "PARTICIPATION_RUN_NOT_STARTED": "Participation times are recorded after the run starts.",
+      "PARTICIPATION_BEFORE_RUN_START": "Participation cannot start before the run started.",
+      "PARTICIPATION_WINDOW_INVALID": "The participation time is not valid.",
+      "DUPLICATE_RUN_MEMBER": "The worker is already on the run.",
+      "PARTICIPATION_OVERLAP": "The participation overlaps an earlier one of this worker.",
+      "PARTICIPATION_IDENTITY_LOCKED": "The worker of a recorded participation cannot be changed.",
+      "PARTICIPATION_END_INSTEAD": "After starting, end the participation instead of deleting it.",
+      "LOAD_ROSTER_NOT_ALLOWED": "A team can only be loaded on a planned run that has a team.",
+      "RUN_STATUS_TRANSITION_INVALID": "The run cannot move to this status.",
+      "EXECUTION_CONFLICT": "The record is linked to or conflicts with other records.",
+      "EXECUTION_RULE": "The change could not be saved; check the data and try again.",
+      "request_failed": "The request could not be completed. Try again."
+    }
   },
   "results": {
     "title": "Final production result",

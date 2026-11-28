@@ -4,7 +4,7 @@ Every write records the procurement history and the activity log. A supplier's r
 non-conformance reports quality raised about it (read from quality's tables).
 """
 from __future__ import annotations
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 
 from datetime import timedelta
 
@@ -224,7 +224,7 @@ class ReceiptService:
             like = lambda column: column.icontains(search, autoescape=True)  # noqa: E731
             query = query.where(or_(like(GoodsReceipt.receipt_no), like(GoodsReceipt.supplier_name), like(GoodsReceipt.supplier_delivery_no),
                                     like(GoodsReceipt.supplier_invoice_no), like(GoodsReceipt.purchase_reference), GoodsReceipt.id.in_(lots)))
-        query = query.order_by(GoodsReceipt.receipt_date.desc(), GoodsReceipt.created_at.desc(), GoodsReceipt.id.desc())
+        query = query.order_by(*newest_first(GoodsReceipt, GoodsReceipt.receipt_date, page.sort if page is not None else "newest"))
         return paginate(self.db, query, page) if page is not None else list(self.db.scalars(query.limit(limit)))
 
     def views(self, receipts, can, detail=False) -> list[dict]:

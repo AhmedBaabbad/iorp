@@ -27,7 +27,7 @@ import { lineAmounts, quoteAmounts } from "../discount";
 import { useFormatter } from "@/hooks/useFormatter";
 import { LineDescriptionFields, QuoteHeadingFields, UnitSelect } from "./QuoteLineFields";
 import { SpecEditor } from "@/components/forms/SpecEditor";
-import { ProductSelect, useBusinessSettings, useProducts } from "@/features/masterdata";
+import { ProductSelect, useBusinessSettings, useProductName, useProducts } from "@/features/masterdata";
 
 type QuoteEditValues = {
   sample_id: string;
@@ -126,6 +126,7 @@ export function QuoteEditForm() {
   // MD-001: the organization's VAT rate (a quotation keeps the rate it was written with) and its products' templates.
   const { vatRate: organizationRate } = useBusinessSettings();
   const products = useProducts();
+  const productName = useProductName();
   const [savedRate, setSavedRate] = useState<number | null>(null);
   const vatRate = savedRate ?? organizationRate;
 
@@ -365,7 +366,7 @@ export function QuoteEditForm() {
                   <option value="">{t("fields.noSample")}</option>
                   {samples.map((sample) => (
                     <option key={sample.id} value={sample.id}>
-                      {sample.sample_code} — {sample.product_type}
+                      {sample.sample_code} — {productName(sample.product_type)}
                     </option>
                   ))}
                 </RecordCombobox>

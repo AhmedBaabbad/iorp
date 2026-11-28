@@ -1,5 +1,6 @@
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
+from app.core.pagination import newest_first
 from app.production.infrastructure.models import ProductionDemand, ProductionDemandItem, ProductionDemandCounter, ProductionAllocation
 
 
@@ -74,7 +75,7 @@ class ProductionDemandRepository:
         total = self.db.scalar(select(func.count()).select_from(query.subquery()))
         if statuses:
             hidden = unfiltered - total
-        ordering = self.ordering() if planning and filters.view == "active" else (d.created_at.desc(), d.id.asc())
+        ordering = self.ordering() if planning and filters.view == "active" else newest_first(d, d.request_date, filters.sort)
         if filters.sort_by != "planning_sequence" or filters.sort_order != "asc":
             column = getattr(d, filters.sort_by)
             if filters.sort_by == "priority":

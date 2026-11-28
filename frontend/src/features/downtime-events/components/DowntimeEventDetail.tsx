@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useReferenceText } from "@/features/masterdata";
 import { closeDowntimeEvent, deleteDowntimeEvent, getDowntimeEventById } from "../api";
 import { fromLocalInput, nowLocalInput } from "../downtime-rules";
 import type { DowntimeEvent } from "../types";
@@ -20,6 +21,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 export function DowntimeEventDetail({ eventId }: { eventId: string }) {
   const t = useTranslations("production.downtimeEvents");
+  const reasonName = useReferenceText("downtime_reason");
   const orderStatus = useTranslations("enums.productionOrder.status");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
@@ -70,7 +72,7 @@ export function DowntimeEventDetail({ eventId }: { eventId: string }) {
         <Item label={t("fields.productionOrder")}>{event.production_order_id ? <Link href={`/production-orders/${event.production_order_id}`}>{labels?.order_number ?? "—"}</Link> : t("placeholders.noOrder")}</Item>
         <Item label={t("fields.orderStatus")}>{labels?.order_status ? orderStatus(labels.order_status) : "—"}</Item>
         <Item label={t("fields.run")}>{labels?.run_date ? fmt.date(labels.run_date) : "—"}</Item>
-        <Item label={t("fields.reasonCode")}>{event.reason_code ?? "—"}</Item>
+        <Item label={t("fields.reasonCode")}>{reasonName(event.reason_code)}</Item>
         <Item label={t("fields.recordedBy")}>{labels?.created_by_name ?? "—"}</Item>
         <Item label={t("fields.closedBy")}>{labels?.closed_by_name ?? "—"}</Item>
       </dl>

@@ -118,6 +118,7 @@ class QualityDefectService:
             severity=severity,
             production_order_id=production_order_id,
             defect_date=defect_date,
+            sort=params.sort,
         ), params)
 
     def get_quality_defect(

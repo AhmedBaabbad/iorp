@@ -126,7 +126,7 @@ export function QualityDefectsList({
         />
       ) : null}
 
-      <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={common("listFilters.search")} onClear={page.clear}/>
+      <ListToolbar sort={page.sort} onSort={page.setSort} search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={common("listFilters.search")} onClear={page.clear}/>
       {isLoading ? <div style={sharedStyles.state}>{t("loading")}</div> : null}
 
       {!isLoading && error ? (

@@ -9,6 +9,11 @@ export type Page<T> = { items: T[]; total: number; page: number; page_size: numb
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 
+/** A list's order (backend core/pagination.py newest_first): the newest added first (the default, not in the address), or
+ * with ?sort=date the newest by the record's own date. Kept in the address with the page and the filters. */
+export type ListSort = "newest" | "date";
+export const listSortOf = (params: { get(name: string): string | null }): ListSort => (params.get("sort") === "date" ? "date" : "newest");
+
 /**
  * A list's page, page size, search and filters, kept in the address (?page=2&search=gulf): a refresh, the back button or
  * a shared link opens the same page. Changing a filter or the search goes back to page 1.
@@ -21,6 +26,7 @@ export function useListQuery<K extends string>(filterKeys: readonly K[]) {
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const size = Number(params.get("page_size"));
   const pageSize = (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_PAGE_SIZE;
+  const sort = listSortOf(params);
   const keys = filterKeys.join("|");
   const serializedParams = params.toString();
   const filters = useMemo(
@@ -42,15 +48,16 @@ export function useListQuery<K extends string>(filterKeys: readonly K[]) {
   }, [params, pathname, router]);
 
   return {
-    page, pageSize, filters,
+    page, pageSize, filters, sort,
     setPage: (value: number) => update({ page: value }),
+    setSort: (value: ListSort) => update({ sort: value === "date" ? value : null, page: 1 }),
     setPageSize: (value: number) => update({ page_size: value, page: 1 }),
     setFilter: (key: K, value: string) => update({ [key]: value, page: 1 }),
     /** Several filters at once (e.g. a filter and an older alias of it); back to page 1. */
     setFilters: (patch: Partial<Record<K, string>>) => update({ ...patch, page: 1 }),
     clearFilters: () => update({ ...Object.fromEntries(filterKeys.map((k) => [k, null])), page: 1 }),
-    /** The query string for the API: page, page_size and the filters that are set. */
-    apiQuery: () => new URLSearchParams([["page", String(page)], ["page_size", String(pageSize)],
+    /** The query string for the API: page, page_size, the order when it is not the default, and the filters that are set. */
+    apiQuery: () => new URLSearchParams([["page", String(page)], ["page_size", String(pageSize)], ...(sort === "date" ? [["sort", sort] as [string, string]] : []),
       ...filterKeys.filter((k) => filters[k]).map((k) => [k, filters[k]] as [string, string])]).toString(),
   };
 }
@@ -81,13 +88,13 @@ export function usePagedFilters<T extends Record<string, FilterValue>>(defaults:
   };
   const alias = (name: string) => (aliasOf(name) ? { [aliasOf(name)!]: "" } : {});
   return {
-    filters, page: list.page, pageSize: list.pageSize, setPage: list.setPage, setPageSize: list.setPageSize,
+    filters, page: list.page, pageSize: list.pageSize, setPage: list.setPage, setPageSize: list.setPageSize, sort: list.sort, setSort: list.setSort,
     set: (name: keyof T & string, value: FilterValue) => list.setFilters({ [name]: encode(name, value) ?? "", ...alias(name) }),
     setMany: (patch:Partial<T>) => list.setFilters(Object.fromEntries(Object.entries(patch).filter(([,value])=>value!==undefined).flatMap(([name,value])=>[[name,encode(name,value as FilterValue)??""],...Object.entries(alias(name))]))),
     clear: () => list.clearFilters(),
     /** The filters that are set, as query values, with the page: for the API. */
     query: () => Object.fromEntries([...Object.entries(filters).filter(([, v]) => v !== "" && v !== false).map(([k, v]) => [k, String(v)]),
-      ["page", String(list.page)], ["page_size", String(list.pageSize)]]) as Record<string, string> & {page:string;page_size:string},
+      ["page", String(list.page)], ["page_size", String(list.pageSize)], ...(list.sort === "date" ? [["sort", list.sort]] : [])]) as Record<string, string> & {page:string;page_size:string},
   };
 }
 

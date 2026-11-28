@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useProductName } from "@/features/masterdata";
 import { createQualityCheck, getInspectableOrders, getInspectableSamples, getQualityCheckById, updateQualityCheck } from "../api/quality-checks-api";
 import { CHECK_TYPES, ORDER_CHECK_TYPES, type InspectableOrder, type QualityCheckData, type QualityCheckType, type SampleOption } from "../types";
 import { localDateTime, QUANTITY, qualityErrorMessage } from "./quality-errors";
@@ -99,6 +100,7 @@ export function QualityCheckForm({checkId,orderId,orderNumber,onSaved,onClose}:{
 }
 export function QualityCheckFields({editor}:{editor:ReturnType<typeof useQualityCheckEditor>}){
   const {t,types,orderStatus,busy,locked,values,set,allowedTypes,isSample,samples,editing,existing,orderRequired,orders,order,fmt,unit,orderId,reinspection}=editor;
+  const productName = useProductName();
   return <>      {locked && <p role="status" className={s.error}>{t("hints.locked")}</p>}
       <div className={s.grid}>
         <label className={s.field}>{t("fields.checkType")}
@@ -112,14 +114,14 @@ export function QualityCheckFields({editor}:{editor:ReturnType<typeof useQuality
         {isSample ? <label className={s.field}>{t("fields.sample")}
           <RecordCombobox aria-label={t("fields.sample")} required value={values.sample} disabled={busy || locked} onChange={e => set("sample", e)}>
             <option value="">{samples.length ? t("placeholders.selectSample") : t("placeholders.noSamples")}</option>
-            {samples.map(x => <option key={x.id} value={x.id}>{x.code} — {x.customer} — {x.product_type}</option>)}
+            {samples.map(x => <option key={x.id} value={x.id}>{x.code} — {x.customer} — {productName(x.product_type)}</option>)}
           </RecordCombobox>
         </label> : <>
           <label className={s.field}>{orderRequired ? t("fields.productionOrder") : t("fields.productionOrderOptional")}
             {editing ? <input readOnly value={existing?.order_number ?? "—"} />
               : <RecordCombobox aria-label={orderRequired ? t("fields.productionOrder") : t("fields.productionOrderOptional")} required={orderRequired} value={values.order} disabled={busy || Boolean(orderId)} onChange={e => set("order", e)}>
                 <option value="">{orders.length ? t("placeholders.selectOrder") : t("placeholders.noOrders")}</option>
-                {orders.map(o => <option key={o.id} value={o.id}>{o.number} — {o.product_type} ({orderStatus(o.status)})</option>)}
+                {orders.map(o => <option key={o.id} value={o.id}>{o.number} — {productName(o.product_type)} ({orderStatus(o.status)})</option>)}
               </RecordCombobox>}
           </label>
           {(order?.items.length ?? 0) > 0 && <label className={s.field}>{t("fields.lineOptional")}
