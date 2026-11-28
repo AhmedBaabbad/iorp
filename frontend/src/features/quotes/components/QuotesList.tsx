@@ -320,7 +320,7 @@ export function QuotesList() {
         </div>
       ) : null}
 
-      <ListToolbar search={list.filters.search} onSearch={(v) => list.setFilter("search", v)} searchHint={t("searchHint")}
+      <ListToolbar sort={list.sort} onSort={list.setSort} search={list.filters.search} onSearch={(v) => list.setFilter("search", v)} searchHint={t("searchHint")}
 
         status={list.filters.status} onStatus={(v) => list.setFilter("status", v)} statusLabel={t("fields.status")}
 

@@ -399,7 +399,7 @@ class ProductionOrderService:
     ) -> tuple[list[ProductionOrder], int]:
         """One page of the organization's orders and the total matching the filters (ARCH-PAGE-001)."""
         return paginate(self.db, self.production_orders.list_statement(
-            tenant.organization_id, status=status, work_center_id=work_center_id, priority=priority, search=search), params)
+            tenant.organization_id, status=status, work_center_id=work_center_id, priority=priority, search=search, sort=params.sort), params)
 
     def lookup_production_orders(self, tenant: TenantContext, search: str = "", statuses=(), ids=(), limit: int = 20) -> list[ProductionOrder]:
         """Orders for a picker: searched on the server (number or product), at most `limit`; or the given ids."""

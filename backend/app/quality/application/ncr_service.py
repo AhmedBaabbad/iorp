@@ -14,7 +14,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, or_, select
 
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core import files
 from app.core.interfaces import approvals
 from app.core.storage import InvalidAttachmentError, LocalFileStorage, compensate_new_file
@@ -71,8 +71,7 @@ class NCRService:
             query = query.where(or_(like(NonConformanceReport.report_number), like(NonConformanceReport.title),
                                     like(NonConformanceReport.reference_code), like(NonConformanceReport.supplier_name),
                                     like(NonConformanceReport.customer_name)))
-        return paginate(self.db, query.order_by(NonConformanceReport.report_date.desc(), NonConformanceReport.created_at.desc(),
-                                                NonConformanceReport.id.desc()), params)
+        return paginate(self.db, query.order_by(*newest_first(NonConformanceReport, NonConformanceReport.report_date, params.sort)), params)
 
     def _actions_of(self, report_ids) -> dict:
         out = {i: [] for i in report_ids}

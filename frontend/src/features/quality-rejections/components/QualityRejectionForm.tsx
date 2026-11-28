@@ -15,7 +15,7 @@ import { useFormatter } from "@/hooks/useFormatter";
 import { createQualityRejection, getQualityRejectionById, updateQualityRejection } from "../api/quality-rejections-api";
 import { REJECTION_REASONS, type QualityRejectionData, type RejectionReason } from "../types";
 import { RejectionDefectsPicker, type PickedDefect } from "./RejectionDefectsPicker";
-import { useClassificationChoices } from "@/features/masterdata";
+import { useClassificationChoices, useProductName } from "@/features/masterdata";
 
 type Values = { order: string; item: string; date: string; reason: RejectionReason; quantity: string; notes: string };
 
@@ -99,13 +99,14 @@ export function QualityRejectionForm({rejectionId,initialCheckId,onSaved,onClose
 }
 export function QualityRejectionFields({editor}:{editor:ReturnType<typeof useQualityRejectionEditor>}){
   const {t,orderStatus,busy,locked,values,set,source,orders,order,fmt,unit,check,inspection,picked,setPicked,affectedOk,editing,reasonChoices}=editor;
+  const productName = useProductName();
   return <>      {locked && <p role="status" className={s.error}>{t("hints.locked")}</p>}
       <div className={s.grid}>
         {source ? <label className={s.field}>{t("fields.source")}<input readOnly value={source} /></label> : <>
           <label className={s.field}>{t("fields.productionOrder")}
             <RecordCombobox aria-label={t("fields.productionOrder")} required value={values.order} disabled={busy} onChange={e => set("order", e)}>
               <option value="">{orders.length ? t("placeholders.selectOrder") : t("placeholders.noOrders")}</option>
-              {orders.map(o => <option key={o.id} value={o.id}>{o.number} — {o.product_type} ({orderStatus(o.status)})</option>)}
+              {orders.map(o => <option key={o.id} value={o.id}>{o.number} — {productName(o.product_type)} ({orderStatus(o.status)})</option>)}
             </RecordCombobox>
           </label>
           {(order?.items.length ?? 0) > 0 && <label className={s.field}>{t("fields.lineOptional")}

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { Pagination } from "@/components/pagination/Pagination";
+import { SortChoice } from "@/components/pagination/SortChoice";
 import { useListQuery, type Page } from "@/lib/pagination";
 import { getWorkCenters } from "@/features/work-centers";
 import { useFormatter } from "@/hooks/useFormatter";
@@ -142,6 +143,7 @@ export function ProductionOrdersList() {
       ) : undefined}
     >
       <section style={styles.filters} aria-label={t("filtersAria")}>
+        <SortChoice sort={list.sort} onSort={list.setSort} />
         <label style={sharedStyles.field}>
           <span style={sharedStyles.label}>{t("search")}</span>
           <input key={filters.search} type="search" style={sharedStyles.input} defaultValue={filters.search} placeholder={t("searchHint")}

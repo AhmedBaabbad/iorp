@@ -48,3 +48,26 @@ Run `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build` from `fr
   - Wrap it in a `div role="group"` with the field name, not in a `label`: a click on the field name must not untick it.
   - Required dates stay plain inputs, prefilled where a default exists.
 - **Record history shows one line per event:** what happened, who, when, and the names of the changed fields. The old→new values open under "التفاصيل".
+
+## List order
+
+- **Every list of records opens newest added first.** The backend applies `newest_first` from `core/pagination.py`, and every page ends with the id.
+- **Lists of dated records also offer "الأحدث حسب تاريخ المستند" (`?sort=date`).** Examples: quotations, orders, shipments, receipts, inspections, NCRs, waste, stops, production orders, demands.
+  - The ties then fall back to the newest added.
+  - Pass `sort`/`onSort` from `useListQuery`, `usePagedFilters` or `useListPage` to `ListToolbar`, or place `SortChoice` in the screen's own filter bar.
+  - The choice is kept in the address, and the browser remembers it for that list.
+- **Lists worked in another order keep it:**
+  - follow-ups and corrective actions by due date;
+  - the planning queue by its sequence;
+  - catalogues by name or code: products, suppliers, materials, work centres, shifts, workforce, specifications.
+
+## Selected language on every screen
+
+A screen never prints a stored code as it is.
+
+- **Units:** use `UnitLabel` / `useUnitLabel`.
+- **Product keys:** use `useProductName`.
+- **Reference values kept by their English name:** use `useReferenceText(list)`. Examples: downtime and waste reasons, skills.
+- **Dates:** use `useFormatter`, or `lib/formatters` with the locale. Never `toLocaleString()` without a locale.
+- **Server rule errors:** send an `error_code` that the screen translates. The English message stays for logs and tests only.
+- **Guard:** `tests/raw-codes-in-screens.test.mjs` fails on a raw unit, product, reason or skill, and on a date that follows the browser's language.

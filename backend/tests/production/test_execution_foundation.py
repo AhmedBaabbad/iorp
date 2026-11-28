@@ -262,6 +262,15 @@ def test_api_create_history_and_permissions(ctx, client, auth_headers):
     assert client.post("/api/v1/production/runs", json=payload, headers=auth_headers).status_code == 422
 
 
+def test_api_names_a_broken_rule_by_a_code_the_screens_translate(ctx, client, auth_headers):
+    member = {"workforce_member_id": str(ctx.workers[0].id), "role_code": "operator"}
+    payload = dict(production_order_id=str(ctx.order.id), work_center_id=str(ctx.center.id), run_date=str(ctx.today), members=[member, member])
+    response = client.post("/api/v1/production/runs", json=payload, headers=auth_headers)
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["error_code"] == "DUPLICATE_RUN_MEMBER"
+    assert "Duplicate" in response.json()["detail"]["message"]
+
+
 def test_actual_worker_run_history(ctx):
     actual = run(ctx, members=[RunMemberInput(workforce_member_id=ctx.workers[0].id, role_code="operator")])
     run(ctx, members=[RunMemberInput(workforce_member_id=ctx.workers[1].id, role_code="helper")])

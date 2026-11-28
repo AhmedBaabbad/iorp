@@ -28,6 +28,7 @@ import type { AdminUserListItem } from "@/features/admin-users/types";
 import { WorkforceMemberStatusBadge } from "./WorkforceMemberStatusBadge";
 import { WorkforceMemberTypeBadge } from "./WorkforceMemberTypeBadge";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useReferenceText } from "@/features/masterdata";
 
 const styles: Record<string, CSSProperties> = {
   headerActions: { display: "flex", gap: "8px", flexWrap: "wrap" },
@@ -149,6 +150,7 @@ export function WorkforceMemberDetail() {
   const t = useTranslations("workforce.members");
   const common = useTranslations("common");
   const messages = useTranslations("messages");
+  const skillName = useReferenceText("workforce_skill");
   const enumLabel = useEnumLabel();
   const fmt = useFormatter();
   const canUpdate = usePermission("workforce:members:update");
@@ -418,7 +420,7 @@ export function WorkforceMemberDetail() {
                 label={t("fields.isSystemUser")}
                 value={member.is_system_user ? t("systemUserYes") : t("systemUserNo")}
               />
-              <DetailItem label={t("fields.primarySkill")} value={member.primary_skill} />
+              <DetailItem label={t("fields.primarySkill")} value={member.primary_skill ? skillName(member.primary_skill) : null} />
               <DetailItem label={t("fields.createdAt")} value={fmt.date(member.created_at)} />
               <DetailItem label={t("fields.updatedAt")} value={fmt.date(member.updated_at)} />
               <DetailItem label={t("fields.notes")} value={member.notes} />

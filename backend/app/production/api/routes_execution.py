@@ -22,7 +22,9 @@ def execute(db, tenant, operation):
         return response
     except (ValueError, IntegrityError) as exc:
         db.rollback()
-        raise HTTPException(400, str(exc) if isinstance(exc, ValueError) else "Conflicting or referenced execution record") from exc
+        code = getattr(exc, "code", None) or ("EXECUTION_CONFLICT" if isinstance(exc, IntegrityError) else "EXECUTION_RULE")
+        message = str(exc) if isinstance(exc, ValueError) else "Conflicting or referenced execution record"
+        raise HTTPException(400, {"error_code": code, "message": message}) from exc
     except Exception:
         db.rollback()
         raise

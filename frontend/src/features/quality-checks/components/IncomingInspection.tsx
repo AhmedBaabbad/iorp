@@ -12,6 +12,7 @@ import { PageFrame } from "@/components/layout/page-frame";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useProductName } from "@/features/masterdata";
 import { Q } from "@/lib/quality-permissions";
 import { getAwaitingLots, openIncomingInspection } from "../api/quality-checks-api";
 import { LOT_PARTS, type AwaitingReceipt, type LotDecisionRequest, type LotPart, type QualityCheckData } from "../types";
@@ -32,6 +33,7 @@ export function QualityIncomingList() {
   const router = useRouter();
   const canOpen = usePermission(Q.CHECKS_CREATE);
   const page=useListPage<AwaitingReceipt>({search:""});
+  const productName = useProductName();
   const {params,accept}=page;
   const [rows, setRows] = useState<AwaitingReceipt[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function QualityIncomingList() {
           <td>{l.description}{l.material_code && <div className={s.muted}><bdi dir="ltr">{l.material_code}</bdi></div>}</td>
           <td><bdi dir="ltr">{l.supplier_lot ?? "—"}</bdi></td>
           <td><bdi>{fmt.quantity(l.quantity, unit(l.unit))}</bdi></td>
-          <td><bdi dir="ltr">{l.spec_product_type ?? "—"}</bdi></td>
+          <td><bdi>{productName(l.spec_product_type)}</bdi></td>
           <td>{l.inspection_id ? <span className={s.actions}><Link href={`/quality-checks/${l.inspection_id}`}><bdi>{l.inspection_code}</bdi></Link>
             {l.inspection_status && <QualityCheckStatusBadge status={l.inspection_status} />}</span>
             : canOpen ? <button type="button" className={`${s.button} ${s.primary}`} disabled={busy !== null} onClick={() => void open(l.line_id)}>
@@ -83,6 +85,7 @@ export function QualityIncomingList() {
 export function IncomingSourceSection({ check }: { check: QualityCheckData }) {
   const t = useTranslations("quality.incoming");
   const fmt = useFormatter();
+  const productName = useProductName();
   const source = check.incoming_source!;
   return <section className={s.panel} aria-label={t("sourceTitle")}>
     <h2 style={{ marginTop: 0 }}>{t("sourceTitle")}</h2>
@@ -93,7 +96,7 @@ export function IncomingSourceSection({ check }: { check: QualityCheckData }) {
       <div><dt className={s.muted}>{t("material")}</dt><dd style={{ margin: "4px 0 0" }}>{source.line_no}. {source.description}
         {source.material_code && <div className={s.muted}><bdi dir="ltr">{source.material_code}</bdi></div>}</dd></div>
       <div><dt className={s.muted}>{t("lot")}</dt><dd style={{ margin: "4px 0 0" }}><bdi dir="ltr">{source.supplier_lot ?? "—"}</bdi></dd></div>
-      <div><dt className={s.muted}>{t("specification")}</dt><dd style={{ margin: "4px 0 0" }}><bdi dir="ltr">{source.spec_product_type ?? "—"}</bdi></dd></div>
+      <div><dt className={s.muted}>{t("specification")}</dt><dd style={{ margin: "4px 0 0" }}><bdi>{productName(source.spec_product_type)}</bdi></dd></div>
     </dl>
   </section>;
 }

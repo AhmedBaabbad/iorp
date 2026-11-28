@@ -12,7 +12,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.units import to_kilograms
 from app.core.utils import utc_now
 from app.core.interfaces.reference_lists import unknown_list_values
@@ -69,7 +69,7 @@ class ShipmentService:
         if search:
             query = query.where(Shipment.shipment_no.icontains(search, autoescape=True) | Shipment.customer_name.icontains(search, autoescape=True)
                                 | Shipment.customer_reference.icontains(search, autoescape=True) | Shipment.vehicle_plate.icontains(search, autoescape=True))
-        query = query.order_by(Shipment.shipment_date.desc(), Shipment.created_at.desc(), Shipment.id.desc())
+        query = query.order_by(*newest_first(Shipment, Shipment.shipment_date, page.sort if page is not None else "newest"))
         if page is not None:
             return paginate(self.db, query, page)
         return list(self.db.scalars(query.limit(limit)))

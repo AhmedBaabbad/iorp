@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import Integer, func, select
 from sqlalchemy.orm import Session
 
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.production.domain.enums import (
     ProductionOrderPriority,
     ProductionOrderStatus,
@@ -191,8 +191,10 @@ class ProductionOrderRepository:
         work_center_id: UUID | None = None,
         priority: ProductionOrderPriority | None = None,
         search: str | None = None,
+        sort: str | None = None,
     ):
-        """The organization's orders matching the filters, earliest planned start first; id last, so pages never overlap."""
+        """The organization's orders matching the filters; id last, so pages never overlap. The orders list passes `sort`
+        (newest added first, or the latest planned start); pickers keep the earliest planned start first."""
         statement = select(ProductionOrder).where(ProductionOrder.organization_id == organization_id)
 
         if status is not None:
@@ -205,6 +207,8 @@ class ProductionOrderRepository:
             statement = statement.where(ProductionOrder.production_order_number.icontains(search, autoescape=True)
                                         | ProductionOrder.product_type.icontains(search, autoescape=True))
 
+        if sort is not None:
+            return statement.order_by(*newest_first(ProductionOrder, ProductionOrder.planned_start_date, sort))
         return statement.order_by(
             ProductionOrder.planned_start_date.asc(),
             ProductionOrder.production_order_number.asc(),

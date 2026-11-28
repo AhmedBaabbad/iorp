@@ -11,7 +11,7 @@ from datetime import timezone
 from sqlalchemy import select
 
 from app.core.interfaces import approvals
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.utils import utc_now
 from app.quality.domain import certificates as rules
 from app.quality.domain.rules import QualityError
@@ -75,7 +75,7 @@ class CertificateService:
             query = query.where(QualityCertificate.certificate_no.icontains(search, autoescape=True)
                                 | QualityCertificate.customer_name.icontains(search, autoescape=True)
                                 | QualityCertificate.batch_no.icontains(search, autoescape=True))
-        return paginate(self.db, query.order_by(QualityCertificate.created_at.desc(), QualityCertificate.id.desc()), params)
+        return paginate(self.db, query.order_by(*newest_first(QualityCertificate, QualityCertificate.issued_at, params.sort)), params)
 
     def views(self, certificates, can, detail=False) -> list[dict]:
         names = user_names(self.db, self.org, [u for c in certificates for u in (c.prepared_by_user_id, c.issued_by_user_id, c.revoked_by_user_id)])

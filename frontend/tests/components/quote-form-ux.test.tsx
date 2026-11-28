@@ -15,7 +15,7 @@ vi.mock("@/features/quotes/api/quotes-api", () => ({ createQuote: api.create, li
 vi.mock("@/components/layout/page-frame", () => ({ PageFrame: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("@/hooks/useFormatter", () => ({ useFormatter: () => ({ decimal: String }) }));
 vi.mock("@/features/customers", () => ({ CustomerPicker: ({ onChange }: { onChange: (id: string) => void }) => <button type="button" onClick={() => onChange("c1")}>Choose customer</button> }));
-vi.mock("@/features/masterdata", () => ({ useBusinessSettings: () => ({ loaded: true, vatRate: 15, currency: "SAR" }), useProducts: () => [],
+vi.mock("@/features/masterdata", () => ({ useProductName:()=>(key?:string|null)=>key??"—",useBusinessSettings: () => ({ loaded: true, vatRate: 15, currency: "SAR" }), useProducts: () => [],
   ProductSelect: ({ value, onChange, ariaLabel }: { value: string; onChange: (v: string) => void; ariaLabel: string }) => <input aria-label={ariaLabel} value={value} onChange={e => onChange(e.target.value)} /> }));
 vi.mock("@/components/forms/SpecEditor", () => ({ SpecEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="Specification" value={value} onChange={e => onChange(e.target.value)} /> }));
 vi.mock("@/features/quotes/components/QuoteLineFields", () => ({ LineDescriptionFields: () => null, QuoteHeadingFields: () => null, UnitSelect: () => null, DiscountAllField: () => null, LineDiscountField: () => null }));

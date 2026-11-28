@@ -9,10 +9,12 @@ import { PageFrame } from "@/components/layout/page-frame";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
 import { Pagination } from "@/components/pagination/Pagination";
+import { SortChoice } from "@/components/pagination/SortChoice";
 import { ProductionOrderPicker } from "@/features/production-orders/components/ProductionOrderPicker";
 import { useListQuery, type Page } from "@/lib/pagination";
 import { getWorkCenters } from "@/features/work-centers";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useReferenceText } from "@/features/masterdata";
 import { getWasteRecords } from "../api";
 import type { WasteRecordListItem } from "../types";
 import { WASTE_CATEGORIES } from "../waste-rules";
@@ -28,6 +30,7 @@ type Filter = (typeof FILTERS)[number];
 // "سجلات الهدر": material lost while orders run, by order, cause and place.
 export function WasteRecordsList() {
   const t = useTranslations("production.wasteRecords");
+  const reasonName = useReferenceText("waste_reason");
   const categories = useTranslations("enums.wasteRecord.wasteCategory");
   const common = useTranslations("common");
   const messages = useTranslations("messages");
@@ -36,7 +39,7 @@ export function WasteRecordsList() {
   const canWrite = usePermission(P.WASTE_CREATE);
   const list = useListQuery(FILTERS);
   const filters = { ...list.filters, production_order_id: list.filters.production_order_id || list.filters.order };
-  const query = new URLSearchParams([["page", String(list.page)], ["page_size", String(list.pageSize)],
+  const query = new URLSearchParams([["page", String(list.page)], ["page_size", String(list.pageSize)], ...(list.sort === "date" ? [["sort", list.sort] as [string, string]] : []),
     ...FILTERS.filter(k => k !== "order" && filters[k]).map(k => [k, filters[k]] as [string, string])]).toString();
   const [data, setData] = useState<Page<WasteRecordListItem> | null>(null);
   const records = data?.items ?? null;
@@ -62,6 +65,7 @@ export function WasteRecordsList() {
   return <PageFrame title={t("listTitle")} subtitle={t("listSubtitle")}
     action={canWrite ? <Link href={newHref} className={`${s.button} ${s.primary}`}>{t("actions.record")}</Link> : undefined}>
     <section className={s.toolbar} aria-label={t("filtersLabel")}>
+      <SortChoice sort={list.sort} onSort={list.setSort} />
       <label className={s.field}>{t("fields.productionOrder")}
         <ProductionOrderPicker value={filters.production_order_id} onChange={id => set("production_order_id", id)} emptyLabel={t("filters.allOrders")}
           ariaLabel={t("fields.productionOrder")} />
@@ -100,7 +104,7 @@ export function WasteRecordsList() {
             {r.unit_needs_review && <> <span className={s.badge} title={t("hints.unitReview", { unit: r.legacy_unit_text ?? r.unit })}>{t("unitReviewBadge")}</span></>}</td>
           <td>{r.labels?.work_center_name ?? "—"}</td>
           <td>{r.labels?.run_date ? fmt.date(r.labels.run_date) : "—"}</td>
-          <td>{r.reason_code ?? "—"}</td>
+          <td>{reasonName(r.reason_code)}</td>
           <td>{r.labels?.created_by_name ?? "—"}</td>
         </tr>)}</tbody>
       </table></div>

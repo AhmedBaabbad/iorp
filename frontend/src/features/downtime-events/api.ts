@@ -9,7 +9,7 @@ const query = (filters: DowntimeFilters) => {
 };
 
 // One page of events (ARCH-PAGE-001): the filters plus page and page_size.
-export function getDowntimeEvents(filters: DowntimeFilters & { page?: number; page_size?: number } = {}) {
+export function getDowntimeEvents(filters: DowntimeFilters & { page?: number; page_size?: number; sort?: "date" } = {}) {
   return apiClient<Page<DowntimeEvent>>(`${PATH}${query(filters as DowntimeFilters)}`);
 }
 

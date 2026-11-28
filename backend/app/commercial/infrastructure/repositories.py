@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.commercial.domain.enums import FollowUpPriority, FollowUpStatus
-from app.core.pagination import PageParams, paginate
+from app.core.pagination import PageParams, newest_first, paginate
 from app.core.utils import utc_now
 from app.commercial.infrastructure.contact_models import CustomerContact
 
@@ -265,8 +265,7 @@ class CustomerInteractionRepository:
         )
         if policy is not None and auth_context is not None:
             statement = policy.apply_query_filter(auth_context, statement, owner_field="created_by_user_id")
-        return paginate(self.db, statement.order_by(CustomerInteraction.interaction_date.desc(),
-                                                    CustomerInteraction.created_at.desc(), CustomerInteraction.id.desc()), params)
+        return paginate(self.db, statement.order_by(*newest_first(CustomerInteraction, CustomerInteraction.interaction_date, params.sort)), params)
 
     def list_for_customer(
         self,
@@ -599,7 +598,7 @@ class SampleRepository:
             select(Sample)
             .join(Customer, Customer.id == Sample.customer_id)
             .where(Customer.organization_id == organization_id)
-            .order_by(Sample.request_date.desc(), Sample.created_at.desc())
+            .order_by(Sample.created_at.desc(), Sample.id.desc())
         )
         statement = self._mine(statement, Sample.customer_id)
         return list(self.db.scalars(statement))
@@ -615,7 +614,7 @@ class SampleRepository:
         if filters.customer_id:
             statement = statement.where(Sample.customer_id == filters.customer_id)
         statement = self._mine(statement, Sample.customer_id)
-        return paginate(self.db, statement.order_by(Sample.request_date.desc(), Sample.created_at.desc(), Sample.id.desc()), params)
+        return paginate(self.db, statement.order_by(*newest_first(Sample, Sample.request_date, params.sort)), params)
 
     def list_by_customer(self, organization_id: UUID, customer_id: UUID) -> list[Sample]:
         statement = (
@@ -625,7 +624,7 @@ class SampleRepository:
                 Customer.organization_id == organization_id,
                 Sample.customer_id == customer_id,
             )
-            .order_by(Sample.request_date.desc(), Sample.created_at.desc())
+            .order_by(Sample.created_at.desc(), Sample.id.desc())
         )
         statement = self._mine(statement, Sample.customer_id)
         return list(self.db.scalars(statement))
@@ -813,7 +812,7 @@ class QuoteRepository:
         statement = (
             select(Quote)
             .where(Quote.organization_id == organization_id)
-            .order_by(Quote.issue_date.desc(), Quote.created_at.desc())
+            .order_by(Quote.created_at.desc(), Quote.id.desc())
         )
         statement = self._mine(statement, Quote.customer_id)
         return list(self.db.scalars(statement))
@@ -829,7 +828,7 @@ class QuoteRepository:
         if filters.customer_id:
             statement = statement.where(Quote.customer_id == filters.customer_id)
         statement = self._mine(statement, Quote.customer_id)
-        return paginate(self.db, statement.order_by(Quote.issue_date.desc(), Quote.created_at.desc(), Quote.id.desc()), params)
+        return paginate(self.db, statement.order_by(*newest_first(Quote, Quote.issue_date, params.sort)), params)
 
     def list_by_customer(self, organization_id: UUID, customer_id: UUID) -> list[Quote]:
         statement = (
@@ -838,7 +837,7 @@ class QuoteRepository:
                 Quote.organization_id == organization_id,
                 Quote.customer_id == customer_id,
             )
-            .order_by(Quote.issue_date.desc(), Quote.created_at.desc())
+            .order_by(Quote.created_at.desc(), Quote.id.desc())
         )
         statement = self._mine(statement, Quote.customer_id)
         return list(self.db.scalars(statement))
@@ -975,7 +974,7 @@ class CommercialOrderRepository:
         statement = (
             select(CommercialOrder)
             .where(CommercialOrder.organization_id == organization_id)
-            .order_by(CommercialOrder.order_date.desc(), CommercialOrder.created_at.desc())
+            .order_by(CommercialOrder.created_at.desc(), CommercialOrder.id.desc())
         )
         statement = self._mine(statement, CommercialOrder.customer_id)
         return list(self.db.scalars(statement))
@@ -992,8 +991,7 @@ class CommercialOrderRepository:
         if filters.customer_id:
             statement = statement.where(CommercialOrder.customer_id == filters.customer_id)
         statement = self._mine(statement, CommercialOrder.customer_id)
-        return paginate(self.db, statement.order_by(CommercialOrder.order_date.desc(), CommercialOrder.created_at.desc(),
-                                                    CommercialOrder.id.desc()), params)
+        return paginate(self.db, statement.order_by(*newest_first(CommercialOrder, CommercialOrder.order_date, params.sort)), params)
 
     def list_by_customer(self, organization_id: UUID, customer_id: UUID) -> list[CommercialOrder]:
         statement = (
@@ -1002,7 +1000,7 @@ class CommercialOrderRepository:
                 CommercialOrder.organization_id == organization_id,
                 CommercialOrder.customer_id == customer_id,
             )
-            .order_by(CommercialOrder.order_date.desc(), CommercialOrder.created_at.desc())
+            .order_by(CommercialOrder.created_at.desc(), CommercialOrder.id.desc())
         )
         statement = self._mine(statement, CommercialOrder.customer_id)
         return list(self.db.scalars(statement))

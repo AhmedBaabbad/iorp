@@ -9,10 +9,12 @@ import { PageFrame } from "@/components/layout/page-frame";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
 import { Pagination } from "@/components/pagination/Pagination";
+import { SortChoice } from "@/components/pagination/SortChoice";
 import { ProductionOrderPicker } from "@/features/production-orders/components/ProductionOrderPicker";
 import { useListQuery, type Page } from "@/lib/pagination";
 import { getWorkCenters } from "@/features/work-centers";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useReferenceText } from "@/features/masterdata";
 import { getDowntimeEvents, getDowntimeSummary } from "../api";
 import { ALL_CATEGORIES } from "../downtime-rules";
 import type { DowntimeEvent, DowntimeFilters, DowntimeSummary } from "../types";
@@ -28,6 +30,7 @@ type Filter = (typeof FILTERS)[number];
 // "أحداث التوقف": when, where and why machines stopped, with the report figures for the same filters.
 export function DowntimeEventsList() {
   const t = useTranslations("production.downtimeEvents");
+  const reasonName = useReferenceText("downtime_reason");
   const categories = useTranslations("enums.downtimeEvent.category");
   const statuses = useTranslations("enums.downtimeEvent.status");
   const common = useTranslations("common");
@@ -38,7 +41,7 @@ export function DowntimeEventsList() {
   const filters = { ...list.filters, production_order_id: list.filters.production_order_id || list.filters.order,
     work_center_id: list.filters.work_center_id || list.filters.work_center };
   const shared = Object.fromEntries(FILTERS.filter(k => k !== "order" && k !== "work_center" && filters[k]).map(k => [k, filters[k]])) as DowntimeFilters;
-  const key = JSON.stringify([shared, list.page, list.pageSize]);
+  const key = JSON.stringify([shared, list.page, list.pageSize, list.sort]);
   const [page, setPage] = useState<Page<DowntimeEvent> | null>(null);
   const events = page?.items ?? null;
   const [loading, setLoading] = useState(true);
@@ -53,7 +56,7 @@ export function DowntimeEventsList() {
     setError(""); setLoading(true);
     try {
       // The list is one page; the report figures cover every event matching the same filters.
-      const [rows, totals] = await Promise.all([getDowntimeEvents({ ...shared, page: list.page, page_size: list.pageSize }), getDowntimeSummary(shared)]);
+      const [rows, totals] = await Promise.all([getDowntimeEvents({ ...shared, page: list.page, page_size: list.pageSize, ...(list.sort === "date" ? { sort: list.sort } : {}) }), getDowntimeSummary(shared)]);
       setPage(rows); setSummary(totals);
       if (!rows.items.length && rows.total > 0 && list.page > rows.pages) list.setPage(rows.pages);
     } catch (e) { setError(downtimeErrorMessage(e, t)); }
@@ -69,6 +72,7 @@ export function DowntimeEventsList() {
   return <PageFrame title={t("listTitle")} subtitle={t("listSubtitle")}
     action={canWrite ? <Link href={`/downtime-events/new${newQuery ? `?${newQuery}` : ""}`} className={`${s.button} ${s.primary}`}>{t("actions.record")}</Link> : undefined}>
     <section className={s.toolbar} aria-label={t("filtersLabel")}>
+      <SortChoice sort={list.sort} onSort={list.setSort} />
       <label className={s.field}>{t("fields.workCenter")}
         <RecordCombobox aria-label={t("fields.workCenter")} value={filters.work_center_id} onChange={e => set("work_center_id", e)}>
           <option value="">{t("filters.allWorkCenters")}</option>
@@ -120,7 +124,7 @@ export function DowntimeEventsList() {
           <td><DowntimeTypeBadge planned={e.planned} /></td>
           <td><DowntimeStatusBadge status={e.status} /></td>
           <td>{e.production_order_id && e.labels?.order_number ? <Link href={`/production-orders/${e.production_order_id}`}>{e.labels.order_number}</Link> : "—"}</td>
-          <td>{e.reason_code ?? "—"}</td>
+          <td>{reasonName(e.reason_code)}</td>
         </tr>)}</tbody>
       </table></div>
     </section>}

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDateTime } from "@/lib/formatters";
+import type { Locale } from "@/i18n/config";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -25,6 +27,7 @@ const emptyForm: PlatformAdministratorCreate = {
 
 function PlatformAdministratorsContent() {
   const t = useTranslations("platform.administrators");
+  const locale = useLocale() as Locale;
   const { account, token } = usePlatformAuth();
   const [items, setItems] = useState<PlatformAdministrator[] | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -109,7 +112,7 @@ function PlatformAdministratorsContent() {
                 <td style={{ padding: 12 }}>{item.email}</td>
                 <td style={{ padding: 12 }}><span style={{ ...(item.role === "root" ? styles.badgeRoot : styles.badgeAdmin) }}>{t(`roles.${item.role}`)}</span></td>
                 <td style={{ padding: 12 }}><span style={item.status === "active" ? styles.badgeActive : styles.badgeInactive}>{t(`statuses.${item.status}`)}</span>{item.activation_pending ? <div style={{ color: "var(--accent-strong)", fontSize: 12, marginTop: 4 }}>{t("invitation.pending")}</div> : null}</td>
-                <td style={{ padding: 12 }}>{item.last_login_at ? new Date(item.last_login_at).toLocaleString() : t("notAvailable")}</td>
+                <td style={{ padding: 12 }}>{item.last_login_at ? formatDateTime(item.last_login_at, locale) : t("notAvailable")}</td>
                 <td style={{ padding: 12 }}><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><button style={styles.secondaryButton} disabled={busy || item.is_bootstrap_root} onClick={() => void toggleRole(item)}>{item.role === "root" ? t("actions.demote") : t("actions.promote")}</button><button style={styles.secondaryButton} disabled={busy} onClick={() => setResetTarget(item)}>{item.activation_pending ? t("invitation.resend") : t("actions.resetPassword")}</button><button style={styles.dangerButton} disabled={busy || item.status === "inactive" || item.is_bootstrap_root} onClick={() => void deactivate(item)}>{t("actions.deactivate")}</button></div></td>
               </tr>)}</tbody>
             </table>

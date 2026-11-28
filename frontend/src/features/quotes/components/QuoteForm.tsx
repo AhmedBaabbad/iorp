@@ -24,7 +24,7 @@ import { CustomerNameLanguageHint } from "./CustomerNameLanguageHint";
 import { QuoteItemsTable } from "./QuoteItemsTable";
 import { LineDescriptionFields, QuoteHeadingFields, UnitSelect } from "./QuoteLineFields";
 import { SpecEditor } from "@/components/forms/SpecEditor";
-import { ProductSelect, useBusinessSettings, useProducts } from "@/features/masterdata";
+import { ProductSelect, useBusinessSettings, useProductName, useProducts } from "@/features/masterdata";
 import { QuoteTotals } from "./QuoteTotals";
 import { DiscountAllField, LineDiscountField } from "./QuoteLineFields";
 import { lineAmounts, quoteAmounts } from "../discount";
@@ -123,6 +123,7 @@ export function QuoteForm() {
   // MD-001: the organization's VAT rate and default currency, and its products with their specification templates.
   const { vatRate, currency: defaultCurrency, loaded: settingsLoaded } = useBusinessSettings();
   const products = useProducts();
+  const productName = useProductName();
   const { days: validityDays, loaded: validityLoaded, error: validityLoadError, documentLanguage } = useQuoteValidity();
   const [validityManual, setValidityManual] = useState(false);
   const [values, setValues] = useState<QuoteFormValues>(createDefaultValues);
@@ -318,7 +319,7 @@ export function QuoteForm() {
                 </option>
                 {samples.map((sample) => (
                   <option key={sample.id} value={sample.id}>
-                    {sample.sample_code} — {sample.product_type}
+                    {sample.sample_code} — {productName(sample.product_type)}
                   </option>
                 ))}
               </RecordCombobox>

@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.quality.domain.enums import (
     DefectCategory,
     DefectSeverity,
@@ -144,6 +144,7 @@ class QualityDefectRepository:
         severity: DefectSeverity | None = None,
         production_order_id: UUID | None = None,
         defect_date: date | None = None,
+        sort: str = "newest",
     ) -> list[QualityDefect]:
         statement = (
             select(QualityDefect)
@@ -161,7 +162,7 @@ class QualityDefectRepository:
             statement = statement.where(QualityDefect.production_order_id == production_order_id)
         if defect_date is not None:
             statement = statement.where(QualityDefect.defect_date == defect_date)
-        return statement.order_by(QualityDefect.defect_date.desc(), QualityDefect.created_at.desc(), QualityDefect.id.desc())
+        return statement.order_by(*newest_first(QualityDefect, QualityDefect.defect_date, sort))
 
 
 class QualityRejectionRepository:

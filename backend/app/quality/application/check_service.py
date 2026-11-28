@@ -13,7 +13,7 @@ from sqlalchemy import exists, select
 
 from app.core.interfaces.reference_lists import unknown_list_values
 from app.core.interfaces import approvals
-from app.core.pagination import paginate
+from app.core.pagination import newest_first, paginate
 from app.core.utils import utc_now
 from app.quality.domain import rules
 from app.quality.domain.permissions import NCR_CREATE, REJECTIONS_DECIDE
@@ -58,7 +58,7 @@ class QualityCheckService:
             query = query.where(QualityCheck.check_datetime <= date_to)
         if search:
             query = query.where(QualityCheck.inspection_code.icontains(search, autoescape=True))
-        return paginate(self.db, query.order_by(QualityCheck.check_datetime.desc(), QualityCheck.id.desc()), params)
+        return paginate(self.db, query.order_by(*newest_first(QualityCheck, QualityCheck.check_datetime, params.sort)), params)
 
     def views(self, checks, can, *, detail=False) -> list[dict]:
         orders = self.production.numbers([c.production_order_id for c in checks])

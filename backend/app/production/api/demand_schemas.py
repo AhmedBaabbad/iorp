@@ -234,3 +234,5 @@ class PlanningFilters(BaseModel):
     page_size: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     sort_by: Literal["planning_sequence", "priority", "requested_delivery_date", "created_at", "demand_number"] = "planning_sequence"
     sort_order: Literal["asc", "desc"] = "asc"
+    # The demands list (not the planning queue): newest added first, or newest request date (core/pagination.py).
+    sort: Literal["newest", "date"] = "newest"

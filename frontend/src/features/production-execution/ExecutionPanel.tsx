@@ -7,6 +7,7 @@ import { joinList } from "@/lib/utils";
 import { useCallback, useEffect, useState } from "react";
 import { Pagination } from "@/components/pagination/Pagination";
 import { apiClient } from "@/lib/api-client";
+import { apiErrorCode, getApiErrorMessage } from "@/lib/api-error-handler";
 import { useListQuery, type Page } from "@/lib/pagination";
 import { hasPermission, useAuth } from "@/features/auth/auth-context";
 import { sharedStyles as styles } from "@/styles/shared-styles";
@@ -29,6 +30,9 @@ function toLocalInput(iso?: string | null) {
 
 export function ExecutionPanel({ orderId }: { orderId?: string }) {
   const t = useTranslations("production.execution");
+  const messages = useTranslations("messages");
+  // The server names each broken rule by a code; a failure without one (no connection, no permission) is said in general words.
+  const errorText = (e: unknown) => { const code = apiErrorCode(e); return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : getApiErrorMessage(e, messages); };
   const locale = useLocale();
   const { permissions } = useAuth();
   const resource = orderId ? "runs" : "shift_rosters";
@@ -86,7 +90,7 @@ export function ExecutionPanel({ orderId }: { orderId?: string }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    load().catch(e => { if (active) setError(String(e.message)); }).finally(() => { if (active) setLoading(false); });
+    load().catch(e => { if (active) setError(errorText(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [load]);
 
@@ -96,13 +100,13 @@ export function ExecutionPanel({ orderId }: { orderId?: string }) {
     if (hasPermission(permissions, P.SHIFTS_READ)) requests.push(apiClient<Option[]>(base + "shift-definitions").then(setShifts));
     if (hasPermission(permissions, "workforce:members:read")) requests.push(apiClient<Worker[]>("/workforce-members").then(setWorkers));
     if (orderId && hasPermission(permissions, P.WORK_CENTERS_READ)) requests.push(apiClient<Option[]>(base + "work-centers").then(setCenters));
-    Promise.all(requests).catch(e => setError(String(e.message)));
+    Promise.all(requests).catch(e => setError(errorText(e)));
   }, [can, orderId, permissions]);
 
   async function mutate(path: string, body?: unknown, method: "POST" | "PUT" | "DELETE" = "POST") {
     setBusy(true); setError("");
     try { await apiClient(base + path, { method, body }); await load(); return true; }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); return false; }
+    catch (e) { setError(errorText(e)); return false; }
     finally { setBusy(false); }
   }
 
