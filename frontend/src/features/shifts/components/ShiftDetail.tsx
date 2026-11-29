@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -121,7 +122,7 @@ export function ShiftDetail() {
         </div>
       }
     >
-      {isLoading ? (
+<RecordHistoryTabs entityType="shift" entityId={shift?.id ?? ""} namespace="production.recordHistory">      {isLoading ? (
         <div style={{ ...sharedStyles.state, background: "var(--surface)" }}>
           {t("loadingDetail")}
         </div>
@@ -176,7 +177,7 @@ export function ShiftDetail() {
           <DetailItem label={t("fields.notes")} value={shift.notes} />
         </section>
       ) : null}
-    </PageFrame>
+    </RecordHistoryTabs></PageFrame>
   );
 }
 

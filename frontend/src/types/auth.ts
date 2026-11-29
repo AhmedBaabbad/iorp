@@ -18,6 +18,8 @@ export type CurrentUser = {
   organization_logo_url?: string | null;
   organization_timezone: string;
   full_name: string;
+  full_name_en?: string | null;
+  display_name?: string;
   email: string;
   phone: string | null;
   preferred_locale: "ar" | "en" | null;
@@ -41,6 +43,7 @@ export type CurrentUser = {
 export type UserProfileUpdate = {
   timezone?: string | null;
   full_name?: string;
+  full_name_en?: string;
   phone?: string | null;
   preferred_locale?: "ar" | "en" | null;
 };

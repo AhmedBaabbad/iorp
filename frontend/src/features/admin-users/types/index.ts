@@ -14,6 +14,8 @@ export type AdminUserListItem = {
   timezone?: string | null;
   id: string;
   full_name: string;
+  full_name_en?: string | null;
+  display_name?: string;
   email: string;
   phone: string | null;
   preferred_locale: "ar" | "en" | null;
@@ -47,6 +49,7 @@ export type AdminUserDetail = AdminUserListItem & {
 
 export type AdminUserCreateRequest = {
   full_name: string;
+  full_name_en: string;
   email: string;
   phone?: string | null;
   status?: UserStatus;
@@ -56,6 +59,7 @@ export type AdminUserCreateRequest = {
 
 export type AdminUserUpdateRequest = {
   full_name?: string;
+  full_name_en?: string;
   email?: string;
   phone?: string | null;
   preferred_locale?: "ar" | "en" | null;

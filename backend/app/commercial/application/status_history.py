@@ -1,4 +1,5 @@
 """The status history of quotations and sales orders (SALES-001): one row per step, never changed afterwards."""
+from app.core.interfaces.user_directory import directory
 from uuid import UUID
 
 from sqlalchemy import delete, select
@@ -12,10 +13,7 @@ QUOTE, SALES_ORDER = "quote", "sales_order"
 
 
 def user_names(db: Session, organization_id: UUID, user_ids) -> dict:
-    users = Base.metadata.tables["foundation_users"]
-    ids = [i for i in set(user_ids) if i]
-    return dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == organization_id,
-                                                                     users.c.id.in_(ids))).all()) if ids else {}
+    return directory().names(db, organization_id, user_ids)
 
 
 def record(db: Session, organization_id: UUID, entity_type: str, entity_id: UUID, action: str, before, after,

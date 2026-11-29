@@ -1,4 +1,5 @@
 """Tenant-scoped read adapters. References never mutate another module's records."""
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select, or_
 from app.core.db import Base
 from app.core.authorization.scope_resolver import resolve_effective_scope
@@ -17,23 +18,16 @@ def table(name):
 
 
 def user_names(db, org, ids):
-    users = table('foundation_users')
-    return dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == org, users.c.id.in_(ids))).all()) if ids else {}
+    return directory().names(db, org, ids)
 
 
 def eligible_users(db, tenant, customer, search='', user_id=None):
-    u, ur, rp, p, roles = [table(n) for n in ('foundation_users', 'foundation_user_roles', 'foundation_role_permissions', 'foundation_permissions', 'foundation_roles')]
-    def grant(code):
-        return select(ur.c.user_id).join(roles, roles.c.id == ur.c.role_id).join(rp, rp.c.role_id == roles.c.id).join(p, p.c.id == rp.c.permission_id).where(
-            roles.c.organization_id == tenant.organization_id, p.c.organization_id == tenant.organization_id, p.c.code == code)
-    query = select(u.c.id, u.c.full_name, u.c.is_organization_root).where(u.c.organization_id == tenant.organization_id, u.c.status == 'active', u.c.archived_at.is_(None),
-        or_(u.c.is_organization_root.is_(True), u.c.id.in_(grant('commercial:complaints:read')) & u.c.id.in_(grant('commercial:complaints:update'))))
-    if user_id:
-        query = query.where(u.c.id == user_id)
-    else:
-        query = query.where(u.c.full_name.icontains(search, autoescape=True)).order_by(u.c.full_name, u.c.id).limit(100)
+    eligible = directory().holders(db, tenant.organization_id, 'commercial:complaints:read') & directory().holders(db, tenant.organization_id, 'commercial:complaints:update')
     rows = []
-    for uid, name, root in db.execute(query):
+    for row in directory().search_users(db, tenant.organization_id, search, limit=100):
+        uid, name, root = row['id'], row['name'], row['is_organization_root']
+        if uid not in eligible or (user_id and uid != user_id):
+            continue
         scope = resolve_effective_scope(db, uid, tenant.organization_id, 'commercial:complaints:read', root)
         if scope == AccessScope.ORGANIZATION or customer.sales_owner_user_id == uid:
             rows.append(dict(id=uid, name=name))

@@ -46,14 +46,16 @@ class TenantPasswordResetService:
         db.flush()
         settings = get_settings()
         reset_url = f"{settings.frontend_url.rstrip('/')}/reset-password?token={raw}" + ("&invite=1" if invitation else "")
-        message_locale = locale or user.preferred_locale or organization.default_locale or "ar"
+        message_locale = user.preferred_locale or locale or organization.default_locale or "ar"
+        message_locale = message_locale if message_locale in ('ar', 'en') else 'ar'
         branding = db.get(OrganizationBranding, organization.id)
         suffix = 'ar' if message_locale == 'ar' else 'en'
         localized_name = next((value.strip() for value in (
             getattr(branding, f'legal_name_{suffix}', None),
             getattr(branding, f'trade_name_{suffix}', None),
         ) if value and value.strip()), organization.name)
-        subject, html, text = build_tenant_reset_email(message_locale, reset_url, user.full_name, localized_name, lifetime, invitation)
+        from app.foundation.application.user_names import display_name
+        subject, html, text = build_tenant_reset_email(message_locale, reset_url, display_name(user, message_locale), localized_name, lifetime, invitation)
         db.commit()
         if not self.email_service.send_email(user.email, subject, html, text):
             db.execute(update(TenantPasswordResetToken).where(TenantPasswordResetToken.token_hash == token_hash).values(used_at=utc_now()))

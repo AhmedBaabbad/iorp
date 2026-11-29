@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -75,7 +76,7 @@ export function QualityCheckDetail({ qualityCheckId }: { qualityCheckId: string 
   const unit = check.unit ?? "";
   const closed = check.status === "closed";
 
-  return <PageFrame title={check.inspection_code} subtitle={enums(`checkType.${check.check_type}`)} action={back}>
+  return <PageFrame title={check.inspection_code} subtitle={enums(`checkType.${check.check_type}`)} action={back}><RecordHistoryTabs entityType="quality_check" entityId={qualityCheckId} namespace="quality.recordHistory">
     {(closed || check.status === "cancelled") && <p role="status" className={s.muted}>{t("closedMessage")}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
     <section className={s.panel}>
@@ -147,7 +148,7 @@ export function QualityCheckDetail({ qualityCheckId }: { qualityCheckId: string 
       busy={busy} danger onClose={() => setDialog(null)} onConfirm={reason => void act(() => cancelQualityCheck(check.id, reason))} />}
     {creatingRejection&&<QualityRejectionForm initialCheckId={check.id} onClose={()=>setCreatingRejection(false)} onSaved={()=>void load()}/>}
       <Signatures resourceType="quality_check" id={check.id} version={check.status} />
-</PageFrame>;
+</RecordHistoryTabs></PageFrame>;
 }
 
 // Records the result: accepted + rejected must equal inspected, and the result must agree with the rejected quantity.

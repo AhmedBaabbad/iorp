@@ -5,6 +5,8 @@ from app.core.interfaces.record_history import can_read
 from app.core.pagination import page_params, page_of, paginate, PageParams
 from app.dependencies import get_db, get_current_tenant, permission_check, permission_checked_in_handler
 from app.foundation.infrastructure.models import TenantActivityLog
+from app.core.interfaces.user_directory import directory
+from copy import deepcopy
 
 router = APIRouter(tags=['record-history'])
 
@@ -19,5 +21,33 @@ def history(entity_type: str, entity_id: UUID, params: PageParams = Depends(page
         TenantActivityLog.entity_type == entity_type, TenantActivityLog.entity_id == entity_id
     ).order_by(TenantActivityLog.created_at.desc(), TenantActivityLog.id.desc())
     rows, total = paginate(db, query, params)
-    return page_of([dict(id=r.id, action=r.action, actor_name=r.actor_name, actor_id=r.actor_id,
-                        created_at=r.created_at, details=r.details) for r in rows], total, params)
+    ids = {r.actor_id for r in rows if r.actor_id}
+
+    def collect(value):
+        if isinstance(value, dict):
+            if value.get('user_id'):
+                try:
+                    ids.add(UUID(str(value['user_id'])))
+                except ValueError:
+                    pass
+            for item in value.values():
+                collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+    for row in rows:
+        collect(row.details)
+    names = directory().names(db, tenant.organization_id, ids)
+
+    def localized(value):
+        if isinstance(value, dict):
+            result = {k: localized(v) for k, v in value.items()}
+            if value.get('user_id'):
+                try:
+                    result['name'] = names.get(UUID(str(value['user_id'])), value.get('name'))
+                except ValueError:
+                    pass
+            return result
+        return [localized(v) for v in value] if isinstance(value, list) else value
+    return page_of([dict(id=r.id, action=r.action, actor_name=names.get(r.actor_id, r.actor_name), actor_id=r.actor_id,
+                        created_at=r.created_at, details=localized(deepcopy(r.details))) for r in rows], total, params)

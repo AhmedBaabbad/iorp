@@ -302,7 +302,13 @@
     "legacyTimeline": "سجل الحالات السابق",
     "changedFields": "التغييرات: {fields}",
     "moreFields": "و{count} أخرى",
-    "showDetails": "التفاصيل (القيمة السابقة والجديدة)"
+    "showDetails": "التفاصيل (القيمة السابقة والجديدة)",
+    "record": "سجل مرتبط",
+    "affiliations": {
+      "internal": "داخلي",
+      "external": "خارجي",
+      "unclassified": "غير مصنّف"
+    }
   },
   "optionalDate": {
     "set": "تحديد تاريخ",

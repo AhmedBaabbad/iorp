@@ -18,7 +18,11 @@ class UserDirectoryInterface(Protocol):
         """[{id, code, name}] of the organization's roles."""
         ...
 
-    def names(self, db, organization_id: UUID, user_ids) -> dict[UUID, str]: ...
+    def names(self, db, organization_id: UUID, user_ids, lang=None) -> dict[UUID, str]: ...
+
+    def search_users(self, db, organization_id: UUID, search='', lang=None, active_only=True, limit=50) -> list[dict]: ...
+
+    def contacts(self, db, organization_id: UUID, user_ids) -> dict: ...
 
 
 class _NoDirectory:
@@ -34,7 +38,13 @@ class _NoDirectory:
     def roles(self, db, organization_id):
         return []
 
-    def names(self, db, organization_id, user_ids):
+    def names(self, db, organization_id, user_ids, lang=None):
+        return {}
+
+    def search_users(self, db, organization_id, search='', lang=None, active_only=True, limit=50):
+        return []
+
+    def contacts(self, db, organization_id, user_ids):
         return {}
 
 

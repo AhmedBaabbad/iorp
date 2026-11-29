@@ -8,13 +8,42 @@ import {useFormatter} from "@/hooks/useFormatter";
 import {useProducts} from "@/features/masterdata";
 import s from "./RecordHistory.module.css";
 
-type Change={field:string;old:unknown;new:unknown;line?:number;line_change?:"added"|"removed"|"changed"};
+type Change={field:string;old:unknown;new:unknown;line?:number;line_change?:"added"|"removed"|"changed";subject_kind?:string;subject_field?:string;subject_value?:unknown};
 type Related=Record<string,unknown>&{subject_kind?:string;subject_name?:unknown;production_order_number?:unknown};
 type Entry={id:string;action:string;actor_name:string|null;created_at:string;details:{schema_version?:number;changes?:Change[];reason?:string;related?:Related;from_status?:string;to_status?:string;old_start?:string;new_start?:string;old_end?:string;new_end?:string}|null};
 type HistoryPage={items:Entry[];total:number;pages:number};
 
 /** Enumerated values by the record (or the child record an entry is about) and field: shown in the reader's language. */
 const ENUMS:Record<string,string>={
+  "ProductProperty.kind":"sharedEnums.masterdata.PROPERTY_KINDS","QualityCheckMeasurement.kind":"sharedEnums.quality.ParametersKinds",
+  "QualityCheckMeasurement.status":"quality.measurements.verdict","QualityCheckMeasurement.attribute_result":"quality.measurements",
+  "WasteRecordCategory.category":"sharedEnums.production.wasteRecordWasteCategory",
+  "affiliation":"common.recordHistory.affiliations","driver_affiliation":"common.recordHistory.affiliations",
+  "target_source":"quality.specifications.targetSources",
+  "ncr.severity":"sharedEnums.quality.qualityDefectSeverity","ncr.source_type":"sharedEnums.quality.ncrReportSourceType",
+  "quality_rejection.rejection_reason":"sharedEnums.quality.qualityRejectionRejectionReason",
+  "shipment.status":"sharedEnums.shipping.status","shipment.delivery_method":"sharedEnums.shipping.deliveryMethod",
+  "shipment_return.status":"sharedEnums.shipping.returnStatus","shipment_return.kind":"sharedEnums.shipping.returnKind",
+  "shipment_return.reason":"sharedEnums.shipping.returnReason","shipment_return.responsibility":"sharedEnums.shipping.responsibility",
+  "supplier.status":"sharedEnums.procurement.supplierStatus","supplier.category":"sharedEnums.procurement.supplierCategory",
+  "material.category":"sharedEnums.procurement.materialCategory","goods_receipt.status":"sharedEnums.procurement.receiptStatus",
+  "purchase_order.status":"sharedEnums.procurement.orderStatus",
+  "quality_check.status":"sharedEnums.quality.qualityCheckStatus","quality_check.result":"sharedEnums.quality.qualityCheckResult",
+  "quality_check.check_type":"sharedEnums.quality.qualityCheckCheckType",
+  "quality_defect.defect_category":"sharedEnums.quality.qualityDefectDefectCategory","quality_defect.severity":"sharedEnums.quality.qualityDefectSeverity",
+  "quality_rejection.disposition":"sharedEnums.quality.qualityRejectionDisposition","quality_rejection.disposition_status":"sharedEnums.quality.qualityRejectionDispositionStatus",
+  "quality_specification.status":"sharedEnums.quality.SpecificationsStatuses","quality_test_parameter.kind":"sharedEnums.quality.ParametersKinds",
+  "quality_certificate.status":"sharedEnums.quality.CertificatesStatuses","ncr.status":"sharedEnums.quality.STATUSES",
+  "ncr_action.status":"sharedEnums.quality.ACTION_STATUSES","ncr_action.kind":"sharedEnums.quality.ACTION_KINDS",
+  "workforce_member.status":"sharedEnums.workforce.workforceMemberStatus","workforce_member.worker_type":"sharedEnums.workforce.workforceMemberWorkerType",
+  "workforce_member.employment_type":"sharedEnums.workforce.workforceMemberEmploymentType",
+  "work_center.status":"sharedEnums.production.workCenterStatus","work_center.center_type":"sharedEnums.production.workCenterCenterType",
+  "shift.status":"sharedEnums.production.shiftDefinitionStatus","shift.shift_type":"sharedEnums.production.shiftDefinitionShiftType",
+  "production_run.status":"sharedEnums.production.ProductionRunStatus","shift_roster.status":"sharedEnums.production.ExecutionStatus",
+  "production_downtime.status":"sharedEnums.production.downtimeEventStatus","production_downtime.category":"sharedEnums.production.downtimeEventCategory",
+  "production_waste.waste_category":"sharedEnums.production.wasteRecordWasteCategory","production_result.disposition":"sharedEnums.production.ResultsDispositions",
+  "production_result.entry_type":"sharedEnums.production.ResultsEntryTypes","masterdata_product.kind":"sharedEnums.masterdata.Kinds",
+  "kind":"sharedEnums.masterdata.PROPERTY_KINDS",
   "production_demand.status":"production.demands.statuses","production_order.status":"enums.productionOrder.status",
   "production_demand.priority":"production.demands.priorities","production_order.priority":"production.demands.priorities",
   "allocation_status":"production.allocation.statuses",
@@ -39,29 +68,35 @@ export function RecordHistory({entityType,entityId,revision=0,namespace}:{entity
   useEffect(()=>{let live=true;setError(false);setData(null);
     apiClient<HistoryPage>(`/record-history/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}?page=${page}&page_size=${size}`,{notify:false})
       .then(next=>{if(!Array.isArray(next.items))throw new Error("Invalid history page");if(live)setData(next);}).catch(()=>{if(live)setError(true);});return()=>{live=false;};
-  },[entityType,entityId,page,size,revision]);
+  },[entityType,entityId,page,size,revision,locale]);
   const has=(key:string)=>all.has(key);
-  function property(field:string){const key=field.split(".").slice(1).join(".");return key?products?.flatMap(p=>p.properties??[]).find(p=>p.key===key):undefined;}
+  function property(field:string){const keys=field.split(".").slice(1);return keys.length?products?.flatMap(p=>p.properties??[]).find(p=>keys.includes(p.key)):undefined;}
   function label(field:string){
     const prop=property(field),key=field.split(".").slice(1).join(".");
-    if(prop)return locale==="ar"?prop.name_ar:prop.name_en;
+    if(prop){const name=locale==="ar"?prop.name_ar:prop.name_en,last=field.split(".").at(-1);return last&&last!==prop.key&&words.has(`fields.${last}`)?`${name} · ${words(`fields.${last}`)}`:name;}
     if(words.has(`fields.${field}`))return words(`fields.${field}`);
     if(key&&has(`production.planning.specColumns.${key}`))return all(`production.planning.specColumns.${key}`);
-    return key||(t.has(`fields.${field}`)?t(`fields.${field}`):t("field"));
+    return t.has(`fields.${field}`)?t(`fields.${field}`):t("field");
   }
   function value(field:string,raw:unknown,kind:string):string{
     if(raw==null||raw==="")return "—";
+    if(typeof raw==="object"&&!Array.isArray(raw)&&("user_id" in raw||"workforce_member_id" in raw))return "name" in raw&&raw.name?String(raw.name):"—";
+    if(typeof raw==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(raw))return t("record");
     if(typeof raw==="boolean")return raw?t("yes"):t("no");
-    if(field==="unit")return has(`common.units.units.${raw}`)?all(`common.units.units.${raw}`):formatSpecValue(raw);
+    if(field==="unit"||field.endsWith("_unit"))return has(`common.units.units.${raw}`)?all(`common.units.units.${raw}`):formatSpecValue(raw);
+    if(["product_type","product_type_snapshot","spec_product_type","product_key"].includes(field)){const product=products?.find(p=>p.key===raw);if(product)return locale==="ar"?product.name_ar:product.name_en;}
     const group=ENUMS[`${kind}.${field}`]??ENUMS[field];
     if(group&&has(`${group}.${raw}`))return all(`${group}.${raw}`);
     const prop=property(field),option=prop?.options?.find(o=>o.value===raw);
     if(option)return locale==="ar"?option.label_ar:option.label_en;
     if(field==="lines"&&Array.isArray(raw))return raw.map(line=>Object.entries(line as Record<string,unknown>).map(([key,item])=>`${label(key)}: ${value(key,item,kind)}`).join(" · ")).join("\n");
     if(typeof raw==="string"&&ISO_DATE.test(raw))return raw.length>10?fmt.dateTime(raw):fmt.date(raw);
+    if(Array.isArray(raw))return raw.map(item=>item&&typeof item==="object"&&`label_${locale}` in item?String(item[`label_${locale}`]):value(field,item,kind)).join("، ");
+    if(typeof raw==="object"&&!isSpecRange(raw))return Object.entries(raw).map(([key,item])=>`${label(`${field}.${key}`)}: ${value(`${field}.${key}`,item,kind)}`).join(" · ");
     return formatSpecValue(raw);
   }
   function fieldLabel(change:Change){
+    if(change.subject_field)return `${value(change.subject_field,change.subject_value,change.subject_kind??entityType)} · ${label(change.field)}`;
     if(change.line==null)return label(change.field);
     const line=t("line",{number:change.line}),state=change.line_change==="added"?` (${t("lineAdded")})`:change.line_change==="removed"?` (${t("lineRemoved")})`:"";
     return `${line}${state} · ${label(change.field)}`;
@@ -84,7 +119,7 @@ export function RecordHistory({entityType,entityId,revision=0,namespace}:{entity
           {subject&&<span><bdi>{subject}</bdi></span>}
           {related.production_order_number!=null&&<span>{words.has("order")?words("order"):t("order")}: <bdi>{formatSpecValue(related.production_order_number)}</bdi></span>}
           {!!changes.length&&<p className={s.summary}>{t("changedFields",{fields:summary(changes)})}</p>}
-          {!!changes.length&&<details className={s.details}><summary>{t("showDetails")}</summary><div className={s.tableWrap}><table className={s.table}><thead><tr><th>{t("field")}</th><th>{t("old")}</th><th>{t("new")}</th></tr></thead><tbody>{changes.map((change,index)=><tr key={`${change.field}-${change.line??""}-${index}`}><th>{fieldLabel(change)}</th><td className={s.value}><bdi dir={isSpecRange(change.old)?"ltr":"auto"}>{value(change.field,change.old,kind)}</bdi></td><td className={s.value}><bdi dir={isSpecRange(change.new)?"ltr":"auto"}>{value(change.field,change.new,kind)}</bdi></td></tr>)}</tbody></table></div></details>}
+          {!!changes.length&&<details className={s.details}><summary>{t("showDetails")}</summary><div className={s.tableWrap}><table className={s.table}><thead><tr><th>{t("field")}</th><th>{t("old")}</th><th>{t("new")}</th></tr></thead><tbody>{changes.map((change,index)=><tr key={`${change.field}-${change.line??""}-${index}`}><th>{fieldLabel(change)}</th><td className={s.value}><bdi dir={isSpecRange(change.old)?"ltr":"auto"}>{value(change.field,change.old,change.subject_kind??kind)}</bdi></td><td className={s.value}><bdi dir={isSpecRange(change.new)?"ltr":"auto"}>{value(change.field,change.new,change.subject_kind??kind)}</bdi></td></tr>)}</tbody></table></div></details>}
           {details.reason&&<p className={s.reason}>{t("reason")}: {details.reason}</p>}
         </li>;
       })}</ol>

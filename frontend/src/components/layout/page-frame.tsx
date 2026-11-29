@@ -404,7 +404,7 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
     router.replace("/login");
   }
 
-  const initials = (user?.full_name ?? "")
+  const initials = ((user?.display_name ?? user?.full_name) ?? "")
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
@@ -487,10 +487,10 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
               </div>
             ) : null}
             <button type="button" className={`${side.userCard} ${menuOpen ? side.userCardOpen : ""}`} aria-expanded={menuOpen} aria-haspopup="menu"
-              onClick={() => setMenuOpen((open) => !open)} title={user?.full_name}>
+              onClick={() => setMenuOpen((open) => !open)} title={(user?.display_name ?? user?.full_name)}>
               <span className={side.avatar}>{initials}</span>
               <span className={`iorp-user-details ${side.userText}`}>
-                <p className={side.userName}>{user?.full_name}</p>
+                <p className={side.userName}>{(user?.display_name ?? user?.full_name)}</p>
                 <p className={side.userRole}>{user?.roles?.[0] ?? ""}</p>
               </span>
               <span className={`iorp-nav-label ${side.caret}`}><IconChevronUp size={16} /></span>

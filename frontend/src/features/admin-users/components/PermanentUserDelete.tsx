@@ -18,7 +18,7 @@ export function PermanentUserDelete({user,onDeleted,onDeactivate,className,style
   const [errorTables,setErrorTables]=useState<string[]>([]);
   const block=user.delete_block;
   if(!allowed || (showBlock?(block===undefined):!user.can_delete_permanently))return null;
-  const nameMatches=Boolean(name.trim())&&name.trim()===user.full_name.trim();
+  const nameMatches=Boolean(name.trim())&&name.trim()===(user.display_name ?? user.full_name).trim();
   function finishDeletion(){
     setOpen(false);
     if(onDeleted)onDeleted();
@@ -52,7 +52,7 @@ export function PermanentUserDelete({user,onDeleted,onDeactivate,className,style
       <div style={{display:"grid",gap:18}}>
         <p style={{margin:0,color:"var(--danger)"}}>{t("warning")}</p>
         <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("reason")}</span><textarea style={sharedStyles.textarea} value={reason} onChange={e=>setReason(e.target.value)} minLength={3} maxLength={500} required disabled={busy}/></label>
-        <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("confirmName",{name:user.full_name})}</span><input style={sharedStyles.input} autoComplete="off" value={name} onChange={e=>setName(e.target.value)} required disabled={busy}/></label>
+        <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("confirmName",{name:(user.display_name ?? user.full_name)})}</span><input style={sharedStyles.input} autoComplete="off" value={name} onChange={e=>setName(e.target.value)} required disabled={busy}/></label>
         {error&&<div role="alert" style={sharedStyles.error}><p>{t.has(error)?t(error):t("FAILED")}</p>{errorTables.length>0&&blockers(errorTables)}
           {error==="USER_DELETE_HAS_HISTORY"&&<><p>{t("useDeactivation")}</p>{offboarding()}</>}
         </div>}

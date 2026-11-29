@@ -10,6 +10,7 @@ from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -243,9 +244,8 @@ class DowntimeService:
         centers = by_id(WorkCenter, {e.work_center_id for e in events}, WorkCenter.name)
         orders = by_id(ProductionOrder, {e.production_order_id for e in events if e.production_order_id}, ProductionOrder.production_order_number, ProductionOrder.status)
         runs = by_id(ProductionRun, {e.production_run_id for e in events if e.production_run_id}, ProductionRun.run_date)
-        users = Base.metadata.tables["foundation_users"]
         user_ids = {u for e in events for u in (e.created_by_user_id, e.closed_by_user_id) if u}
-        names = dict(self.db.execute(select(users.c.id, users.c.full_name).where(users.c.id.in_(user_ids), users.c.organization_id == self.org_id)).all()) if user_ids else {}
+        names = directory().names(self.db, self.org_id, user_ids)
         now, result = utc_now(), {}
         for e in events:
             number, status = orders.get(e.production_order_id, (None, None))

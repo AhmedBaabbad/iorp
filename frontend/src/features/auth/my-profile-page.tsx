@@ -39,6 +39,7 @@ export function MyProfilePage() {
   const { user, refreshCurrentUser } = useAuth();
   const format = useFormatter();
   const [fullName, setFullName] = useState("");
+  const [fullNameEn, setFullNameEn] = useState("");
   const [timezone, setTimezone] = useState("");
   const [phone, setPhone] = useState("");
   const [preferredLocale, setPreferredLocale] = useState<"" | "ar" | "en">("");
@@ -49,6 +50,7 @@ export function MyProfilePage() {
   useEffect(() => {
     if (!user) return;
     setFullName(user.full_name);
+    setFullNameEn(user.full_name_en ?? "");
     setTimezone(user.timezone ?? "");
     setPhone(user.phone ?? "");
     setPreferredLocale(user.preferred_locale ?? "");
@@ -59,7 +61,7 @@ export function MyProfilePage() {
     setSaving(true); setError(false); setSuccess(false);
     try {
       const updated = await updateMyProfile({
-        full_name: user?.is_organization_root ? undefined : fullName,
+        full_name: fullName.trim(), full_name_en: fullNameEn.trim(),
         phone: phone || null,
         timezone: timezone || null,
         preferred_locale: preferredLocale || null,
@@ -85,9 +87,9 @@ export function MyProfilePage() {
       <div className={css.profilePage}>
         <section className={css.hero}>
           <div className={css.heroGlow} />
-          <div className={css.avatarWrap}><div className={css.avatar}>{initials(user.full_name)}</div><span className={`${css.presence} ${statusClass}`} /></div>
+          <div className={css.avatarWrap}><div className={css.avatar}>{initials(user.display_name ?? user.full_name)}</div><span className={`${css.presence} ${statusClass}`} /></div>
           <div className={css.heroIdentity}>
-            <div className={css.nameRow}><h2>{user.full_name}</h2><span className={`${css.statusBadge} ${statusClass}`}>{t(`statuses.${user.status}`)}</span></div>
+            <div className={css.nameRow}><h2>{user.display_name ?? user.full_name}</h2><span className={`${css.statusBadge} ${statusClass}`}>{t(`statuses.${user.status}`)}</span></div>
             <p className={css.email}>{user.email}</p>
             <div className={css.heroTags}><span>{icons.shield}{role}</span><span>{icons.building}{user.organization.name}</span></div>
           </div>
@@ -110,7 +112,8 @@ export function MyProfilePage() {
               <div className={css.cardHeader}><span className={css.cardIcon}>{icons.edit}</span><div><h2>{t("profileSection")}</h2><p>{t("personalDetailsNote")}</p></div></div>
               <form onSubmit={(event) => void submit(event)} className={css.form}>
                 <div className={css.formGrid}>
-                  <label><span>{t("fields.fullName")}</span><input value={fullName} onChange={(event) => setFullName(event.target.value)} disabled={user.is_organization_root} required />{user.is_organization_root ? <small>{t("rootNameLocked")}</small> : null}</label>
+                  <label><span>{t("fields.fullNameAr")}</span><input value={fullName} onChange={(event) => setFullName(event.target.value)} readOnly={user.is_organization_root} maxLength={255} required />{user.is_organization_root ? <small>{t("rootNameLocked")}</small> : null}</label>
+                  <label><span>{t("fields.fullNameEn")}</span><input dir="ltr" value={fullNameEn} onChange={event => setFullNameEn(event.target.value)} maxLength={255} required /></label>
                   <label><span>{t("fields.email")}</span><input value={user.email} disabled /><small>{t("emailReadOnly")}</small></label>
                   <label><span>{t("timezone")}</span><input value={timezone} onChange={event => setTimezone(event.target.value)} placeholder="Asia/Riyadh" maxLength={64}/></label>
                   <label><span>{t("fields.phone")}</span><input maxLength={50} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={t("phonePlaceholder")} /></label>

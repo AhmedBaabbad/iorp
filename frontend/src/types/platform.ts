@@ -99,7 +99,7 @@ export type PlatformOrganizationDetail = PlatformOrganizationSummary & {
 export type CreateOrganizationRequest = {
   organization: OrganizationInput;
   /** SEC-003: no password — the root receives an activation link and chooses their own. */
-  organization_admin: { full_name: string; email: string; phone?: string | null };
+  organization_admin: { full_name: string; full_name_en: string; email: string; phone?: string | null };
 };
 
 export type CreateOrganizationResponse = {

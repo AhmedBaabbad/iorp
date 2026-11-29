@@ -3,6 +3,7 @@
 Customers, production orders and user names are read through the shared tables (Base.metadata), never by importing
 another module's models (ADR-004). What a document prints is copied onto it, so it keeps what it printed.
 """
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 
 from app.core.db import Base
@@ -105,9 +106,7 @@ def _value(v):
 
 
 def user_names(db, organization_id, user_ids) -> dict:
-    users = _t("foundation_users")
-    ids = [i for i in set(user_ids) if i]
-    return dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == organization_id, users.c.id.in_(ids))).all()) if ids else {}
+    return directory().names(db, organization_id, user_ids)
 
 
 def settings(db, organization_id) -> ShippingSettings:

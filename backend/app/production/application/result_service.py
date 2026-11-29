@@ -9,6 +9,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from decimal import Decimal
 
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -316,10 +317,8 @@ class OrderResultService:
         status = S(order.status)
         entries = self._entries(order.id)
         level, per_item, per_unit = self._allocations(order)
-        users = Base.metadata.tables["foundation_users"]
         ids = {e.created_by_user_id for e in entries}
-        names = dict(self.db.execute(select(users.c.id, users.c.full_name).where(
-            users.c.id.in_(ids), users.c.organization_id == self.org_id)).all()) if ids else {}
+        names = directory().names(self.db, self.org_id, ids)
 
         as_rule = [rules.Entry(e.production_order_item_id, e.disposition, e.quantity, e.unit, e.counts_as_loss, e.secondary_quantity, e.secondary_unit)
                    for e in entries]

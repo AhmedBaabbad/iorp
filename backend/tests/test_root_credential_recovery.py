@@ -32,7 +32,7 @@ def _payload():
             "default_locale": "ar",
         },
         "organization_admin": {
-            "full_name": "Organization Root",
+            "full_name": "Organization Root", "full_name_en": "Organization Root",
             "email": "root@example.com",
             "password": "OrganizationRoot123!",
             "password_confirmation": "OrganizationRoot123!",

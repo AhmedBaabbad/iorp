@@ -147,7 +147,7 @@ export function CustomerCreatePage() {
         <form style={styles.form} onSubmit={handleSubmit}>
           <CustomerFields values={values} onChange={patch => setValues(current => ({ ...current, ...patch }))}
             disabled={isSubmitting} canAssignOwner={canAssignOwner} eligibleOwners={eligibleOwners} loadingOwners={isLoadingOwners}
-            ownerName={user?.full_name} autoAssigned={isEligibleOwner} />
+            ownerName={(user?.display_name ?? user?.full_name)} autoAssigned={isEligibleOwner} />
 
           {error ? (
             <div style={sharedStyles.error} role="alert">

@@ -1,4 +1,6 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -77,7 +79,7 @@ export function NcrReportDetail({ ncrReportId }: { ncrReportId: string }) {
   const stage = NCR_STAGES.indexOf(x.status);
   const costs = COSTS.filter(k => x[k] !== null);
 
-  return <PageFrame title={x.report_number} subtitle={x.title} action={back}>
+  return <PageFrame title={x.report_number} subtitle={x.title} action={back}><RecordHistoryTabs entityType="ncr" entityId={ncrReportId} namespace="quality.recordHistory">
     {error && <p role="alert" className={s.error}>{error}</p>}
     {x.status === "cancelled" && <p role="status" className={s.error}>{t("cancelledHint", { reason: x.cancel_reason ?? "" })}</p>}
     <section className={s.panel}>
@@ -250,7 +252,7 @@ export function NcrReportDetail({ ncrReportId }: { ncrReportId: string }) {
     {(dialog?.kind === "item" || dialog?.kind === "editItem") && <ItemDialog item={dialog.kind === "editItem" ? dialog.item : null} busy={busy !== null}
       onClose={() => setDialog(null)} onConfirm={body => void run("item", () => dialog.kind === "editItem" ? updateNcrItem(x.id, dialog.item.id, body) : addNcrItem(x.id, body))} />}
       <Signatures resourceType="ncr" id={x.id} version={x.status} />
-</PageFrame>;
+</RecordHistoryTabs></PageFrame>;
 }
 
 // Corrective actions: kind, what, who, by when, status and the evidence; finished ones stay as the record.
@@ -272,7 +274,7 @@ export function ActionsTable({ rows, canComplete, canCancel, onComplete, onCance
       <td>{a.owner_name ?? "—"}</td>
       <td className={a.overdue ? s.error : undefined}>{a.due_date ? fmt.date(a.due_date) : "—"}{a.overdue && <div>{t("overdue")}</div>}</td>
       <td>{t(`actionStatuses.${a.status}`)}{a.completed_at && <div className={s.muted}>{a.completed_by_name} · {fmt.date(a.completed_at)}</div>}</td>
-      <td>{a.status === "open" && <span className={s.actions}>
+      <td><RecordHistoryButton entityType="ncr_action" entityId={a.id} namespace="quality.recordHistory"/>{a.status === "open" && <span className={s.actions}>
         {canComplete && <button type="button" className={`${s.button} ${s.primary}`} onClick={() => onComplete(a)}>{t("actions.complete")}</button>}
         {canCancel && onCancel && <button type="button" className={s.button} onClick={() => onCancel(a)}>{t("actions.cancelAction")}</button>}
       </span>}</td>

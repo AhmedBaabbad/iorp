@@ -165,7 +165,7 @@ def test_tenant_scope_validator_rejects_cross_organization(isolated_tenants):
         ("patch", "/api/v1/commercial/follow-ups/{id}", "follow_b", {"notes": "x"}),
         ("patch", "/api/v1/admin/roles/{id}", "role_b", {"name": "x"}),
         ("delete", "/api/v1/admin/roles/{id}", "role_b", None),
-        ("patch", "/api/v1/admin/users/{id}", "user_b", {"full_name": "x"}),
+        ("patch", "/api/v1/admin/users/{id}", "user_b", {"full_name": "x", "full_name_en": "x"}),
         ("post", "/api/v1/admin/users/{id}/lock", "user_b", {"reason": "Isolation test"}),
         ("get", "/api/v1/admin/users/{id}/deactivation-impact", "user_b", None),
         ("patch", "/api/v1/workforce-members/{id}", "member_b", {"full_name": "x"}),
@@ -269,7 +269,7 @@ def test_organization_id_in_body_rejected_on_user_update(client, isolated_tenant
     response = client.patch(
         f"/api/v1/admin/users/{data['user_a'].id}",
         headers=data["headers"],
-        json={"full_name": "Still Org A", "organization_id": str(data["org_b"].id)},
+        json={"full_name": "Still Org A", "full_name_en": "Still Org A", "organization_id": str(data["org_b"].id)},
     )
     assert response.status_code == 422
     db.refresh(data["user_a"])

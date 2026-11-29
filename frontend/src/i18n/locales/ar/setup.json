@@ -25,7 +25,9 @@
     "orgLogo": "شعار المنظمة",
     "acceptedFormats": "PNG وJPG وWebP — الحد الأقصى 2 ميجابايت",
     "arabic": "العربية",
-    "english": "الإنجليزية"
+    "english": "الإنجليزية",
+    "fullNameAr": "الاسم بالعربي",
+    "fullNameEn": "الاسم بالإنجليزي"
   },
   "buttons": {
     "next": "التالي",

@@ -167,7 +167,7 @@ export function AdminUsersList() {
                 {users.filter(user => showArchived || !user.archived_at).map((user) => (
                   <tr key={user.id}>
                     <td style={styles.td}>
-                      <Link href={`/admin/users/${user.id}`}>{user.full_name}</Link>
+                      <Link href={`/admin/users/${user.id}`}>{(user.display_name ?? user.full_name)}</Link>
                       {user.is_organization_root ? <span style={styles.rootBadge}>{t("rootBadge")}</span> : null}
                     </td>
                     <td style={styles.td}>{user.email}</td>

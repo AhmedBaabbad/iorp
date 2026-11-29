@@ -20,13 +20,13 @@ def profile_env(client, db, monkeypatch, activate):
         "bootstrap_token": "profile-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform-profile@example.com", "password": "PlatformProfile123!", "password_confirmation": "PlatformProfile123!"},
         "organization": {"name": "Profile Org", "code": "profile-org", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Profile Root", "email": "profile-root@example.com", "password": ROOT_PASSWORD, "password_confirmation": ROOT_PASSWORD},
+        "organization_admin": {"full_name": "Profile Root", "full_name_en": "Profile Root", "email": "profile-root@example.com", "password": ROOT_PASSWORD, "password_confirmation": ROOT_PASSWORD},
     })
     assert initialized.status_code == 201
     root_login = client.post("/api/v1/auth/login", json={"email": "profile-root@example.com", "password": ROOT_PASSWORD})
     root_headers = {"Authorization": f"Bearer {root_login.json()['access_token']}"}
     created = client.post("/api/v1/admin/users", headers=root_headers, json={
-        "full_name": "Profile User", "email": "profile-user@example.com", "password": USER_PASSWORD, "role_codes": [],
+        "full_name": "Profile User", "full_name_en": "Profile User", "email": "profile-user@example.com", "password": USER_PASSWORD, "role_codes": [],
     })
     assert created.status_code == 201, created.json()
     activate("profile-user@example.com", USER_PASSWORD, platform=False)  # SEC-003: the owner chooses the password
@@ -60,7 +60,7 @@ def test_t10_t14_self_service_read(profile_env):
 
 def test_t15_t22_profile_updates_and_rejects_identity(profile_env):
     client, headers = profile_env["client"], profile_env["user_headers"]
-    assert client.patch("/api/v1/auth/me", headers=headers, json={"full_name": "Updated User"}).json()["full_name"] == "Updated User"
+    assert client.patch("/api/v1/auth/me", headers=headers, json={"full_name": "Updated User", "full_name_en": "Updated User"}).json()["full_name"] == "Updated User"
     assert client.patch("/api/v1/auth/me", headers=headers, json={"phone": "+966555000000"}).json()["phone"] == "+966555000000"
     assert client.patch("/api/v1/auth/me", headers=headers, json={"preferred_locale": "ar"}).json()["preferred_locale"] == "ar"
     assert client.patch("/api/v1/auth/me", headers=headers, json={"preferred_locale": "en"}).json()["preferred_locale"] == "en"
@@ -73,7 +73,7 @@ def test_t23_t26_root_rules_and_session_stability(profile_env):
     env = profile_env
     root = env["db"].query(User).filter_by(email="profile-root@example.com").one()
     before = root.token_version
-    assert env["client"].patch("/api/v1/auth/me", headers=env["root_headers"], json={"full_name": "Changed Root"}).status_code == 403
+    assert env["client"].patch("/api/v1/auth/me", headers=env["root_headers"], json={"full_name": "Changed Root", "full_name_en": "Changed Root"}).status_code == 403
     assert env["client"].patch("/api/v1/auth/me", headers=env["root_headers"], json={"phone": "+966500000001"}).status_code == 200
     env["db"].refresh(root)
     assert root.token_version == before
@@ -87,8 +87,9 @@ def test_t27_t30_admin_and_self_service_are_separate(profile_env):
     assert admin.status_code == own.status_code == 200
     assert "permissions" in admin.json() and "organization" not in admin.json()
     assert "organization" in own.json()
-    assert env["client"].patch(f"/api/v1/admin/users/{env['user_id']}", headers=env["root_headers"], json={"full_name": "Admin Updated"}).status_code == 400
-    assert env["client"].patch(f"/api/v1/admin/users/{env['user_id']}", headers=env["user_headers"], json={"full_name": "Denied"}).status_code == 403
+    assert env["client"].patch(f"/api/v1/admin/users/{env['user_id']}", headers=env["root_headers"], json={"full_name": "Admin Updated", "full_name_en": "Admin Updated"}).status_code == 200
+    assert env["client"].patch(f"/api/v1/admin/users/{env['user_id']}", headers=env["root_headers"], json={"phone": "123"}).status_code == 400
+    assert env["client"].patch(f"/api/v1/admin/users/{env['user_id']}", headers=env["user_headers"], json={"full_name": "Denied", "full_name_en": "Denied"}).status_code == 403
 
 
 def test_t31_t33_preferred_and_effective_locale(profile_env):

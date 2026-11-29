@@ -27,6 +27,8 @@ class TenantActivityLogger:
                      entity_id: UUID | None = None, entity_name: str | None = None,
                      actor_id: UUID | None = None, actor_name: str | None = None,
                      details: Any = None) -> None:
+        if db.info.get('record_history_write'):
+            return
         try:
             with db.begin_nested():
                 self.log_activity_strict(db, organization_id, action, entity_type, entity_id, entity_name, actor_id, actor_name, details)

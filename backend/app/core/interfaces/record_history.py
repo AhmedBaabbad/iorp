@@ -44,8 +44,8 @@ def diff_fields(before, after, fields):
 def record_event(db, org, entity_type, entity_id, entity_name, action, actor, changes=None, reason=None, related=None):
     actor_id = getattr(actor, 'user_id', None) or getattr(actor, 'id', None)
     actor_name = getattr(actor, 'full_name', None)
-    if actor_id and not actor_name:
-        actor_name = directory().names(db, org, [actor_id]).get(actor_id)
+    if actor_id:
+        actor_name = directory().names(db, org, [actor_id], lang="ar").get(actor_id, actor_name)
     details = safe(dict(schema_version=1, changes=changes or [], reason=reason, related=related or {}))
     # Filtering change field names as well prevents callers from putting secrets in old/new.
     details['changes'] = [c for c in details['changes'] if not any(s in c.get('field', '').lower() for s in _secrets)]
@@ -53,7 +53,8 @@ def record_event(db, org, entity_type, entity_id, entity_name, action, actor, ch
         get_registered_activity_logger().log_activity_strict(db, org, action, entity_type,
             entity_id=entity_id, entity_name=entity_name, actor_id=actor_id, actor_name=actor_name, details=details)
     except Exception:
-        db.rollback()
+        if not db.info.get('record_history_committing'):
+            db.rollback()
         raise
 
 

@@ -25,7 +25,9 @@
     "orgLogo": "Organization Logo",
     "acceptedFormats": "PNG, JPG, WebP — Max 2 MB",
     "arabic": "Arabic",
-    "english": "English"
+    "english": "English",
+    "fullNameAr": "Arabic name",
+    "fullNameEn": "English name"
   },
   "buttons": {
     "next": "Next",

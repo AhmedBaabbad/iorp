@@ -1,9 +1,11 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
+import {useAuth} from "@/features/auth";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
 import { MD } from "@/lib/masterdata-permissions";
@@ -16,6 +18,7 @@ const RATE = /^\d{1,3}(\.\d{1,2})?$/;
 
 // «الإعدادات العامة»: the VAT rate and the default currency of new quotations and purchase orders.
 export function GeneralSettings() {
+  const {user}=useAuth();
   const t = useTranslations("masterdata.settings");
   const errors = useTranslations("masterdata.errors");
   const messages = useTranslations("messages");
@@ -40,7 +43,7 @@ export function GeneralSettings() {
       setV(saved); setRate(String(Number(saved.vat_rate))); refreshCatalog(); setMessage(t("saved"));
     } catch (e) { setError(masterdataErrorMessage(e, errors)); } finally { setBusy(false); }
   }
-  return <PageFrame title={t("title")} subtitle={t("subtitle")}>
+  return <PageFrame title={t("title")} subtitle={t("subtitle")}><RecordHistoryTabs entityType="masterdata_settings" entityId={user?.organization_id ?? ""} namespace="masterdata.recordHistory">
     {error && <p role="alert" className={s.error}>{error}</p>}
     {!v && !error && <p className={s.muted}>{messages("loading.default")}</p>}
     {v && <form className={s.panel} onSubmit={submit} aria-label={t("title")}>
@@ -59,5 +62,5 @@ export function GeneralSettings() {
           {message && <span role="status" className={s.muted}>{message}</span>}</div>}
       </fieldset>
     </form>}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

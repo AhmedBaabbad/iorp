@@ -23,7 +23,7 @@ def _bootstrap_payload() -> dict:
         "bootstrap_token": "bootstrap-test-token",
         "platform_root": {"full_name": "Platform Owner", "email": "root@example.com", "password": "RootPassword123!", "password_confirmation": "RootPassword123!"},
         "organization": {"name": "First Organization", "code": "first-org", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "Organization Admin", "email": "admin@example.com", "password": ADMIN_PASSWORD, "password_confirmation": ADMIN_PASSWORD},
+        "organization_admin": {"full_name": "Organization Admin", "full_name_en": "Organization Admin", "email": "admin@example.com", "password": ADMIN_PASSWORD, "password_confirmation": ADMIN_PASSWORD},
     }
 
 
@@ -206,7 +206,7 @@ def test_http_14_roles_write_allows_create(client, db, monkeypatch):
 
 # Cross-organization isolation
 def _second_organization(client, headers):
-    payload = {"organization": {"name": "Second Organization", "code": "second-org", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "Second Admin", "email": "second@example.com", "password": ADMIN_PASSWORD, "password_confirmation": ADMIN_PASSWORD}}
+    payload = {"organization": {"name": "Second Organization", "code": "second-org", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "Second Admin", "full_name_en": "Second Admin", "email": "second@example.com", "password": ADMIN_PASSWORD, "password_confirmation": ADMIN_PASSWORD}}
     response = client.post("/api/v1/platform/organizations", headers=headers, json=payload)
     assert response.status_code == 201, response.text
     return response.json()

@@ -134,3 +134,89 @@ The frontend `RecordHistory` is shared:
 
 Enumerations are worded by record (or child record) and field. Tabs marked
 `lazy` build the history only while open, so it is read again on each visit.
+
+## PR3: remaining modules and bilingual people
+
+Each module owns `application/record_history_rest.py`. These policies extend the
+same reader; there is no business-model import in foundation or in the core.
+Unless explicitly noted below, visibility is existence in the current tenant,
+exactly like the corresponding detail service, including inactive records.
+
+| Module | Entity type | Read permission | Visibility / history entry point |
+|---|---|---|---|
+| Shipping | `shipment` | `shipping:shipments:read` | Tenant; shipment History tab, header/lines/weights and all delivery steps |
+| Shipping | `shipment_return` | `shipping:returns:read` | Tenant; return History tab, creation/approval/rejection/receipt/cancellation |
+| Shipping | `shipping_carrier`, `shipping_driver`, `shipping_vehicle` | `shipping:directory:read` | Tenant; history dialog from the transport directory row |
+| Quality | `quality_specification`, `quality_test_parameter` | `quality:specifications:read` | Tenant; specification History tab and test-parameter row history dialog |
+| Quality | `quality_check` | `quality:quality_checks:read` | Tenant; check History tab, including measurement plans/readings and incoming-lot decisions |
+| Quality | `quality_defect` | `quality:quality_defects:read` | Tenant; defect row history dialog |
+| Quality | `quality_rejection` | `quality:rejections:read` | Tenant; rejection History tab, including decision/execution |
+| Quality | `ncr` | `quality:ncr_reports:read` | Tenant; NCR History tab, report/item edits and lifecycle steps |
+| Quality | `ncr_action` | `quality:ncr_actions:read` | Tenant; corrective-action row history dialog, including completion/cancellation |
+| Quality | `quality_certificate` | `quality:certificates:read` | Tenant; certificate History tab, creation/edit/issue/revoke/replacement |
+| Procurement | `supplier` | `procurement:suppliers:read` | Tenant; supplier History tab, including standing/approval changes |
+| Procurement | `material` | `procurement:materials:read` | Tenant; material row history dialog |
+| Procurement | `purchase_order` | `procurement:purchase_orders:read` | Tenant; PO History tab, lines and approval/send/close/cancel |
+| Procurement | `goods_receipt` | `procurement:receipts:read` | Tenant; receipt History tab, lines and receipt/cancellation |
+| Masterdata | `masterdata_product` | `masterdata:products:read` | Tenant; product screen History tab, including template properties/options |
+| Masterdata | `masterdata_list_item` | `masterdata:lists:read` | Tenant; reference-list row history dialog |
+| Masterdata | `masterdata_settings` | `masterdata:settings:read` | Entity id must equal current organization id; settings History tab |
+| Production | `production_downtime` | `production:downtime_events:read` | Tenant; downtime History tab, including closure/deletion |
+| Production | `production_waste` | `production:waste_records:read` | Tenant; waste History tab, including category lines/deletion |
+| Production | `production_result` | `production:results:read` | Tenant; result-entry history dialog, including corrections |
+| Production | `work_center` | `production:work_centers:read` | Tenant; work-center History tab |
+| Production | `shift` | `production:shifts:read` | Tenant; shift History tab |
+| Production | `shift_roster` | `production:shift_rosters:read` | Tenant; selected roster History tab, members/replacements/closure |
+| Production | `production_run` | `production:runs:read` | Tenant; selected run History tab, members/participations/transitions |
+| Workforce | `workforce_member` | `workforce:members:read` | Tenant; member History tab, including user link/unlink |
+| Commercial | `complaint` | `commercial:complaints:read` | The same customer-owner scope as `ComplaintService.query`; item/property field edits only |
+
+Complaint decisions continue to use `commercial_complaint_events`. That history
+already records assignments, investigations, reasons and state steps. Its item
+update event only counted rows, so PR3 supplements **item/property field diffs**
+without duplicating the decisions. The complaint screen retains decision history.
+
+### Transaction boundary and net changes
+
+The shared `core/interfaces/record_history_tracking` helper is activated only by
+the explicitly listed module write methods (and the transport directory writer).
+It observes column histories before ORM flushes and buffers normalized field
+changes in the caller's session. It accounts for deleted-orphan children and
+replacement lines. Before commit, changes for the same record/line/field are
+folded to their original old and final new value: replacing equal lines writes
+nothing. The strict writer then runs in the **same transaction**, before commit.
+No row snapshot is stored. A writer failure propagates to the outer mutation
+boundary, which rolls back business rows and history together. Buffers are cleared
+on rollback. Seed scripts and read-only calls do not activate this mechanism.
+
+Existing business status/decision tables remain. Best-effort activity hooks inside
+these boundaries no longer duplicate the strict events. Parent details carry
+child line changes. Reference records with no independent detail route expose
+history in a dialog; no new navigation is needed.
+
+### Bilingual tenant users
+
+Migration `f6a1b2q0` follows `f6a1b2p9` and adds nullable
+`foundation_users.full_name_en VARCHAR(255)`. It leaves existing Arabic names
+untouched. Downgrade removes only the new column. Workforce members' own names
+and platform operator accounts remain single-name records.
+
+`foundation/application/user_names.display_name` owns the fallback rule. The
+`X-IORP-Language: ar|en` header sets a request-local context variable; missing or
+unknown values select Arabic. The directory's `names` and `search_users` honor
+that language, search both names, and remain tenant-scoped. Report generation
+temporarily uses the **document's** `params.lang`, then restores request context.
+Mail greetings use the recipient's preferred locale.
+
+User responses retain Arabic `full_name`, add `full_name_en` and resolved
+`display_name`. Both names are trimmed and required for creation or any name
+save; locale-only changes do not force a name edit. The root's Arabic identity
+remains protected, but its English name can be completed. Admin name maintenance
+does not reopen administrator editing of another user's email/phone.
+
+Actor text stays an Arabic fallback. The history/activity readers resolve actor
+ids live and use the text when the user no longer exists. New person changes
+store `{user_id, name}` with an Arabic fallback; the history reader localizes
+these objects in one batch, without modifying stored history. Old string values
+still render. A language switch already reloads the active application screens,
+so their API data and names are fetched in the new language automatically.

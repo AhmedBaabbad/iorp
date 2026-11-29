@@ -16,7 +16,7 @@ def dashboard_env(client, db, monkeypatch, activate):
         "bootstrap_token": "dash-token",
         "platform_root": {"full_name": "Dash Root", "email": "dash-platform@example.com", "password": PLATFORM_PASSWORD, "password_confirmation": PLATFORM_PASSWORD},
         "organization": {"name": "Dash Base", "code": "dash-base", "industry_type": "manufacturing", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "Dash Tenant Root", "email": "dash-tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
+        "organization_admin": {"full_name": "Dash Tenant Root", "full_name_en": "Dash Tenant Root", "email": "dash-tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
     })
     assert initialized.status_code == 201
     root_login = client.post("/api/v1/platform/login", json={"email": "dash-platform@example.com", "password": PLATFORM_PASSWORD})

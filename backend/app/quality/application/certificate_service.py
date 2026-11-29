@@ -78,7 +78,9 @@ class CertificateService:
         return paginate(self.db, query.order_by(*newest_first(QualityCertificate, QualityCertificate.issued_at, params.sort)), params)
 
     def views(self, certificates, can, detail=False) -> list[dict]:
-        names = user_names(self.db, self.org, [u for c in certificates for u in (c.prepared_by_user_id, c.issued_by_user_id, c.revoked_by_user_id)])
+        inspectors = dict(self.db.execute(select(QualityCheck.id, QualityCheck.checked_by_user_id).where(
+            QualityCheck.organization_id == self.org, QualityCheck.id.in_([c.quality_check_id for c in certificates]))).all()) if certificates else {}
+        names = user_names(self.db, self.org, list(inspectors.values()) + [u for c in certificates for u in (c.prepared_by_user_id, c.issued_by_user_id, c.revoked_by_user_id)])
         linked = {c.supersedes_id for c in certificates if c.supersedes_id} | {c.id for c in certificates}
         numbers = dict(self.db.execute(select(QualityCertificate.id, QualityCertificate.certificate_no).where(
             QualityCertificate.organization_id == self.org, QualityCertificate.id.in_(linked))).all()) if linked else {}
@@ -88,6 +90,7 @@ class CertificateService:
         out = []
         for c in certificates:
             view = dict(prepared_by_name=names.get(c.prepared_by_user_id), issued_by_name=names.get(c.issued_by_user_id),
+                        inspector_name=names.get(inspectors.get(c.quality_check_id)) or c.inspector_name,
                         revoked_by_name=names.get(c.revoked_by_user_id), supersedes_no=numbers.get(c.supersedes_id),
                         superseded_by_no=replaced_by.get(c.id),
                         # A replacement's issue also revokes the original (RBAC-002).

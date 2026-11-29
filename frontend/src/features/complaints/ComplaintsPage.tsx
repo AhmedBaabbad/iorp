@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {ProductSelect} from "@/features/masterdata/components/ProductSelect";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { customerDisplayName } from "@/lib/customer-name";
@@ -365,7 +366,7 @@ export function ComplaintDetail({ id }: { id: string }) {
   const next = nextStep(row);
   const others = row ? row.actions.filter(a => a !== next) : [];
   const show = (value: string | null | undefined) => <p className={s.text}>{value || '—'}</p>;
-  return <Frame>
+  return <Frame><RecordHistoryTabs entityType="complaint" entityId={id} namespace="commercial.recordHistory">
     <Link href="/complaints">← {t('back')}</Link>
     {error && <p role="alert" className={s.error}>{error}</p>}
     {!row ? <p>{t('loading')}</p> : <>
@@ -474,5 +475,5 @@ export function ComplaintDetail({ id }: { id: string }) {
         {describeEvent(e, t, t.has, fmt.date, ar).map((line, n) => <p key={n} className={s.text}>{line}</p>)}
       </article>)}</section>
     </>}
-  </Frame>;
+  </RecordHistoryTabs></Frame>;
 }

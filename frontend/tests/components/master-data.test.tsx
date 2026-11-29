@@ -11,6 +11,7 @@ import type { ListItem, Product } from "@/features/masterdata/types";
 const api = vi.hoisted(() => ({ apiClient: vi.fn() }));
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
 const perms = vi.hoisted(() => ({ granted: new Set<string>() }));
+vi.mock("@/features/auth", async original => ({...await original<object>(),useAuth:()=>({user:{organization_id:"organization"}})}));
 vi.mock("@/lib/api-client", async importOriginal => ({ ...(await importOriginal<object>()), apiClient: api.apiClient }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push, replace: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/auth/permission-hooks", () => ({ usePermission: (code: string) => perms.granted.has(code),

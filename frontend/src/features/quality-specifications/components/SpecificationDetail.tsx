@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {CopySpecificationDialog} from "./CopySpecificationDialog";
 import {bilingualText} from "@/lib/bilingual-text";
 import { Dialog } from "@/components/ui/Dialog";
@@ -56,7 +57,7 @@ export function SpecificationDetail({ specId }: { specId: string }) {
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!spec) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
 
-  return <PageFrame title={`${spec.code} — rev ${spec.revision}`} subtitle={spec.title} action={back}>
+  return <PageFrame title={`${spec.code} — rev ${spec.revision}`} subtitle={spec.title} action={back}><RecordHistoryTabs entityType="quality_specification" entityId={specId} namespace="quality.recordHistory">
     {spec.status === "superseded" && <p role="status" className={s.muted}>{t("supersededHint")}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
     <section className={s.panel}>
@@ -97,5 +98,5 @@ export function SpecificationDetail({ specId }: { specId: string }) {
         <button type="button" className={`${s.button} ${s.primary}`} disabled={busy} onClick={() => void activate()}>{t("activate")}</button></>}>
       <p className={s.muted}>{t("activateText")}</p>
     </Dialog>}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

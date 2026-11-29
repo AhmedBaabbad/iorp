@@ -452,6 +452,7 @@ class FoundationService:
                 else None
             ),
             full_name=user.full_name,
+            full_name_en=user.full_name_en, display_name=user.display_name,
             email=user.email,
             phone=user.phone,
             preferred_locale=user.preferred_locale,
@@ -481,6 +482,7 @@ class FoundationService:
             timezone=user.timezone,
             id=user.id,
             full_name=user.full_name,
+            full_name_en=user.full_name_en, display_name=user.display_name,
             email=user.email,
             phone=user.phone,
             preferred_locale=user.preferred_locale,
@@ -502,7 +504,7 @@ class FoundationService:
                 ZoneInfo(data.timezone)
             except (ZoneInfoNotFoundError, ValueError) as exc:
                 raise ValueError("Invalid timezone.") from exc
-        before = {field: getattr(user, field) for field in ("full_name", "phone", "preferred_locale", "timezone")}
+        before = {field: getattr(user, field) for field in ("full_name", "full_name_en", "phone", "preferred_locale", "timezone")}
         if (
             user.is_organization_root
             and "full_name" in data.model_fields_set
@@ -514,6 +516,7 @@ class FoundationService:
             raise ValueError("Invalid preferred locale.")
         if "full_name" in data.model_fields_set and data.full_name is not None:
             user.full_name = data.full_name
+            user.full_name_en = data.full_name_en
         if "timezone" in data.model_fields_set:
             user.timezone = data.timezone or None
         if "phone" in data.model_fields_set:
@@ -542,6 +545,7 @@ class FoundationService:
         user = User(
             organization_id=organization_id,
             full_name=data.full_name,
+            full_name_en=data.full_name_en,
             email=email,
             phone=data.phone,
             preferred_locale=data.preferred_locale,
@@ -569,9 +573,22 @@ class FoundationService:
         return TenantPasswordResetService().request_reset(self.db, user.email, user.preferred_locale)
 
     def update_user(self, user: User, data: UserUpdateRequest, platform_emails: PlatformEmailQueryInterface | None = None, actor: User | None = None) -> User:
-        # Personal information belongs to the account owner, including when an administrator
-        # targets their own account. Self-service uses update_my_profile instead.
-        raise ValueError("Personal details can only be changed through the account owner's profile.")
+        # PR3 permits bilingual name maintenance. Email/phone ownership and root Arabic identity stay protected.
+        if data.model_fields_set - {'full_name', 'full_name_en'}:
+            raise ValueError("Personal details can only be changed through the account owner's profile.")
+        if user.is_organization_root and 'full_name' in data.model_fields_set and data.full_name != user.full_name:
+            raise _cannot_modify_root_identity()
+        before = {key: getattr(user, key) for key in ('full_name', 'full_name_en')}
+        if data.model_fields_set:
+            user.full_name, user.full_name_en = data.full_name, data.full_name_en
+        changed = {key: {'before': value, 'after': getattr(user, key)} for key, value in before.items() if value != getattr(user, key)}
+        if changed:
+            log_tenant_audit(self.db, user.organization_id, USER_UPDATED, 'user', user.id,
+                             actor.id if actor else None, actor.full_name if actor else None,
+                             actor.email if actor else None, user.full_name, changed)
+        self.db.commit()
+        self.db.refresh(user)
+        return user
 
     def update_user_for_tenant(
         self,
@@ -635,7 +652,7 @@ class FoundationService:
             raise LookupError("User not found.")
         return DeactivationImpact(
             user_id=user.id,
-            user_full_name=user.full_name,
+            user_full_name=user.display_name,
             open_follow_ups=follow_up_queries.count_open_follow_ups_for_user(user_id, organization_id),
             assigned_customers=customer_queries.count_assigned_customers(user_id, organization_id),
             active_workforce_link=workforce_queries.has_linked_member(user_id, organization_id),

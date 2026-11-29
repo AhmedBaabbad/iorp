@@ -21,7 +21,7 @@ const empty: SetupPayload = {
   bootstrap_token: "",
   platform_root: { full_name: "", email: "", password: "", password_confirmation: "" },
   organization: { name: "", code: "", industry_type: "", timezone: "Asia/Riyadh", default_locale: "ar" },
-  organization_admin: { full_name: "", email: "", phone: "", password: "", password_confirmation: "" },
+  organization_admin: { full_name_en: "", full_name: "", email: "", phone: "", password: "", password_confirmation: "" },
 };
 
 const styles: Record<string, CSSProperties> = {
@@ -179,13 +179,14 @@ export function SetupWizard() {
     onChange: (value: string) => void,
     type = "text",
     hint?: string,
+    maxLength?: number,
   ) => (
     <label style={sharedStyles.field}>
       <span style={sharedStyles.label}>{label}</span>
       {type === "password" ? (
         <PasswordInput inputStyle={sharedStyles.input} value={value} onChange={(e) => onChange(e.target.value)} required />
       ) : (
-        <input style={sharedStyles.input} type={type} value={value} onChange={(e) => onChange(e.target.value)} required />
+        <input style={sharedStyles.input} type={type} maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} required />
       )}
       {hint && <small style={{ color: "var(--text-muted)" }}>{hint}</small>}
     </label>
@@ -253,7 +254,8 @@ export function SetupWizard() {
 
           {step === 2 && (
             <>
-              {field(t("fields.fullName"), data.organization_admin.full_name, (v) => setSection("organization_admin", "full_name", v))}
+              {field(t("fields.fullNameAr"), data.organization_admin.full_name, (v) => setSection("organization_admin", "full_name", v), "text", undefined, 255)}
+              {field(t("fields.fullNameEn"), data.organization_admin.full_name_en ?? "", (v) => setSection("organization_admin", "full_name_en", v), "text", undefined, 255)}
               {field(t("fields.email"), data.organization_admin.email, (v) => setSection("organization_admin", "email", v), "email")}
               {field(t("fields.phone"), data.organization_admin.phone || "", (v) => setSection("organization_admin", "phone", v), "tel")}
               {field(t("fields.password"), data.organization_admin.password, (v) => setSection("organization_admin", "password", v), "password")}

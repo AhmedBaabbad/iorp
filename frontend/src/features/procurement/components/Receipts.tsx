@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -325,7 +326,7 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
   const ncrLink = (lot: string | null, item: string) => `/non-conformance-reports/new?supplier=${x.supplier_id}&reference=${encodeURIComponent(
     [x.receipt_no, lot].filter(Boolean).join(" / "))}&item=${encodeURIComponent(item)}`;
 
-  return <PageFrame title={x.receipt_no} subtitle={x.supplier_name} action={back}>
+  return <PageFrame title={x.receipt_no} subtitle={x.supplier_name} action={back}><RecordHistoryTabs entityType="goods_receipt" entityId={receiptId} namespace="procurement.recordHistory">
     {error && <p role="alert" className={s.error}>{error}</p>}
     {x.status === "cancelled" && <p role="status" className={s.error}>{t("receipts.cancelledHint", { reason: x.cancel_reason ?? "" })}</p>}
     <section className={s.panel}>
@@ -386,5 +387,5 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
     </section>
     {cancelling && <ReasonDialog title={t("receipts.cancelTitle")} description={t("receipts.cancelText")} confirmLabel={t("receipts.cancel")} danger busy={busy !== null}
       onClose={() => setCancelling(false)} onConfirm={reason => void run("cancel", () => cancelReceipt(x.id, reason))} />}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

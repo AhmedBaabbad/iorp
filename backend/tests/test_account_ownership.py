@@ -6,13 +6,14 @@ from datetime import timedelta
 import re
 import pytest
 
-@pytest.mark.parametrize("field,value", [("full_name","Someone"),("email","new@example.com"),("phone","123"),("preferred_locale","ar")])
-def test_administrator_cannot_change_personal_data(profile_env, field, value):
+# An administrator maintains a user's two names together (PR3); one name alone is refused as incomplete (422).
+@pytest.mark.parametrize("field,value,status", [("full_name","Someone",422),("email","new@example.com",400),("phone","123",400),("preferred_locale","ar",400)])
+def test_administrator_cannot_change_personal_data(profile_env, field, value, status):
     e=profile_env
     user=e["db"].get(User,e["user_id"])
     before=getattr(user,field)
     response=e["client"].patch(f"/api/v1/admin/users/{user.id}",headers=e["root_headers"],json={field:value})
-    assert response.status_code == 400
+    assert response.status_code == status
     e["db"].refresh(user)
     assert getattr(user,field)==before
 

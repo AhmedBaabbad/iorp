@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +54,7 @@ export function WasteRecordDetail({ recordId }: { recordId: string }) {
   const labels = record.labels;
   const actions = labels?.actions ?? [];
 
-  return <PageFrame title={t("detailTitle")} subtitle={labels?.order_number ?? undefined} action={back}>
+  return <PageFrame title={t("detailTitle")} subtitle={labels?.order_number ?? undefined} action={back}><RecordHistoryTabs entityType="production_waste" entityId={recordId} namespace="production.recordHistory">
     {labels?.order_status === "closed" && <p role="status" className={s.muted}>{t("hints.locked")}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
     <section className={s.panel}>
@@ -92,5 +93,5 @@ export function WasteRecordDetail({ recordId }: { recordId: string }) {
         </div>
       </div>
     </div>}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

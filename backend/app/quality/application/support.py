@@ -5,6 +5,7 @@ by importing another module's models (ADR-004). The production order row is lock
 every quality write tied to an order, the same lock production takes to close it, so a close and
 a new check or rejection never cross.
 """
+from app.core.interfaces.user_directory import directory
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
@@ -332,9 +333,7 @@ class ProcurementReads:
 
 
 def user_names(db, organization_id, user_ids) -> dict:
-    users = _t("foundation_users")
-    ids = [i for i in set(user_ids) if i]
-    return dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == organization_id, users.c.id.in_(ids))).all()) if ids else {}
+    return directory().names(db, organization_id, user_ids)
 
 
 def next_code(db, organization_id, kind: str) -> str:

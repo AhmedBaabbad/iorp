@@ -19,7 +19,7 @@ def bootstrap_payload() -> dict:
             "default_locale": "ar",
         },
         "organization_admin": {
-            "full_name": "First Org Admin",
+            "full_name": "First Org Admin", "full_name_en": "First Org Admin",
             "email": "first-admin@example.com",
             "password": "AdminPassword123!",
             "password_confirmation": "AdminPassword123!",
@@ -36,7 +36,7 @@ def second_org_payload(code: str = "second-org") -> dict:
             "default_locale": "en",
         },
         "organization_admin": {
-            "full_name": "Second Org Admin",
+            "full_name": "Second Org Admin", "full_name_en": "Second Org Admin",
             "email": "second-admin@example.com",
             "password": "AdminPassword123!",
             "password_confirmation": "AdminPassword123!",

@@ -363,7 +363,7 @@ def test_t31_new_org_provisioning_creates_sales_rep_with_own_scope(client, db):
         "bootstrap_token": settings.bootstrap_token,
         "platform_root": {"full_name": "Prov Root", "email": f"{unique}-platform@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Prov Org", "code": unique, "industry_type": "manufacturing", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Prov Admin", "email": f"{unique}-admin@example.com", "password": "ProvAdmin123!", "password_confirmation": "ProvAdmin123!"},
+        "organization_admin": {"full_name": "Prov Admin", "full_name_en": "Prov Admin", "email": f"{unique}-admin@example.com", "password": "ProvAdmin123!", "password_confirmation": "ProvAdmin123!"},
     })
     if resp.status_code != 201:
         pytest.skip("bootstrap already initialized in this test session")

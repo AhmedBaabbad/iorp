@@ -17,7 +17,7 @@ def console(client, db, monkeypatch, activate):
         "bootstrap_token": "console-token",
         "platform_root": {"full_name": "Console Root", "email": "console-root@example.com", "password": ROOT_PASSWORD, "password_confirmation": ROOT_PASSWORD},
         "organization": {"name": "Console Base", "code": "console-base", "industry_type": "manufacturing", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "Base Root", "email": "base-root@example.com", "password": "TenantRoot123!", "password_confirmation": "TenantRoot123!"},
+        "organization_admin": {"full_name": "Base Root", "full_name_en": "Base Root", "email": "base-root@example.com", "password": "TenantRoot123!", "password_confirmation": "TenantRoot123!"},
     })
     assert initialized.status_code == 201
     root_login = client.post("/api/v1/platform/login", json={"email": "console-root@example.com", "password": ROOT_PASSWORD})
@@ -39,7 +39,7 @@ def console(client, db, monkeypatch, activate):
 def _payload(code="console-new", email="console-new-root@example.com"):
     return {
         "organization": {"name": "Console New", "code": code, "industry_type": "industrial", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "New Root", "email": email, "phone": "+966500000000", "password": "ConsoleTenant123!", "password_confirmation": "ConsoleTenant123!"},
+        "organization_admin": {"full_name": "New Root", "full_name_en": "New Root", "email": email, "phone": "+966500000000", "password": "ConsoleTenant123!", "password_confirmation": "ConsoleTenant123!"},
     }
 
 

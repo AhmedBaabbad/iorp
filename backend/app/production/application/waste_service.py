@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from decimal import Decimal
 
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -213,9 +214,8 @@ class WasteService:
         orders = by_id(ProductionOrder, {r.production_order_id for r in records}, ProductionOrder.production_order_number, ProductionOrder.status)
         centers = by_id(WorkCenter, {r.work_center_id for r in records}, WorkCenter.name)
         runs = by_id(ProductionRun, {r.production_run_id for r in records if r.production_run_id}, ProductionRun.run_date)
-        users = Base.metadata.tables["foundation_users"]
         user_ids = {r.created_by_user_id for r in records}
-        names = dict(self.db.execute(select(users.c.id, users.c.full_name).where(users.c.id.in_(user_ids), users.c.organization_id == self.org_id)).all()) if user_ids else {}
+        names = directory().names(self.db, self.org_id, user_ids)
         items = {}
         order_ids = {r.production_order_id for r in records}
         if order_ids:

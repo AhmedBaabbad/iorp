@@ -299,6 +299,7 @@ def get_current_user(
 
     roles = frozenset(profile.roles)
     permissions = frozenset(profile.permissions)
+    db.info['history_tenant'] = TenantContext(user_id=user.id, organization_id=user.organization_id, permissions=permissions)
     return CurrentUserContext(
         user=user,
         profile=profile,
@@ -397,7 +398,9 @@ def get_current_organization_id(
 
 def get_current_tenant(
     current: CurrentUserContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> TenantContext:
+    db.info['history_tenant'] = current.tenant
     return current.tenant
 
 

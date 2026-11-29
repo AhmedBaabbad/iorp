@@ -95,7 +95,7 @@ def test_customer_keeps_its_contacts_sites_interactions_and_follow_ups(s, test_u
     items = history(s, "customer", s.customer)
     assert {k: changed(entry(items, "customer.updated"), "notes")[k] for k in ("old", "new")} == {"old": None, "new": "VIP"}
     created = entry(items, "customer.created")
-    assert changed(created, "sales_owner")["new"] == test_user.full_name  # a person, never an id
+    assert changed(created, "sales_owner")["new"] == {"user_id": str(test_user.id), "name": test_user.full_name}
     assert entry(items, "customer.contact_added")["details"]["related"]["subject_name"] == "Sara"
     assert changed(entry(items, "customer.site_added"), "contact")["new"] == "Sara"
     assert {k: changed(entry(items, "interaction.updated"), "subject")[k] for k in ("old", "new")} == {"old": "Intro", "new": "Intro call"}

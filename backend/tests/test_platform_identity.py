@@ -25,7 +25,7 @@ def _bootstrap(client, monkeypatch):
         "bootstrap_token": "identity-token",
         "platform_root": {"full_name": "Origin Root", "email": "origin@example.com", "password": "OriginPlatform123!", "password_confirmation": "OriginPlatform123!"},
         "organization": {"name": "Identity Org", "code": "identity-org", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Tenant Root", "email": "tenant@example.com", "password": "TenantRoot123!", "password_confirmation": "TenantRoot123!"},
+        "organization_admin": {"full_name": "Tenant Root", "full_name_en": "Tenant Root", "email": "tenant@example.com", "password": "TenantRoot123!", "password_confirmation": "TenantRoot123!"},
     })
     assert response.status_code == 201
     login = client.post("/api/v1/platform/login", json={"email": "origin@example.com", "password": "OriginPlatform123!"})

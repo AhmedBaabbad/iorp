@@ -1,4 +1,5 @@
 from uuid import UUID
+from app.core.interfaces.user_directory import directory
 from urllib.parse import quote
 from fastapi import APIRouter, Depends, Response, Request, HTTPException
 from sqlalchemy.orm import Session
@@ -30,7 +31,7 @@ def get_definitions(request: Request, module: str | None = None, current=Depends
     return definitions(db, current.tenant, can_for(current), module, SimpleNamespace(**values))
 
 def generate_response(key, payload, fmt, current, db):
-    content, filename = ReportingService(db, current.tenant, can_for(current), current.user.full_name).generate(key, payload, fmt)
+    content, filename = ReportingService(db, current.tenant, can_for(current), directory().names(db, current.tenant.organization_id, [current.user.id]).get(current.user.id)).generate(key, payload, fmt)
     headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'}
     if fmt == 'pdf':
         headers['Content-Disposition'] = f"attachment; filename=\"report.pdf\"; filename*=UTF-8''{quote(filename)}"

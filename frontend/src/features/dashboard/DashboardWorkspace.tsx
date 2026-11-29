@@ -121,7 +121,7 @@ export function DashboardWorkspace({ department }: { department?: Department }) 
   return <PageFrame title={title} subtitle={t("subtitle")} action={<PeriodBar period={period} onPeriod={setPeriod} />}>
     <div className={s.page}>
       <nav className={s.tabs} aria-label={t("navigation")}><Link href={`/dashboard?period=${period}`} aria-current={!department ? "page" : undefined}>{t("overview")}</Link>{visible.map(d => <Link key={d.key} href={`${d.href}?period=${period}`} aria-current={department === d.key ? "page" : undefined}>{t(`titles.${d.key}`)}</Link>)}</nav>
-      <header className={s.hero}><div><span className={s.heroTag}>{t("live")}</span><h2>{department ? title : t("welcome", { name: user?.full_name || "" })}</h2><p>{t(department ? "departmentHint" : "overviewHint")}</p></div><button type="button" onClick={() => setRefresh(x => x + 1)}>{t("refresh")} ↻</button></header>
+      <header className={s.hero}><div><span className={s.heroTag}>{t("live")}</span><h2>{department ? title : t("welcome", { name: (user?.display_name ?? user?.full_name) || "" })}</h2><p>{t(department ? "departmentHint" : "overviewHint")}</p></div><button type="button" onClick={() => setRefresh(x => x + 1)}>{t("refresh")} ↻</button></header>
       {!department && <OrganizationSnapshot key={`${user?.organization_id}:${user?.id}:${[...permissions].sort().join(",")}`} refresh={refresh} />}
       {visible.filter(d => !department || d.key === department).map(d => <DepartmentSection key={d.key} department={d.key} period={period} refresh={refresh} compact={!department} />)}
       {(!visible.length || (department && !visible.some(d => d.key === department))) && <p className={s.empty}>{t("noAccess")}</p>}

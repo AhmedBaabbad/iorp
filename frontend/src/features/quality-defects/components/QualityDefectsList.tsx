@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 
@@ -151,7 +152,7 @@ export function QualityDefectsList({
       {!isLoading && !error && defects.length > 0 ? (
         <div style={sharedStyles.list}>
           {defects.map((defect) => (
-            <article key={defect.id} style={sharedStyles.item}>
+            <article key={defect.id} style={sharedStyles.item}><RecordHistoryButton entityType="quality_defect" entityId={defect.id} namespace="quality.recordHistory"/>
               <div style={sharedStyles.itemHeader}>
                 <div>
                   <h3 style={sharedStyles.itemTitle}>{fmt.date(defect.defect_date)}</h3>

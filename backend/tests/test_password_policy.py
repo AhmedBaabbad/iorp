@@ -30,7 +30,8 @@ def test_account_schemas_preserve_short_password_code(platform):
     from app.platform.api.schemas import PlatformRootInput
     schema = PlatformRootInput if platform else UserCreate
     with pytest.raises(ValidationError) as caught:
-        schema(full_name="Test", email="test@example.com", password="Ab1!", password_confirmation="Ab1!")
+        schema(full_name="Test", email="test@example.com", password="Ab1!", password_confirmation="Ab1!",
+               **({} if platform else {'full_name_en': 'Test'}))
     assert caught.value.errors()[0]["type"] == "PASSWORD_TOO_SHORT"
 
 

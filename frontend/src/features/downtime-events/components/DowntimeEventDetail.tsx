@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,7 +53,7 @@ export function DowntimeEventDetail({ eventId }: { eventId: string }) {
   const actions = labels?.actions ?? [];
   const minutes = (value: string | null | undefined) => (value ? fmt.duration(Math.round(Number(value))) : "—");
 
-  return <PageFrame title={t("detailTitle")} subtitle={labels?.work_center_name ?? undefined} action={back}>
+  return <PageFrame title={t("detailTitle")} subtitle={labels?.work_center_name ?? undefined} action={back}><RecordHistoryTabs entityType="production_downtime" entityId={eventId} namespace="production.recordHistory">
     {labels?.order_status === "closed" && <p role="status" className={s.muted}>{t("hints.locked")}</p>}
     {error && !dialog && <p role="alert" className={s.error}>{error}</p>}
     <section className={s.panel}>
@@ -94,5 +95,5 @@ export function DowntimeEventDetail({ eventId }: { eventId: string }) {
         </div>
       </div>
     </div>}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

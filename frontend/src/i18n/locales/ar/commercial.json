@@ -992,7 +992,15 @@
       "result_status": "نتيجة التقييم",
       "evaluation_date": "تاريخ التقييم",
       "comments": "التعليقات",
-      "next_action": "الإجراء التالي"
+      "next_action": "الإجراء التالي",
+      "expected": "القيمة المتفق عليها",
+      "reported": "القيمة المبلغ عنها",
+      "measured": "القيمة المقاسة",
+      "product_key": "المنتج",
+      "product_name": "اسم المنتج",
+      "source_id": "المصدر",
+      "source_kind": "نوع المصدر",
+      "statement": "وصف الشكوى"
     },
     "events": {
       "customer_created": "إنشاء العميل",
@@ -1033,7 +1041,8 @@
       "sample_deleted": "حذف عينة",
       "sample_evaluation_added": "إضافة تقييم",
       "sample_evaluation_updated": "تعديل تقييم",
-      "sample_evaluation_deleted": "حذف تقييم"
+      "sample_evaluation_deleted": "حذف تقييم",
+      "complaint_updated": "تعديل بنود الشكوى"
     },
     "subjects": {
       "contact": "جهة الاتصال",

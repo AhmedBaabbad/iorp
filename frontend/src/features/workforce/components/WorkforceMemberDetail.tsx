@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
@@ -378,7 +379,7 @@ export function WorkforceMemberDetail() {
           </div>
         }
       >
-        {isLoading ? (
+<RecordHistoryTabs entityType="workforce_member" entityId={member?.id ?? ""} namespace="workforce.recordHistory">        {isLoading ? (
           <div style={{ ...sharedStyles.state, background: "var(--surface)" }}>{t("loadingDetail")}</div>
         ) : null}
 
@@ -465,7 +466,7 @@ export function WorkforceMemberDetail() {
                           <option value="">{t("selectUserPlaceholder")}</option>
                           {eligibleUsers.map((user) => (
                             <option key={user.id} value={user.id}>
-                              {user.full_name} ({user.email})
+                              {user.display_name ?? user.full_name} ({user.email})
                             </option>
                           ))}
                         </RecordCombobox>
@@ -485,7 +486,7 @@ export function WorkforceMemberDetail() {
             </section>
           </>
         ) : null}
-      </PageFrame>
+      </RecordHistoryTabs></PageFrame>
     </>
   );
 }

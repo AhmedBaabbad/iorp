@@ -183,6 +183,7 @@ def _user_to_list_item(user, roles: list, current, db) -> UserListItem:
         archived_at=user.archived_at,
         id=user.id,
         full_name=user.full_name,
+        full_name_en=user.full_name_en, display_name=user.display_name,
         email=user.email,
         phone=user.phone,
         preferred_locale=user.preferred_locale,
@@ -211,6 +212,7 @@ def _user_to_detail(user, roles: list, current, db) -> UserDetailResponse:
         id=user.id,
         organization_id=user.organization_id,
         full_name=user.full_name,
+        full_name_en=user.full_name_en, display_name=user.display_name,
         email=user.email,
         phone=user.phone,
         preferred_locale=user.preferred_locale,
@@ -490,7 +492,7 @@ def list_user_roles(
     return UserRolesResponse(roles=[AssignedRoleResponse(
         id=item.role.id, code=item.role.code, name=item.role.name,
         is_system=item.role.is_system, is_protected=item.role.is_protected,
-        assigned_by=RoleAssignerResponse(id=item.assigner.id, full_name=item.assigner.full_name) if item.assigner else None,
+        assigned_by=RoleAssignerResponse(id=item.assigner.id, full_name=item.assigner.display_name) if item.assigner else None,
         assigned_at=item.assigned_at,
     ) for item in assignments])
 
@@ -534,7 +536,7 @@ def assign_role_to_user(
     return RoleAssignmentResponse(
         message="Role assigned successfully", user_id=user_id,
         role=RoleRef(id=role.id, code=role.code, name=role.name),
-        assigned_by=RoleAssignerResponse(id=current.user.id, full_name=current.user.full_name),
+        assigned_by=RoleAssignerResponse(id=current.user.id, full_name=current.user.display_name),
         assigned_at=assignment.assigned_at,
     )
 

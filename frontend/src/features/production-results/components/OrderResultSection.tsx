@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import { Dialog } from "@/components/ui/Dialog";
 
 import {useUnitLabel} from "@/components/UnitLabel";
@@ -140,7 +141,7 @@ function EntriesTable({ view, busy, onAction }: { view: OrderResult; busy: boole
       <th>{t("columns.actions")}</th>
     </tr></thead>
     <tbody>{view.entries.map(e => <Fragment key={e.id}>
-      <tr>{row(e, false)}<td className={s.actions}>
+      <tr>{row(e, false)}<td className={s.actions}><RecordHistoryButton entityType="production_result" entityId={e.id} namespace="production.recordHistory"/>
         {e.actions.includes("edit") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("edit", e)}>{t("actions.edit")}</button>}
         {e.actions.includes("delete") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("delete", e)}>{t("actions.delete")}</button>}
         {e.actions.includes("correct") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("correct", e)}>{t("actions.correct")}</button>}

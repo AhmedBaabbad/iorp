@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import csv
 from io import StringIO
 from uuid import UUID
+from app.foundation.application.user_directory import FoundationUserDirectory
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -63,7 +64,8 @@ def list_tenant_audit(entity_type: str | None = Query(None, pattern=ENTITY_PATTE
     query = _filtered(current.tenant.organization_id, entity_type=entity_type, action=action, actor_id=actor_id,
                       date_from=date_from, date_to=date_to, search=search)
     rows, total = paginate(db, query.order_by(A.created_at.desc(), A.id.desc()), params)
-    return page_of([_view(r) for r in rows], total, params)
+    names = FoundationUserDirectory().names(db, current.tenant.organization_id, [r.actor_id for r in rows])
+    return page_of([{**_view(r), "actor_name": names.get(r.actor_id, r.actor_name)} for r in rows], total, params)
 
 
 @router.get("/export")
@@ -71,15 +73,16 @@ def export_tenant_audit(locale: str = Query("ar", pattern="^(ar|en)$"), entity_t
                         action: str | None = Query(None, max_length=80), actor_id: UUID | None = None, date_from: datetime | None = None,
                         date_to: datetime | None = None, search: str | None = Query(None, max_length=120),
                         current: CurrentUserContext = Depends(READ), db: Session = Depends(get_db)):
-    rows = db.scalars(_filtered(current.tenant.organization_id, entity_type=entity_type, action=action, actor_id=actor_id,
-                                date_from=date_from, date_to=date_to, search=search).order_by(A.created_at.desc()).limit(10_000))
+    rows = list(db.scalars(_filtered(current.tenant.organization_id, entity_type=entity_type, action=action, actor_id=actor_id,
+                                date_from=date_from, date_to=date_to, search=search).order_by(A.created_at.desc()).limit(10_000)))
     ar = locale == "ar"
     stream = StringIO(newline="")
     writer = csv.writer(stream)
     writer.writerow(["الوقت", "العملية", "نوع السجل", "على", "بواسطة"] if ar else ["Time", "Action", "Record", "On", "By"])
+    names = FoundationUserDirectory().names(db, current.tenant.organization_id, [entry.actor_id for entry in rows], lang=locale)
     for entry in rows:
         values = [entry.created_at.isoformat(), action_label(entry.action, locale), entity_label(entry.entity_type, locale), entry.entity_name,
-                  entry.actor_name or ("النظام" if ar else "The system")]
+                  names.get(entry.actor_id, entry.actor_name) or ("النظام" if ar else "The system")]
         writer.writerow([("'" + str(v)) if v is not None and str(v).startswith(("=", "+", "-", "@")) else v for v in values])
     filename = f"organization-audit-{datetime.now(timezone.utc).date().isoformat()}.csv"
     return Response(content=("﻿" + stream.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
@@ -91,4 +94,4 @@ def get_tenant_audit(entry_id: UUID, current: CurrentUserContext = Depends(READ)
     entry = db.scalar(select(A).where(A.id == entry_id, A.organization_id == current.tenant.organization_id))
     if entry is None:
         raise HTTPException(status_code=404, detail="Audit entry not found.")
-    return _view(entry)
+    return {**_view(entry), "actor_name": FoundationUserDirectory().names(db, current.tenant.organization_id, [entry.actor_id]).get(entry.actor_id, entry.actor_name)}

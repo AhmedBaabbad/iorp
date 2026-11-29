@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import type {Page} from "@/lib/pagination";
@@ -109,7 +110,7 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     {error&&!draft&&<p role="alert" className={s.error}>{error}</p>}
     <div className={s.tableWrap}><table className={s.table}><thead><tr>{columns[kind].map(key=><th key={key}>{label(key)}</th>)}<th/></tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}>{columns[kind].map(key=><td key={key} style={{overflowWrap:"anywhere"}}>{cell(row,key)}</td>)}
-        <td>{canWrite&&<button className={s.button} type="button" onClick={()=>edit(row)}>{t("edit")}</button>}</td></tr>)}</tbody></table></div>
+        <td>{["drivers","vehicles","carriers"].includes(kind)&&<RecordHistoryButton entityType={kind==="drivers"?"shipping_driver":kind==="vehicles"?"shipping_vehicle":"shipping_carrier"} entityId={row.id} namespace="shipping.recordHistory"/>}{canWrite&&<button className={s.button} type="button" onClick={()=>edit(row)}>{t("edit")}</button>}</td></tr>)}</tbody></table></div>
     <Pagination {...paging.pagination} disabled={paging.pending||busy}/>
     {draft&&<RecordDialog title={`${t(draft.id?"edit":"add")} — ${label(kind)}`} onClose={()=>setDraft(null)} onSave={save} disabled={invalid}
       error={error} errorAction={errorCode==="DIRECTORY_CHANGED"?<button className={s.button} type="button" disabled={busy} onClick={()=>void reload()}>{t("reload")}</button>:undefined}>

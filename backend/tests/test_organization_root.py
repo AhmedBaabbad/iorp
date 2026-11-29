@@ -24,7 +24,7 @@ def _bootstrap_payload() -> dict:
             "default_locale": "ar",
         },
         "organization_admin": {
-            "full_name": "Organization Root",
+            "full_name": "Organization Root", "full_name_en": "Organization Root",
             "email": "org-root@example.com",
             "phone": "+966500000000",
             "password": "OrganizationRoot123!",
@@ -58,7 +58,7 @@ def _normal_user(client, headers, email="normal@example.com") -> dict:
     response = client.post(
         "/api/v1/admin/users",
         headers=headers,
-        json={"full_name": "Normal User", "email": email, "password": "NormalUser123!"},
+        json={"full_name": "Normal User", "full_name_en": "Normal User", "email": email, "password": "NormalUser123!"},
     )
     assert response.status_code == 201
     return response.json()
@@ -80,8 +80,9 @@ def test_t02_root_cannot_be_hard_deleted(client, db, monkeypatch):
 
 def test_t03_root_name_is_immutable(client, db, monkeypatch):
     headers, _ = _initialize(client, monkeypatch)
-    response = client.patch(f"/api/v1/admin/users/{_root(db).id}", headers=headers, json={"full_name": "Changed"})
-    assert response.status_code == 400
+    response = client.patch(f"/api/v1/admin/users/{_root(db).id}", headers=headers, json={"full_name": "Changed", "full_name_en": "Changed"})
+    # The root's Arabic name is its identity (coded refusal); only its English name may be completed.
+    assert response.status_code == 403 and response.json()["code"] == "CANNOT_MODIFY_ROOT_IDENTITY"
     db.expire_all()
     assert _root(db).full_name == 'Organization Root'
 
@@ -165,7 +166,7 @@ def test_t12_provisioning_creates_root(client, db, monkeypatch):
         headers=platform_headers,
         json={
             "organization": {"name": "Second", "code": "second", "timezone": "UTC", "default_locale": "en"},
-            "organization_admin": {"full_name": "Second Root", "email": "second-root@example.com", "password": "SecondRoot123!", "password_confirmation": "SecondRoot123!"},
+            "organization_admin": {"full_name": "Second Root", "full_name_en": "Second Root", "email": "second-root@example.com", "password": "SecondRoot123!", "password_confirmation": "SecondRoot123!"},
         },
     )
     assert response.status_code == 201
@@ -180,7 +181,7 @@ def test_t13_provisioned_organizations_have_a_root(client, db, monkeypatch):
 
 def test_t14_create_body_cannot_set_root_flag(client, monkeypatch):
     headers, _ = _initialize(client, monkeypatch)
-    body = {"full_name": "Injected", "email": "injected@example.com", "password": "Injected123!", "is_organization_root": True}
+    body = {"full_name": "Injected", "full_name_en": "Injected", "email": "injected@example.com", "password": "Injected123!", "is_organization_root": True}
     response = client.post("/api/v1/admin/users", headers=headers, json=body)
     assert response.status_code == 201 and response.json()["is_organization_root"] is False
 
@@ -240,7 +241,7 @@ def test_t22_root_is_identifiable_in_user_list(client, monkeypatch):
 
 def test_t23_org_a_root_cannot_read_org_b_user(client, db, monkeypatch):
     headers, platform_headers = _initialize(client, monkeypatch)
-    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
+    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "full_name_en": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
     client.post("/api/v1/platform/organizations", headers=platform_headers, json=payload)
     other = db.query(User).filter(User.email == "b-root@example.com").one()
     assert client.get(f"/api/v1/admin/users/{other.id}", headers=headers).status_code == 404
@@ -248,7 +249,7 @@ def test_t23_org_a_root_cannot_read_org_b_user(client, db, monkeypatch):
 
 def test_t24_org_a_root_cannot_modify_org_b_user(client, db, monkeypatch):
     headers, platform_headers = _initialize(client, monkeypatch)
-    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
+    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "full_name_en": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
     client.post("/api/v1/platform/organizations", headers=platform_headers, json=payload)
     other = db.query(User).filter(User.email == "b-root@example.com").one()
     assert client.patch(f"/api/v1/admin/users/{other.id}", headers=headers, json={"phone": "x"}).status_code == 404
@@ -256,7 +257,7 @@ def test_t24_org_a_root_cannot_modify_org_b_user(client, db, monkeypatch):
 
 def test_t25_each_organization_has_independent_root(client, db, monkeypatch):
     _, platform_headers = _initialize(client, monkeypatch)
-    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
+    payload = {"organization": {"name": "B", "code": "org-b", "timezone": "UTC", "default_locale": "en"}, "organization_admin": {"full_name": "B Root", "full_name_en": "B Root", "email": "b-root@example.com", "password": "BRootPassword123!", "password_confirmation": "BRootPassword123!"}}
     client.post("/api/v1/platform/organizations", headers=platform_headers, json=payload)
     roots = db.query(User).filter(User.is_organization_root.is_(True)).all()
     assert len(roots) == 2 and len({root.organization_id for root in roots}) == 2
