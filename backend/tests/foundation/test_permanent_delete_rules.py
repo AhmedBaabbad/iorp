@@ -19,7 +19,7 @@ def test_active_personal_account_detaches_all_logs(users):
     security=[TenantSecurityEvent(organization_id=e.org.id,actor_id=e.target.id,event_type=kind,details={'user_id':str(e.target.id)})
               for kind in SELF_SECURITY_EVENTS]
     audit=[TenantAuditEntry(organization_id=e.org.id,actor_id=e.target.id,action=action,entity_type='user',entity_id=str(e.target.id),
-        details={'phone':{'before':None,'after':'123'}} if action=='user.updated' else {}) for action in SELF_AUDIT_ACTIONS]
+        details={'full_name_en':{'before':None,'after':'English name'}} if action=='user.updated' else {}) for action in SELF_AUDIT_ACTIONS]
     activity=TenantActivityLog(organization_id=e.org.id,actor_id=e.target.id,action='user.updated',entity_type='user',entity_id=e.target.id,
                                details={'preferred_locale':{'before':'en','after':'ar'}})
     e.db.add_all([*security,*audit,activity]);e.db.commit()
@@ -80,7 +80,7 @@ def test_unknown_or_administrative_history_fails_closed(users,table,values):
 
 def test_profile_event_targeting_another_user_is_not_personal(users):
     e=users
-    e.db.add(TenantAuditEntry(organization_id=e.org.id,actor_id=e.target.id,action='user.updated',entity_type='user',entity_id=str(e.actor.id),details={'full_name':{'after':'Changed'}}))
+    e.db.add(TenantAuditEntry(organization_id=e.org.id,actor_id=e.target.id,action='user.updated',entity_type='user',entity_id=str(e.actor.id),details={'full_name':{'after':'Changed'}, "full_name_en": {'after':'Changed'}}))
     e.db.commit()
     assert remove(e).status_code==409
 

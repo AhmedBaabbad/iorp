@@ -133,7 +133,8 @@
       "confirmRemoveRole": "هل أنت متأكد من إزالة هذا الدور؟",
       "confirmRemoveRoleTitle": "إزالة الدور",
       "confirmRemoveRoleMessage": "هل أنت متأكد من إزالة هذا الدور؟ سيفقد المستخدم جميع الصلاحيات الممنوحة من خلاله.",
-      "confirmRemoveRoleButton": "نعم، إزالة"
+      "confirmRemoveRoleButton": "نعم، إزالة",
+      "editNames": "تعديل الاسمين"
     },
     "roleAssignSuccess": "تم تعيين الدور بنجاح.",
     "roleRemoveSuccess": "تم إزالة الدور بنجاح.",
@@ -207,7 +208,9 @@
       "lastLoginAt": "آخر تسجيل دخول",
       "createdAt": "تاريخ الإنشاء",
       "actions": "الإجراءات",
-      "preferredLocale": "لغة الحساب والدعوة"
+      "preferredLocale": "لغة الحساب والدعوة",
+      "fullNameAr": "الاسم بالعربي",
+      "fullNameEn": "الاسم بالإنجليزي"
     },
     "sessions": {
       "title": "الجلسات المفتوحة",

@@ -206,5 +206,38 @@
     "confirmDelete": "سيُحذف «{name}» نهائيًا. هل أنت متأكد؟",
     "inUse": "مستخدم في {count, plural, one {سجل واحد} two {سجلين} few {# سجلات} many {# سجلًا} other {# سجل}} — يمكن إيقافه فقط",
     "protectedHint": "يستخدمه النظام تلقائيًا — يمكن تعديل اسمه فقط"
+  },
+  "recordHistory": {
+    "fields": {
+      "active": "نشط",
+      "allows_range": "يسمح بالمدى",
+      "code": "الرمز",
+      "created_by_user_id": "المنشئ",
+      "default_currency": "العملة الافتراضية",
+      "default_unit": "الوحدة الافتراضية",
+      "key": "المفتاح",
+      "kind": "النوع",
+      "line_no": "رقم البند",
+      "list": "القائمة",
+      "name_ar": "الاسم بالعربي",
+      "name_en": "الاسم بالإنجليزي",
+      "notes": "الملاحظات",
+      "options": "خيارات الخاصية",
+      "parent_key": "العنصر الأب",
+      "product_id": "المنتج",
+      "required": "مطلوب",
+      "sort_order": "ترتيب العرض",
+      "unit": "الوحدة",
+      "updated_by_user_id": "آخر تعديل بواسطة",
+      "vat_rate": "نسبة الضريبة"
+    },
+    "events": {
+      "masterdata_product_created": "إنشاء السجل",
+      "masterdata_product_updated": "تعديل السجل",
+      "masterdata_settings_updated": "تعديل السجل",
+      "masterdata_list_item_created": "إنشاء السجل",
+      "masterdata_list_item_updated": "تعديل السجل",
+      "masterdata_list_item_deleted": "حذف السجل"
+    }
   }
 }

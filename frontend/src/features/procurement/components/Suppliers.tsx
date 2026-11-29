@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -196,7 +197,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
   if (loading) return <PageFrame title={t("suppliers.detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("suppliers.detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("suppliers.notFound")}</p></PageFrame>;
 
-  return <PageFrame title={x.name} subtitle={`${x.supplier_code} — ${supplierCategory(x.category)}`} action={back}>
+  return <PageFrame title={x.name} subtitle={`${x.supplier_code} — ${supplierCategory(x.category)}`} action={back}><RecordHistoryTabs entityType="supplier" entityId={supplierId} namespace="procurement.recordHistory">
     <DirectoryPanel kind="contacts" path={`/procurement/suppliers/${x.id}/contacts`} writePermission="procurement:suppliers:update"/>
     {error && <p role="alert" className={s.error}>{error}</p>}
     {x.status === "blocked" && <p role="status" className={s.error}>{t("suppliers.blockedHint", { reason: x.status_reason ?? "" })}</p>}
@@ -257,7 +258,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
     {dialog && <StatusDialog current={x.status} onClose={() => setDialog(false)} onConfirm={async (status, reason) => {
       try { setX(await setSupplierStatus(x.id, status, reason)); setDialog(false); } catch (e) { setError(procurementErrorMessage(e, errors)); setDialog(false); }
     }} />}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }
 
 function StatusDialog({ current, onClose, onConfirm }: { current: SupplierStatus; onClose: () => void;

@@ -13,7 +13,7 @@ def _initialize(client, monkeypatch):
         "bootstrap_token": "org-provision-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform-root@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Initial", "code": "initial", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Initial Root", "email": "initial-root@example.com", "password": "InitialRoot123!", "password_confirmation": "InitialRoot123!"},
+        "organization_admin": {"full_name": "Initial Root", "full_name_en": "Initial Root", "email": "initial-root@example.com", "password": "InitialRoot123!", "password_confirmation": "InitialRoot123!"},
     }).status_code == 201
     token = client.post("/api/v1/platform/login", json={"email": "platform-root@example.com", "password": "PlatformRoot123!"}).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -22,7 +22,7 @@ def _initialize(client, monkeypatch):
 def _payload(email="new-root@example.com", code="new-org"):
     return {
         "organization": {"name": "New Organization", "code": code, "industry_type": "manufacturing", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "New Root", "email": email, "phone": "+966500000000"},  # SEC-003: no password
+        "organization_admin": {"full_name": "New Root", "full_name_en": "New Root", "email": email, "phone": "+966500000000"},  # SEC-003: no password
     }
 
 

@@ -992,7 +992,15 @@
       "result_status": "Evaluation result",
       "evaluation_date": "Evaluation date",
       "comments": "Comments",
-      "next_action": "Next action"
+      "next_action": "Next action",
+      "expected": "Expected value",
+      "reported": "Reported value",
+      "measured": "Measured value",
+      "product_key": "Product",
+      "product_name": "Product name",
+      "source_id": "Source",
+      "source_kind": "Source type",
+      "statement": "Statement"
     },
     "events": {
       "customer_created": "Customer created",
@@ -1033,7 +1041,8 @@
       "sample_deleted": "Sample deleted",
       "sample_evaluation_added": "Evaluation added",
       "sample_evaluation_updated": "Evaluation updated",
-      "sample_evaluation_deleted": "Evaluation deleted"
+      "sample_evaluation_deleted": "Evaluation deleted",
+      "complaint_updated": "Complaint items updated"
     },
     "subjects": {
       "contact": "Contact",

@@ -14,7 +14,9 @@
     "role": "Role",
     "status": "Status",
     "memberSince": "Member Since",
-    "lastLogin": "Last Login"
+    "lastLogin": "Last Login",
+    "fullNameAr": "Arabic name",
+    "fullNameEn": "English name"
   },
   "localeOptions": {
     "ar": "Arabic",

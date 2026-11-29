@@ -85,6 +85,7 @@ def _organization_data(data: OrganizationInput) -> OrganizationData:
 def _administrator_data(data: OrganizationAdminInput | OrganizationRootInvite) -> OrganizationAdminData:
     return OrganizationAdminData(
         full_name=data.full_name,
+        full_name_en=getattr(data, 'full_name_en', None),
         email=normalize_email(str(data.email)),
         phone=data.phone,
         password=getattr(data, "password", None),  # SEC-003: only the first installation types one

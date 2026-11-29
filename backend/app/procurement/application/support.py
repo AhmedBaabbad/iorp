@@ -3,6 +3,7 @@
 User names and quality's non-conformance reports are read through the shared tables (Base.metadata), never by
 importing another module's models (ADR-004).
 """
+from app.core.interfaces.user_directory import directory
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
@@ -19,9 +20,7 @@ def _t(name):
 
 
 def user_names(db, organization_id, user_ids) -> dict:
-    users = _t("foundation_users")
-    ids = [i for i in set(user_ids) if i]
-    return dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == organization_id, users.c.id.in_(ids))).all()) if ids else {}
+    return directory().names(db, organization_id, user_ids)
 
 
 def settings(db, organization_id) -> ProcurementSettings:

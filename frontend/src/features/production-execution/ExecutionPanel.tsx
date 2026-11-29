@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
@@ -182,7 +183,7 @@ export function ExecutionPanel({ orderId }: { orderId?: string }) {
       <button style={styles.button} disabled={busy}>{t("save")}</button><button style={styles.secondaryButton} type="button" onClick={() => setEditing(false)}>{t("cancel")}</button>
     </form>}
 
-    {selected && <section style={{ borderTop: "1px solid var(--border-strong)", marginTop: 20, paddingTop: 16 }}>
+    {selected && <section style={{ borderTop: "1px solid var(--border-strong)", marginTop: 20, paddingTop: 16 }}><RecordHistoryTabs entityType={orderId?"production_run":"shift_roster"} entityId={selected.id} namespace="production.recordHistory">
       <h3>{selected.name || selected.id}</h3>
       <ul>{selected.members.map(m => <li key={m.id} style={{ marginBottom: 12 }}>{m.employee_code} — {m.workforce_name} · {m.role_code || m.role_note} {(m.is_lead || m.is_shift_lead) && t("leadMarker")}
         {orderId && m.started_at && <> · {formatInstant(m.started_at)} → {m.ended_at ? formatInstant(m.ended_at) : "…"}</>}
@@ -205,7 +206,7 @@ export function ExecutionPanel({ orderId }: { orderId?: string }) {
         {selected.status === "planned" && selected.shift_roster_id && can("manage_members") && <button style={styles.secondaryButton} disabled={busy} onClick={() => mutate(`runs/${selected.id}/load-roster-members`)}>{t("loadRosterMembers")}</button>}
         {runActions.filter(([, permission, states]) => can(permission) && states.includes(selected.status)).map(([action]) => <button style={styles.secondaryButton} key={action} disabled={busy} onClick={() => mutate(`runs/${selected.id}/${action}`)}>{t(`actions.${action}`)}</button>)}
       </div>}
-    </section>}
+    </RecordHistoryTabs></section>}
   </section>;
 }
 

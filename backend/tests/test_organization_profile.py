@@ -26,7 +26,7 @@ def env(client, db, monkeypatch, tmp_path):
         "bootstrap_token": "profile-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform-profile@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Profile Org", "code": "profile-org", "industry_type": "manufacturing", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Profile Root", "email": "profile-root@example.com", "password": "ProfileRoot123!", "password_confirmation": "ProfileRoot123!"},
+        "organization_admin": {"full_name": "Profile Root", "full_name_en": "Profile Root", "email": "profile-root@example.com", "password": "ProfileRoot123!", "password_confirmation": "ProfileRoot123!"},
     })
     assert response.status_code == 201
     tenant = client.post("/api/v1/auth/login", json={"email": "profile-root@example.com", "password": "ProfileRoot123!"})

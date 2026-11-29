@@ -147,7 +147,9 @@ class SpecificationService:
         available = {prop.key for prop in numeric_properties(self.db, self.org)}
         parameters = {p.id: p for p in self.parameters()}
         seen = set()
-        self.db.query(QualitySpecificationLine).filter(QualitySpecificationLine.specification_id == spec.id).delete()
+        for previous_line in self.db.scalars(select(QualitySpecificationLine).where(QualitySpecificationLine.specification_id == spec.id)):
+            self.db.delete(previous_line)
+        self.db.flush()
         for position, line in enumerate(lines, 1):
             parameter = parameters.get(line.parameter_id)
             if parameter is None:
@@ -248,9 +250,10 @@ class SpecificationService:
                 self.db.add(QualitySpecificationLine(specification_id=draft.id, parameter_id=line.parameter_id,
                     position=line.position, **{field: getattr(line, field) for field in LINE_FIELDS}))
             self.db.flush()
-            get_registered_activity_logger().log_activity_strict(self.db, self.org, "quality_specification.copied",
-                "quality_specification", entity_id=draft.id, entity_name=draft.code, actor_id=self.tenant.user_id,
-                details={"source_id": str(source.id)})
+            if not self.db.info.get('record_history_write'):
+                get_registered_activity_logger().log_activity_strict(self.db, self.org, "quality_specification.copied",
+                    "quality_specification", entity_id=draft.id, entity_name=draft.code, actor_id=self.tenant.user_id,
+                    details={"source_id": str(source.id)})
             self.db.commit()
         except IntegrityError as exc:
             self.db.rollback()

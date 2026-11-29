@@ -206,5 +206,38 @@
     "confirmDelete": "“{name}” will be deleted for good. Are you sure?",
     "inUse": "Used in {count, plural, one {# record} other {# records}} — it can only be deactivated",
     "protectedHint": "Used by the system itself — only its name can change"
+  },
+  "recordHistory": {
+    "fields": {
+      "active": "Active",
+      "allows_range": "Allows a range (from – to)",
+      "code": "Code",
+      "created_by_user_id": "Created by user id",
+      "default_currency": "Default currency",
+      "default_unit": "Default unit",
+      "key": "Key",
+      "kind": "Type",
+      "line_no": "Item number",
+      "list": "List",
+      "name_ar": "Name (Arabic)",
+      "name_en": "Name (English)",
+      "notes": "Notes",
+      "options": "Options",
+      "parent_key": "Parent key",
+      "product_id": "Product",
+      "required": "Required",
+      "sort_order": "Sort order",
+      "unit": "Unit",
+      "updated_by_user_id": "Updated by user id",
+      "vat_rate": "VAT rate (%)"
+    },
+    "events": {
+      "masterdata_product_created": "Record created",
+      "masterdata_product_updated": "Record updated",
+      "masterdata_settings_updated": "Record updated",
+      "masterdata_list_item_created": "Record created",
+      "masterdata_list_item_updated": "Record updated",
+      "masterdata_list_item_deleted": "Record deleted"
+    }
   }
 }

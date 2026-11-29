@@ -151,6 +151,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     'code': ('الرمز', 'Code'),
     'name': ('الاسم', 'Name'),
     'full_name': ('الاسم الكامل', 'Full name'),
+    'full_name_en': ('الاسم بالإنجليزي', 'English name'),
     'email': ('البريد الإلكتروني', 'Email'),
     'phone': ('الهاتف', 'Phone'),
     'preferred_locale': ('لغة الواجهة', 'Language'),

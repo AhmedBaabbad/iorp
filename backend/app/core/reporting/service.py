@@ -124,7 +124,11 @@ class ReportingService:
                 if not all(self.can(p) for p in known[k].permissions):
                     raise HTTPException(403, 'SECTION_PERMISSION_DENIED')
             selected = {s.key for s in candidates} & set(requested)
-            data = self._build(definition, params, selected)
+            from app.core.request_language import language
+            from app.core.interfaces.user_directory import directory
+            with language(params.lang):
+                self.actor_name = directory().names(self.db, self.tenant.organization_id, [self.tenant.user_id]).get(self.tenant.user_id, self.actor_name)
+                data = self._build(definition, params, selected)
             counts = [s.specification_columns for s in data.sections if s.specification_columns]
             if data.orientation:
                 params.orientation = data.orientation

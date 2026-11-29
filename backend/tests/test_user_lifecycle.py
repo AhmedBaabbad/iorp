@@ -18,12 +18,12 @@ def lifecycle_env(client, db, monkeypatch, activate):
         "bootstrap_token": "user-lifecycle-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform-users@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Users Org", "code": "users-org", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Users Root", "email": "users-root@example.com", "password": "UsersRoot123!", "password_confirmation": "UsersRoot123!"},
+        "organization_admin": {"full_name": "Users Root", "full_name_en": "Users Root", "email": "users-root@example.com", "password": "UsersRoot123!", "password_confirmation": "UsersRoot123!"},
     })
     assert initialized.status_code == 201
     login = client.post("/api/v1/auth/login", json={"email": "users-root@example.com", "password": "UsersRoot123!"})
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-    created = client.post("/api/v1/admin/users", headers=headers, json={"full_name": "Lifecycle User", "email": "lifecycle-user@example.com", "password": PASSWORD, "role_codes": []})
+    created = client.post("/api/v1/admin/users", headers=headers, json={"full_name": "Lifecycle User", "full_name_en": "Lifecycle User", "email": "lifecycle-user@example.com", "password": PASSWORD, "role_codes": []})
     activate("lifecycle-user@example.com", PASSWORD)  # SEC-003: the owner chooses the password
     assert created.status_code == 201
     org = db.query(Organization).filter_by(code="USERS-ORG").one()

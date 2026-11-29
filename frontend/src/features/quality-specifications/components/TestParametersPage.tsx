@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {TestMethodSelect} from "./TestMethodSelect";
 import {bilingualText} from "@/lib/bilingual-text";
 import {useListPage} from "@/hooks/useListPage";
@@ -94,7 +95,7 @@ export function TestParametersPage() {
             <td><bdi>{p.code}</bdi></td><td>{p.name_ar}</td><td dir="ltr">{p.name_en}</td><td>{t(`kinds.${p.kind}`)}</td>
             <td>{p.unit ?? "—"}</td><td dir="ltr">{bilingualText(p,"method",locale)||"—"}</td>
             <td><span className={`${s.badge} ${p.is_active ? s.green : ""}`}>{p.is_active ? t("active") : t("inactive")}</span></td>
-            <td>{canUpdate && <button type="button" className={s.button} disabled={busy} onClick={() => setEditing(p)}>{t("edit")}</button>}</td>
+            <td><RecordHistoryButton entityType="quality_test_parameter" entityId={p.id} namespace="quality.recordHistory"/>{canUpdate && <button type="button" className={s.button} disabled={busy} onClick={() => setEditing(p)}>{t("edit")}</button>}</td>
           </tr>)}</tbody>
       </table></div>
       {canCreate && <div className={s.actions} style={{ marginTop: 12 }}>

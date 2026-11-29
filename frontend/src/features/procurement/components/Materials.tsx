@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -52,7 +53,7 @@ export function MaterialsList() {
         <td>{units.has(m.unit) ? units(m.unit) : m.unit}</td>
         <td>{m.inspection_required ? t("yes") : t("no")}</td>
         <td>{m.spec_product_type ? productName(m.spec_product_type) : "—"}</td>
-        <td>{canUpdate && <button type="button" className={s.button} onClick={() => setEditing(m)}>{t("edit")}</button>}</td>
+        <td><RecordHistoryButton entityType="material" entityId={m.id} namespace="procurement.recordHistory"/>{canUpdate && <button type="button" className={s.button} onClick={() => setEditing(m)}>{t("edit")}</button>}</td>
       </tr>)}</tbody>
     </table></div></section>}
     {editing && <MaterialDialog value={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}

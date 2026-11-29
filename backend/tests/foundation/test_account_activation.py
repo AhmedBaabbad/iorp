@@ -12,7 +12,7 @@ from app.core.utils import utc_now
 from app.foundation.infrastructure.models import TenantPasswordResetToken, User
 from tests.foundation.test_session_security import admin, sign_in  # noqa: F401  (the fixture is reused)
 
-NEW = {"full_name": "New Person", "email": "new-person@example.com", "role_codes": []}
+NEW = {"full_name": "New Person", "full_name_en": "New Person", "email": "new-person@example.com", "role_codes": []}
 
 
 def _create(client, headers, **extra):
@@ -83,7 +83,7 @@ def test_a_new_platform_administrator_activates_their_own_account(client, monkey
         "bootstrap_token": "activation-token",
         "platform_root": {"full_name": "Root", "email": "root-p@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Org", "code": "org-a", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Org Root", "email": "org-root@example.com", "password": "OrgRoot12345!", "password_confirmation": "OrgRoot12345!"},
+        "organization_admin": {"full_name": "Org Root", "full_name_en": "Org Root", "email": "org-root@example.com", "password": "OrgRoot12345!", "password_confirmation": "OrgRoot12345!"},
     }).status_code == 201
     token = client.post("/api/v1/platform/login", json={"email": "root-p@example.com", "password": "PlatformRoot123!"}).json()["access_token"]
     created = client.post("/api/v1/platform/administrators", headers={"Authorization": f"Bearer {token}"},

@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import { formatThickness } from "@/lib/spec-value";
 
@@ -62,7 +63,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
   const button = (action: Dialog, kind = s.primary) => x.actions.includes(action) &&
     <button type="button" className={`${s.button} ${kind}`} disabled={busy !== null} onClick={() => setDialog(action)}>{t(`actions.${action}`)}</button>;
 
-  return <PageFrame title={x.return_no} subtitle={`${customerName(x.customer_id, x.customer_name)} — ${t(`kinds.${x.kind}`)}`} action={back}>
+  return <PageFrame title={x.return_no} subtitle={`${customerName(x.customer_id, x.customer_name)} — ${t(`kinds.${x.kind}`)}`} action={back}><RecordHistoryTabs entityType="shipment_return" entityId={returnId} namespace="shipping.recordHistory">
     {error && <p role="alert" className={s.error}>{error}</p>}
     <section className={s.panel}>
       <div className={s.actions} style={{ justifyContent: "space-between", marginBottom: 16 }}>
@@ -133,7 +134,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
     {dialog === "receive" && <ReceiveDialog value={x} busy={busy !== null} onClose={() => setDialog(null)}
       onConfirm={body => void run("receive", () => receiveReturn(x.id, body))} />}
       <Signatures resourceType="shipment_return" id={x.id} version={x.status} />
-</PageFrame>;
+</RecordHistoryTabs></PageFrame>;
 }
 
 function ReceiveDialog({ value, busy, onClose, onConfirm }: { value: ShipmentReturn; busy: boolean; onClose: () => void; onConfirm: (body: ReceiveBody) => void }) {

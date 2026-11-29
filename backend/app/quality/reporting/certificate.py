@@ -13,7 +13,7 @@ from app.core.reporting.contracts import CommonParams, ReportData, ReportDefinit
 from app.core.reporting.registry import registry
 from app.quality.application.support import user_names
 from app.quality.domain import permissions as Q
-from app.quality.infrastructure.models import QualityCertificate
+from app.quality.infrastructure.models import QualityCertificate, QualityCheck
 
 KEY = "quality.certificate"
 
@@ -57,7 +57,10 @@ def build(db, tenant, params, selected) -> ReportData:
     c = db.scalar(select(QualityCertificate).where(QualityCertificate.id == params.certificate_id, QualityCertificate.organization_id == tenant.organization_id))
     if c is None:
         raise HTTPException(404, "CERTIFICATE_NOT_FOUND")
-    names = user_names(db, tenant.organization_id, [c.prepared_by_user_id, c.issued_by_user_id])
+    inspector_id = db.scalar(select(QualityCheck.checked_by_user_id).where(QualityCheck.id == c.quality_check_id,
+        QualityCheck.organization_id == tenant.organization_id))
+    from app.core.interfaces.user_directory import directory
+    names = directory().names(db, tenant.organization_id, [c.prepared_by_user_id, c.issued_by_user_id, inspector_id], lang=params.lang)
     from app.core.interfaces import approvals
     issued = approvals.latest(approvals.signatures(db, tenant.organization_id, "quality_certificate", [c.id])[c.id], "issue")
     supersedes = db.scalar(select(QualityCertificate.certificate_no).where(QualityCertificate.id == c.supersedes_id)) if c.supersedes_id else None
@@ -113,7 +116,7 @@ def build(db, tenant, params, selected) -> ReportData:
         else tr("مُفرَج عنه — مطابق مع انحراف معتمد", "RELEASED — CONFORMING WITH APPROVED DEVIATION") if conditional
         else tr("مُفرَج عنه — مطابق", "RELEASED / CONFORMING"),
         deviation=c.deviation_note if conditional else None, remarks=c.remarks,
-        prepared_by=c.inspector_name or names.get(c.prepared_by_user_id) or "", approved_by=approvals.signed_name(issued, names.get(c.issued_by_user_id), params.lang),
+        prepared_by=names.get(inspector_id) or c.inspector_name or names.get(c.prepared_by_user_id) or "", approved_by=approvals.signed_name(issued, names.get(c.issued_by_user_id), params.lang),
         approved_on=day(c.issued_at) if c.issued_at else "", status=c.status, revoke_reason=c.revoke_reason)
     return ReportData(sections=[], orientation="landscape" if spec_columns.landscape else "portrait", subject=c.certificate_no or "DRAFT", document=document)
 

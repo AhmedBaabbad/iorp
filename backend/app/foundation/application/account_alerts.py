@@ -20,8 +20,9 @@ def alert_email_change(user, old: str, new: str, actor=None, email: EmailService
     """Tells both the old and the new address that the account's sign-in e-mail changed, and by whom."""
     lang = "en" if user.preferred_locale == "en" else "ar"
     subject, hello, line, warn = TEXT[lang]
-    values = dict(name=user.full_name, old=old, new=new,
-                  actor=getattr(actor, "full_name", None) or ("المسؤول" if lang == "ar" else "an administrator"))
+    from app.foundation.application.user_names import display_name
+    values = dict(name=display_name(user, lang), old=old, new=new,
+                  actor=display_name(actor, lang) if actor else ("المسؤول" if lang == "ar" else "an administrator"))
     paragraphs = [hello.format(**values), line.format(**values), warn]
     html = (f'<div dir="{"rtl" if lang == "ar" else "ltr"}" style="font-family:Segoe UI,Tahoma,sans-serif">'
             + "".join(f"<p>{escape(p)}</p>" for p in paragraphs) + "</div>")

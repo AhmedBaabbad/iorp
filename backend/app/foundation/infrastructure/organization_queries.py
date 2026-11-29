@@ -85,6 +85,7 @@ class FoundationOrganizationQueries:
             admin = User(
                 organization_id=model.id,
                 full_name=administrator.full_name,
+                full_name_en=administrator.full_name_en,
                 email=normalized_email,
                 phone=administrator.phone,
                 password_hash=hash_password(administrator.password) if administrator.password else unusable_password_hash(),
@@ -142,7 +143,7 @@ class FoundationOrganizationQueries:
             summary=self._summarize(organization),
             root_user=(
                 OrganizationRootSummary(
-                    id=root.id, full_name=root.full_name, email=root.email,
+                    id=root.id, full_name=root.display_name, email=root.email,
                     status=root.status.value, last_login_at=root.last_login_at,
                     activation_pending=not has_usable_password(root.password_hash),
                 ) if root else None

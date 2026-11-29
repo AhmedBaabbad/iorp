@@ -70,7 +70,8 @@ def test_copy_all_fields_is_independent_and_audited(sq, status, monkeypatch):
     assert copied["status"] == "draft" and copied["revision"] == 1 and copied["id"] != source["id"]
     assert copied["product_type"] == source["product_type"] and copied["grade"] == source["grade"]
     assert {f: copied["lines"][0][f] for f in LINE_FIELDS} == {f: source["lines"][0][f] for f in LINE_FIELDS}
-    assert any(args[2] == "quality_specification.copied" and kw["details"] == {"source_id": source["id"]} for args, kw in calls)
+    assert any(args[2] == "quality_specification.copied" and kw["details"]["schema_version"] == 1
+               and kw["details"]["related"] == {"source_id": source["id"]} for args, kw in calls)
     assert sq.client.get(f"{SPECS}/{source['id']}").json()["status"] == status
     assert code(sq.client.post(f"{SPECS}/{source['id']}/copy", json=dict(code="new-copy", title="Duplicate"))) == "SPECIFICATION_CODE_TAKEN"
     assert sq.client.post(f"{SPECS}/{uuid4()}/copy", json=dict(code="NOT-FOUND", title="Missing")).status_code == 404

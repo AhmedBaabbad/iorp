@@ -133,7 +133,8 @@
       "confirmRemoveRole": "Are you sure you want to remove this role?",
       "confirmRemoveRoleTitle": "Remove Role",
       "confirmRemoveRoleMessage": "Are you sure you want to remove this role? The user will lose all permissions granted by it.",
-      "confirmRemoveRoleButton": "Yes, Remove"
+      "confirmRemoveRoleButton": "Yes, Remove",
+      "editNames": "Edit names"
     },
     "roleAssignSuccess": "Role assigned successfully.",
     "roleRemoveSuccess": "Role removed successfully.",
@@ -207,7 +208,9 @@
       "lastLoginAt": "Last Login",
       "createdAt": "Created At",
       "actions": "Actions",
-      "preferredLocale": "Account and invitation language"
+      "preferredLocale": "Account and invitation language",
+      "fullNameAr": "Arabic name",
+      "fullNameEn": "English name"
     },
     "sessions": {
       "title": "Open sessions",

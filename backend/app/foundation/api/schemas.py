@@ -30,7 +30,27 @@ class OrganizationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class UserCreate(BaseModel):
+class BilingualNameCreate(BaseModel):
+    full_name_en: str = Field(min_length=1, max_length=255)
+
+    @field_validator('full_name', 'full_name_en', mode='before', check_fields=False)
+    @classmethod
+    def trim_names(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class BilingualNameUpdate(BilingualNameCreate):
+    full_name_en: str | None = Field(default=None, min_length=1, max_length=255)
+
+    @model_validator(mode='after')
+    def both_names(self):
+        if {'full_name', 'full_name_en'} & self.model_fields_set:
+            if not self.full_name or not self.full_name_en:
+                raise PydanticCustomError('USER_NAMES_REQUIRED', 'Both names are required')
+        return self
+
+
+class UserCreate(BilingualNameCreate):
     full_name: str = Field(min_length=1, max_length=255)
     email: NormalizedEmail
     phone: str | None = Field(default=None, max_length=50)
@@ -57,6 +77,8 @@ class UserRead(BaseModel):
     id: UUID
     organization_id: UUID
     full_name: str
+    full_name_en: str | None = None
+    display_name: str = ""
     email: EmailStr
     phone: str | None
     status: UserStatus
@@ -170,6 +192,8 @@ class CurrentUserResponse(BaseModel):
     organization_logo_url: str | None = None
     organization_timezone: str
     full_name: str
+    full_name_en: str | None = None
+    display_name: str = ""
     email: EmailStr
     phone: str | None
     preferred_locale: Literal["ar", "en"] | None
@@ -187,6 +211,8 @@ class UserProfileResponse(BaseModel):
     timezone: str | None = Field(default=None, max_length=64)
     id: UUID
     full_name: str
+    full_name_en: str | None = None
+    display_name: str = ""
     email: EmailStr
     phone: str | None
     preferred_locale: Literal["ar", "en"] | None
@@ -201,7 +227,7 @@ class UserProfileResponse(BaseModel):
     created_at: ISODatetime
 
 
-class UserProfileUpdate(BaseModel):
+class UserProfileUpdate(BilingualNameUpdate):
     timezone: str | None = Field(default=None, max_length=64)
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     phone: str | None = Field(default=None, max_length=50)
@@ -242,7 +268,7 @@ class OrganizationLogoResponse(BaseModel):
 
 # ── User management schemas ───────────────────────────────────────────────────
 
-class AdminUserCreate(BaseModel):
+class AdminUserCreate(BilingualNameCreate):
     """SEC-003: no password — the new user receives an activation link and chooses their own."""
     full_name: str = Field(min_length=1, max_length=255)
     email: NormalizedEmail
@@ -251,7 +277,7 @@ class AdminUserCreate(BaseModel):
     preferred_locale: Literal["ar", "en"] | None = None
 
 
-class AdminUserUpdate(BaseModel):
+class AdminUserUpdate(BilingualNameUpdate):
     model_config = ConfigDict(extra="forbid")
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     email: NormalizedEmail | None = None
@@ -281,6 +307,8 @@ class UserListItem(_PresenceResponse):
     archived_at: ISODatetime | None = None
     id: UUID
     full_name: str
+    full_name_en: str | None = None
+    display_name: str = ""
     email: EmailStr
     phone: str | None
     preferred_locale: Literal["ar", "en"] | None
@@ -316,6 +344,8 @@ class AdminUserResponse(_PresenceResponse):
     id: UUID
     organization_id: UUID
     full_name: str
+    full_name_en: str | None = None
+    display_name: str = ""
     email: EmailStr
     phone: str | None
     preferred_locale: Literal["ar", "en"] | None

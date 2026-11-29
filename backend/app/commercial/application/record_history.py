@@ -95,11 +95,11 @@ def line_changes(old: dict, new: dict, fields):
 def people(db, organization_id, values: dict, keys: dict) -> dict:
     """Replace user ids by names ({'sales_owner_user_id': 'sales_owner'}): history shows people, never ids."""
     ids = [values.get(k) for k in keys if values.get(k)]
-    names = directory().names(db, organization_id, ids) if ids else {}
+    names = directory().names(db, organization_id, ids, lang="ar") if ids else {}
     out = {k: v for k, v in values.items() if k not in keys}
     for key, name in keys.items():
         if key in values:
-            out[name] = names.get(values[key]) if values[key] else None
+            out[name] = {"user_id": str(values[key]), "name": names.get(values[key])} if values[key] else None
     return out
 
 

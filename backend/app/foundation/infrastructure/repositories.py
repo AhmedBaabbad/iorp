@@ -84,7 +84,7 @@ class UserRepository:
         if status:
             statement = statement.where(User.status == status)
         if search:
-            statement = statement.where(User.full_name.icontains(search, autoescape=True) | User.email.icontains(search, autoescape=True) | User.phone.icontains(search, autoescape=True))
+            statement = statement.where(User.full_name.icontains(search, autoescape=True) | User.full_name_en.icontains(search, autoescape=True) | User.email.icontains(search, autoescape=True) | User.phone.icontains(search, autoescape=True))
         return paginate(self.db, statement, page) if page is not None else list(self.db.scalars(statement))
 
     def count_organization_roots(

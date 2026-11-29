@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -258,7 +259,7 @@ export function WorkCenterDetail() {
           </div>
         }
       >
-        {isLoading ? (
+        <RecordHistoryTabs entityType="work_center" entityId={workCenter?.id ?? ""} namespace="production.recordHistory">{isLoading ? (
           <div style={{ ...sharedStyles.state, background: "var(--surface)" }}>
             {t("loadingDetail")}
           </div>
@@ -308,7 +309,7 @@ export function WorkCenterDetail() {
             <DetailItem label={t("fields.notes")} value={workCenter.notes} />
           </section>
         ) : null}
-      </PageFrame>
+      </RecordHistoryTabs></PageFrame>
     </>
   );
 }

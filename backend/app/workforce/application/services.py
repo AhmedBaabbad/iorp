@@ -1,4 +1,5 @@
 from uuid import UUID
+from app.core.interfaces.user_directory import directory
 from fastapi import HTTPException
 from sqlalchemy import select
 
@@ -210,7 +211,7 @@ class WorkforceService:
                 roles = self.foundation.get_user_roles(user.id, member.organization_id)
                 response.linked_user = LinkedUser(
                     id=user.id,
-                    full_name=user.full_name,
+                    full_name=directory().names(self.db, member.organization_id, [user.id]).get(user.id),
                     email=user.email,
                     status=user.status.value,
                     roles=[role.code for role in roles],

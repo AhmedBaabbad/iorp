@@ -19,6 +19,7 @@ class OrganizationAdminData:
     full_name: str
     email: str
     phone: str | None
+    full_name_en: str | None = None
     password: str | None = None  # SEC-003: None — the root activates the account through an e-mailed link (only the
     # first installation sets one, typed by the installer for their own account)
 

@@ -31,7 +31,8 @@
     "SPEC_RANGE_REVERSED": "The minimum must not exceed the maximum.",
     "RANGE_ONLY_FOR_NUMBER": "Only numeric properties may allow a range.",
     "phoneInvalid": "Invalid phone number. Enter a valid local or international number.",
-    "unitUnknown": "Choose a unit from the official units list."
+    "unitUnknown": "Choose a unit from the official units list.",
+    "userNamesRequired": "Enter both the Arabic and English names."
   },
   "success": {
     "created": "Created successfully",

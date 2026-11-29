@@ -302,7 +302,13 @@
     "legacyTimeline": "Previous status timeline",
     "changedFields": "Changed: {fields}",
     "moreFields": "and {count} more",
-    "showDetails": "Details (previous and new values)"
+    "showDetails": "Details (previous and new values)",
+    "record": "Related record",
+    "affiliations": {
+      "internal": "Internal",
+      "external": "External",
+      "unclassified": "Unclassified"
+    }
   },
   "optionalDate": {
     "set": "Set a date",

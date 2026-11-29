@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -159,8 +160,7 @@ def production_order_status_history(
         raise lifecycle_errors(exc) from exc
     ids = {r.actor_user_id for r in rows if r.actor_user_id}
     # Read-only name lookup through the shared table, as demand_service does: no foundation model import.
-    users = Base.metadata.tables["foundation_users"]
-    names = dict(db.execute(select(users.c.id, users.c.full_name).where(users.c.id.in_(ids), users.c.organization_id == tenant.organization_id)).all()) if ids else {}
+    names = directory().names(db, tenant.organization_id, ids)
     return [StatusHistoryRead.model_validate(r).model_copy(update={"actor_name": names.get(r.actor_user_id)}) for r in rows]
 
 

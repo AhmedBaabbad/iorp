@@ -20,7 +20,7 @@ def payload(token: str = "bootstrap-test-token") -> dict:
             "default_locale": "ar",
         },
         "organization_admin": {
-            "full_name": "Organization Admin",
+            "full_name": "Organization Admin", "full_name_en": "Organization Admin",
             "email": "admin@example.com",
             "password": "AdminPassword123!",
             "password_confirmation": "AdminPassword123!",

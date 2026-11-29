@@ -10,6 +10,7 @@ from collections import defaultdict
 from datetime import timedelta
 from html import escape
 
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import or_, select
 
 from app.core.config import get_settings
@@ -35,14 +36,7 @@ TEXT = {
 
 def contacts(db, organization_id, user_ids) -> dict:
     """{user_id: (name, email, language)} of active users, in their language or the organization's."""
-    ids = [i for i in set(user_ids) if i]
-    if not ids:
-        return {}
-    users, orgs = _t("foundation_users"), _t("foundation_organizations")
-    default = db.scalar(select(orgs.c.default_locale).where(orgs.c.id == organization_id)) or "ar"
-    rows = db.execute(select(users.c.id, users.c.full_name, users.c.email, users.c.preferred_locale).where(
-        users.c.organization_id == organization_id, users.c.id.in_(ids), users.c.status == "active")).all()
-    return {r.id: (r.full_name, r.email, r.preferred_locale if r.preferred_locale in TEXT else (default if default in TEXT else "ar")) for r in rows}
+    return directory().contacts(db, organization_id, user_ids)
 
 
 def _link(report_id) -> str:

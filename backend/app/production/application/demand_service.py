@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from app.production.domain.units import checked_unit
 from pydantic import ValidationError
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 from app.core.pagination import page_of
 from app.core.db import Base
@@ -402,8 +403,7 @@ class ProductionDemandService:
     def response(self, row, detail=False, planning=False):
         customer = self.customers.get_customer_summary(self.db, row.customer_id, self.org_id)
         quote = self.quotes.get_quote_summary(self.db, row.quote_id, self.org_id) if row.quote_id else None
-        users = Base.metadata.tables["foundation_users"]
-        name = self.db.scalar(select(users.c.full_name).where(users.c.id == row.created_by_user_id, users.c.organization_id == self.org_id)) if row.created_by_user_id else None
+        name = directory().names(self.db, self.org_id, [row.created_by_user_id]).get(row.created_by_user_id)
         result = {key: getattr(row, key) for key in ("id", "demand_number", "request_date", "requested_delivery_date", "priority", "status", "planning_sequence", "notes", "created_at", "updated_at")}
         result.update(sales_order={"id": row.source_order_id, "number": row.source_order_number} if row.source_order_id else None)
         result.update(customer={"id": customer.id, "code": customer.customer_code, "name": customer.customer_name, "name_ar": customer.name_ar, "name_en": customer.name_en}, quote={"id": quote.id, "number": quote.quote_number, "status": quote.status} if quote else None, item_count=len(row.items), created_by=name)

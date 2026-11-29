@@ -109,8 +109,10 @@ class ActivityArchiveService:
         text = io.StringIO(newline="")
         writer = csv.writer(text)
         writer.writerow(["الوقت", "العملية", "على", "بواسطة", "التفاصيل"] if ar else ["Time", "Operation", "On", "By", "Details"])
+        from app.foundation.application.user_directory import FoundationUserDirectory
+        names = FoundationUserDirectory().names(self.db, self.org, [e.actor_id for e in entries], lang=locale)
         for e in entries:
-            values = [e.created_at.isoformat(), describe(e.action, e.details, locale), e.entity_name or "", e.actor_name or "",
+            values = [e.created_at.isoformat(), describe(e.action, e.details, locale), e.entity_name or "", names.get(e.actor_id, e.actor_name) or "",
                       detail_text(e.details, locale)]
             writer.writerow([("'" + v) if v.startswith(("=", "+", "-", "@")) else v for v in values])
         name = f"activity-{month}"

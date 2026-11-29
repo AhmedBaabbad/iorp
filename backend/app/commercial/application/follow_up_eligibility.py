@@ -1,13 +1,12 @@
 from uuid import UUID
+from types import SimpleNamespace
+from app.core.interfaces.user_directory import directory
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.commercial.application.workforce_enrichment import get_workforce_summary_row
 from app.core.tenancy import TenantContext
-from app.foundation.domain.enums import UserStatus
-from app.foundation.infrastructure.models import Permission, Role, RolePermission, User, UserRole
-from app.foundation.infrastructure.repositories import PermissionRepository
 
 
 # Single source of truth for who may be assigned a follow-up.
@@ -27,37 +26,13 @@ class FollowUpAssigneeEligibilityService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def list_eligible_users(self, organization_id: UUID) -> list[User]:
-        statement = (
-            select(User)
-            .join(UserRole, UserRole.user_id == User.id)
-            .join(Role, Role.id == UserRole.role_id)
-            .join(RolePermission, RolePermission.role_id == Role.id)
-            .join(Permission, Permission.id == RolePermission.permission_id)
-            .where(
-                User.organization_id == organization_id,
-                User.status == UserStatus.ACTIVE,
-                User.archived_at.is_(None),
-                Permission.code.in_(REQUIRED_ASSIGNEE_PERMISSIONS),
-            )
-            .group_by(User.id)
-            .having(func.count(func.distinct(Permission.code)) == len(REQUIRED_ASSIGNEE_PERMISSIONS))
-            .order_by(User.full_name)
-        )
-        return list(self.db.scalars(statement))
+    def list_eligible_users(self, organization_id):
+        eligible = set.intersection(*(directory().holders(self.db, organization_id, p) for p in REQUIRED_ASSIGNEE_PERMISSIONS))
+        return [SimpleNamespace(**{**row, 'status': SimpleNamespace(value='active')})
+                for row in directory().search_users(self.db, organization_id, limit=None) if row['id'] in eligible]
 
-    def is_user_eligible(self, user_id: UUID, organization_id: UUID) -> bool:
-        user = self.db.scalar(select(User).where(
-            User.id == user_id,
-            User.organization_id == organization_id,
-        ))
-        if user is None:
-            return False
-        if user.status != UserStatus.ACTIVE or user.archived_at is not None:
-            return False
-
-        permissions = PermissionRepository(self.db).get_permissions_for_user(user_id, organization_id)
-        return REQUIRED_ASSIGNEE_PERMISSIONS.issubset(permissions)
+    def is_user_eligible(self, user_id, organization_id):
+        return all(user_id in directory().holders(self.db, organization_id, p) for p in REQUIRED_ASSIGNEE_PERMISSIONS)
 
     def is_current_user_eligible(self, tenant: TenantContext) -> bool:
         return REQUIRED_ASSIGNEE_PERMISSIONS.issubset(tenant.permissions)

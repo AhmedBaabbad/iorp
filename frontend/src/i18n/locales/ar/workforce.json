@@ -72,5 +72,28 @@
     "unlinkConfirm": "هل تريد إلغاء ربط هذا العضو بحساب النظام؟",
     "selectUserPlaceholder": "اختر مستخدمًا للربط",
     "linkedUserLabel": "المستخدم المرتبط"
+  },
+  "recordHistory": {
+    "fields": {
+      "display_name": "اسم العرض",
+      "email": "البريد الإلكتروني",
+      "employee_code": "رمز الموظف",
+      "employment_type": "نوع التوظيف",
+      "full_name": "الاسم",
+      "national_id": "رقم الهوية/الإقامة",
+      "notes": "الملاحظات",
+      "phone": "الجوال",
+      "primary_skill": "المهارة الأساسية",
+      "status": "الحالة",
+      "user_id": "المستخدم المرتبط",
+      "worker_type": "نوع العامل"
+    },
+    "events": {
+      "workforce_member_created": "إنشاء السجل",
+      "workforce_member_updated": "تعديل السجل",
+      "workforce_member_deleted": "حذف السجل",
+      "workforce_member_user_linked": "ربط حساب مستخدم",
+      "workforce_member_user_unlinked": "فصل حساب المستخدم"
+    }
   }
 }

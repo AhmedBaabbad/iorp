@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistory} from "@/components/RecordHistory";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import { formatThickness } from "@/lib/spec-value";
 
@@ -202,7 +203,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
       <Attachments owner={{ kind: "shipment", id: x.id }} files={x.attachments} kinds={["proof_of_delivery", "document"]} canChange={canAttach}
         onChange={files => setX(old => (old ? { ...old, attachments: files } : old))} />
     </section>}
-    </>},{id:"history",label:d("history"),content:<>
+    </>},{id:"history",label:d("history"),lazy:true,content:<><RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
     <section className={s.panel} aria-label={t("historyTitle")}>
       <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
       <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>

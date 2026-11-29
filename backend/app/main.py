@@ -145,6 +145,21 @@ from app.production.application.record_history import register as register_produ
 register_production_history()
 from app.commercial.application.record_history import register as register_commercial_history
 register_commercial_history()
+from app.commercial.application.record_history_rest import register_rest as register_complaint_field_history
+register_complaint_field_history()
+from app.shipping.application.record_history_rest import register_rest as register_shipping_rest_history
+register_shipping_rest_history()
+from app.quality.application.record_history_rest import register_rest as register_quality_rest_history
+register_quality_rest_history()
+from app.procurement.application.record_history_rest import register_rest as register_procurement_rest_history
+register_procurement_rest_history()
+from app.masterdata.application.record_history_rest import register_rest as register_masterdata_rest_history
+register_masterdata_rest_history()
+from app.workforce.application.record_history_rest import register_rest as register_workforce_rest_history
+register_workforce_rest_history()
+from app.production.application.record_history_rest import register_rest as register_production_rest_history
+register_production_rest_history()
+
 from app.core.interfaces.order_line_evidence import register_order_line_evidence
 from app.quality.application.order_line_evidence import evidence as quality_line_evidence
 register_order_line_evidence(quality_line_evidence)

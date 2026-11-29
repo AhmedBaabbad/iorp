@@ -54,7 +54,7 @@ def _bootstrap(client, db, monkeypatch):
         "bootstrap_token": "catalog-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Catalog Organization", "code": "catalog-org", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Catalog Admin", "email": "catalog@example.com", "password": "CatalogAdmin123!", "password_confirmation": "CatalogAdmin123!"},
+        "organization_admin": {"full_name": "Catalog Admin", "full_name_en": "Catalog Admin", "email": "catalog@example.com", "password": "CatalogAdmin123!", "password_confirmation": "CatalogAdmin123!"},
     }
     assert client.post("/api/v1/system/bootstrap/initialize", json=payload).status_code == 201
     login = client.post("/api/v1/auth/login", json={"email": "catalog@example.com", "password": "CatalogAdmin123!"})
@@ -141,7 +141,7 @@ def test_t15_platform_provisioning_seeds_permissions(client, db, monkeypatch):
     _bootstrap(client, db, monkeypatch)
     login = client.post("/api/v1/platform/login", json={"email": "platform@example.com", "password": "PlatformRoot123!"})
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-    payload = {"organization": {"name": "Second", "code": "second", "timezone": "UTC", "default_locale": "ar"}, "organization_admin": {"full_name": "Second Root", "email": "second@example.com", "password": "SecondAdmin123!", "password_confirmation": "SecondAdmin123!"}}
+    payload = {"organization": {"name": "Second", "code": "second", "timezone": "UTC", "default_locale": "ar"}, "organization_admin": {"full_name": "Second Root", "full_name_en": "Second Root", "email": "second@example.com", "password": "SecondAdmin123!", "password_confirmation": "SecondAdmin123!"}}
     assert client.post("/api/v1/platform/organizations", headers=headers, json=payload).status_code == 201
     second = db.scalar(select(Organization).where(Organization.code == "SECOND"))
     assert db.query(Permission).filter_by(organization_id=second.id).count() == len(ALL_TENANT_PERMISSIONS)

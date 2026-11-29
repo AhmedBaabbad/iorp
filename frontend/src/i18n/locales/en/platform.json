@@ -263,7 +263,8 @@
       "errorInvalidLogo": "Choose a PNG, JPEG, or WebP image no larger than 2 MB.",
       "errorCodeTaken": "This organization code is already in use.",
       "errorEmailTaken": "This email address is already registered.",
-      "errorGeneric": "Failed to create organization. Please review the information."
+      "errorGeneric": "Failed to create organization. Please review the information.",
+      "adminFullNameEn": "English name"
     }
   },
   "administrators": {

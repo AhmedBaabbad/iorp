@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -119,11 +120,11 @@ export function ProductForm(props: { productId?: string; initialName?: string; i
   const { messages, saved, loading, busy, error, canEdit, valid } = editor;
   const title = props.productId ? (saved ? `${saved.code} — ${saved.name_ar}` : t("products.editTitle")) : t("products.createTitle");
   const back = <Link href="/master-data/products" className={s.button}>{t("products.back")}</Link>;
-  return <PageFrame title={title} subtitle={t("products.formSubtitle")} action={back}>
+  return <PageFrame title={title} subtitle={t("products.formSubtitle")} action={back}><RecordHistoryTabs entityType="masterdata_product" entityId={props.productId ?? ""} namespace="masterdata.recordHistory">
     {loading ? <p className={s.muted}>{messages("loading.default")}</p> : <form aria-label={title} onSubmit={async event=>{event.preventDefault();const result=await editor.save();if(result)router.push(`/master-data/products/${result.id}`);}}>
       <ProductFormFields editor={editor}/>
       {error && <p role="alert" className={s.error}>{error}</p>}
       {canEdit && <div className={s.actions}><button type="submit" className={`${s.button} ${s.primary}`} disabled={!valid || busy}>{t("save")}</button><Link href="/master-data/products" className={s.button}>{t("cancel")}</Link></div>}
     </form>}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

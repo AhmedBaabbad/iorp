@@ -137,6 +137,7 @@ async function refreshAccessToken(isPlatform: boolean): Promise<string> {
       method: "POST",
       credentials: "include",
       cache: "no-store",
+      headers: {"X-IORP-Language": typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "ar"},
     });
     const data = await readResponse(response);
     if (!response.ok || !data || typeof data !== "object" || !("access_token" in data)) {
@@ -191,6 +192,7 @@ export async function apiClient<TResponse>(
   const isPlatform = path.startsWith("/platform/");
   const token = options.token !== undefined ? options.token : isPlatform ? getStoredPlatformToken() : getStoredAccessToken();
   const headers = new Headers(options.headers);
+  headers.set("X-IORP-Language", typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "ar");
   // A FormData body (file upload) sets its own multipart content type.
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
 

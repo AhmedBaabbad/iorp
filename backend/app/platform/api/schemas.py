@@ -41,6 +41,13 @@ class PlatformRootInput(AccountInput):
 
 
 class OrganizationAdminInput(AccountInput):
+    full_name_en: str = Field(min_length=1, max_length=255)
+
+    @field_validator("full_name", "full_name_en", mode="before")
+    @classmethod
+    def trim_names(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
     phone: str | None = Field(default=None, max_length=50)
 
@@ -171,6 +178,13 @@ class PlatformOrganizationDetail(PlatformOrganizationSummary):
 
 
 class OrganizationRootInvite(BaseModel):
+    full_name_en: str = Field(min_length=1, max_length=255)
+
+    @field_validator("full_name", "full_name_en", mode="before", check_fields=False)
+    @classmethod
+    def trim_names(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     """SEC-003: the organization's root, without a password: they receive an activation link and choose their own."""
     full_name: str = Field(min_length=1, max_length=255)
     email: NormalizedEmail

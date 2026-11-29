@@ -34,7 +34,7 @@ def detail_env(client, db, monkeypatch, activate):
         "bootstrap_token": "detail-token",
         "platform_root": {"full_name": "Detail Root", "email": "detail-platform@example.com", "password": PLATFORM_PASSWORD, "password_confirmation": PLATFORM_PASSWORD},
         "organization": {"name": "Detail Base", "code": "detail-base", "industry_type": "manufacturing", "timezone": "Asia/Riyadh", "default_locale": "ar"},
-        "organization_admin": {"full_name": "Detail Tenant Root", "email": "detail-tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
+        "organization_admin": {"full_name": "Detail Tenant Root", "full_name_en": "Detail Tenant Root", "email": "detail-tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
     })
     assert initialized.status_code == 201
     root_login = client.post("/api/v1/platform/login", json={"email": "detail-platform@example.com", "password": PLATFORM_PASSWORD})
@@ -105,7 +105,7 @@ def test_t10_platform_admin_can_read_detail(detail_env):
 def test_t11_logo_endpoint_returns_image(detail_env):
     created = detail_env["client"].post("/api/v1/platform/organizations", headers=detail_env["root"], json={
         "organization": {"name": "Logo Org", "code": "logo-org", "timezone": "Asia/Riyadh", "default_locale": "en", "logo_base64": PIXEL_PNG},
-        "organization_admin": {"full_name": "Logo Root", "email": "logo-root@example.com", "password": "LogoTenant123!", "password_confirmation": "LogoTenant123!"},
+        "organization_admin": {"full_name": "Logo Root", "full_name_en": "Logo Root", "email": "logo-root@example.com", "password": "LogoTenant123!", "password_confirmation": "LogoTenant123!"},
     })
     assert created.status_code == 201
     response = detail_env["client"].get(f"/api/v1/platform/organizations/{created.json()['organization']['id']}/logo", headers=detail_env["root"])

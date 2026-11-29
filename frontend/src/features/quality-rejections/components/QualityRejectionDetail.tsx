@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import { Dialog } from "@/components/ui/Dialog";
 
 import Link from "next/link";
@@ -56,7 +57,7 @@ export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectio
   if (!rejection) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const r = rejection;
 
-  return <PageFrame title={r.rejection_code} subtitle={reasonName(r.rejection_reason)} action={back}>
+  return <PageFrame title={r.rejection_code} subtitle={reasonName(r.rejection_reason)} action={back}><RecordHistoryTabs entityType="quality_rejection" entityId={qualityRejectionId} namespace="quality.recordHistory">
     {r.disposition_status === "executed" && <p role="status" className={s.muted}>{t("executedMessage")}</p>}
     {r.unresolved && <p role="status" className={s.error}>{r.disposition === "hold" ? t("hints.holdBlocks") : t("hints.pendingBlocks")}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
@@ -110,7 +111,7 @@ export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectio
       confirmLabel={t("actions.markAsExecuted")} busy={busy} reasonRequired={false} onClose={() => setDialog(null)}
       onConfirm={notes => void act(() => executeQualityRejection(r.id, notes))} />}
       <Signatures resourceType="quality_rejection" id={rejection.id} version={rejection.disposition_status} />
-</PageFrame>;
+</RecordHistoryTabs></PageFrame>;
 }
 
 // The disposition; "use as is" needs who approved the concession and why.

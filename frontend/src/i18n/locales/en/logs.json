@@ -169,6 +169,7 @@
     "code": "Code",
     "name": "Name",
     "full_name": "Full name",
+    "full_name_en": "English name",
     "email": "Email",
     "phone": "Phone",
     "preferred_locale": "Language",

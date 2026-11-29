@@ -35,7 +35,7 @@ SELF_SECURITY_EVENTS = frozenset({
 SELF_AUDIT_ACTIONS = frozenset({'user.password_changed', 'user.password_reset', 'user.email_change_requested', 'user.email_changed', 'user.updated'})
 # The same narrow contract applies if an emitter writes these into activity.
 SELF_ACTIVITY_ACTIONS = SELF_AUDIT_ACTIONS
-PROFILE_FIELDS = frozenset({'full_name', 'phone', 'preferred_locale', 'timezone'})
+PROFILE_FIELDS = frozenset({'full_name', 'full_name_en', 'phone', 'preferred_locale', 'timezone'})
 TARGET_KEYS = ('target_user_id', 'user_id', 'account_id', 'subject_user_id', 'target_id')
 TABLE_KEYS = {
     'commercial_customers': 'customers', 'commercial_quotes': 'quotes',

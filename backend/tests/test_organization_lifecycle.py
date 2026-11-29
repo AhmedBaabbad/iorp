@@ -17,7 +17,7 @@ def lifecycle(client, db, monkeypatch):
         "bootstrap_token": "lifecycle-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform@example.com", "password": "PlatformRoot123!", "password_confirmation": "PlatformRoot123!"},
         "organization": {"name": "Lifecycle Org", "code": "lifecycle-org", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Organization Root", "email": "tenant@example.com", "password": PASSWORD, "password_confirmation": PASSWORD},
+        "organization_admin": {"full_name": "Organization Root", "full_name_en": "Organization Root", "email": "tenant@example.com", "password": PASSWORD, "password_confirmation": PASSWORD},
     })
     assert initialized.status_code == 201
     platform_login = client.post("/api/v1/platform/login", json={"email": "platform@example.com", "password": "PlatformRoot123!"})

@@ -20,6 +20,7 @@ export function AdminUserForm() {
   const notify = useNotify();
   const [preferredLocale, setPreferredLocale] = useState<"ar" | "en">("ar");
   const [fullName, setFullName] = useState("");
+  const [fullNameEn, setFullNameEn] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [roles, setRoles] = useState<AdminRoleListItem[]>([]);
@@ -38,7 +39,7 @@ export function AdminUserForm() {
       setError(null);
       setEmailError(null);
       const normalizedEmail = email.trim().toLowerCase();
-        const user = await createAdminUser({ full_name: fullName, email: normalizedEmail, phone: phone || null, role_codes: roleCodes, preferred_locale: preferredLocale });
+        const user = await createAdminUser({ full_name: fullName.trim(), full_name_en: fullNameEn.trim(), email: normalizedEmail, phone: phone || null, role_codes: roleCodes, preferred_locale: preferredLocale });
         // SEC-003: the new user chooses their own password through the e-mailed activation link
         if (user.invitation_sent) notify.success(t("invitation.sent", { email: user.email }));
         else notify.error(t("invitation.notSent"));
@@ -58,7 +59,8 @@ export function AdminUserForm() {
     <PageFrame section={t("section")} title={t("createTitle")} subtitle={t("createSubtitle")}>
       {error ? <div style={sharedStyles.error}>{error}</div> : null}
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: "grid", gap: "16px", maxWidth: "520px" }}>
-        <label>{t("fields.fullName")}<input style={sharedStyles.input} value={fullName} onChange={(e) => setFullName(e.target.value)} required /></label>
+        <label>{t("fields.fullNameAr")}<input style={sharedStyles.input} value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={255} required /></label>
+        <label>{t("fields.fullNameEn")}<input dir="ltr" style={sharedStyles.input} value={fullNameEn} onChange={e => setFullNameEn(e.target.value)} maxLength={255} required /></label>
         <label>{t("fields.email")}<input style={sharedStyles.input} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setEmailError(null); }} required />{emailError ? <span style={{ color: "var(--danger)", fontSize: "13px" }} role="alert">{emailError}</span> : <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>{t("errors.emailGloballyUnique")}</span>}</label>
         <label>{t("fields.phone")}<input maxLength={50} style={sharedStyles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         <label>{t("fields.preferredLocale")}<select style={sharedStyles.input} value={preferredLocale} onChange={event => setPreferredLocale(event.target.value as "ar" | "en")}><option value="ar">العربية</option><option value="en">English</option></select></label>

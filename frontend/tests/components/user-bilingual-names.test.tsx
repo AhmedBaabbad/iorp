@@ -1,0 +1,36 @@
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {NextIntlClientProvider} from "next-intl";
+import {afterEach,beforeAll,expect,it,vi} from "vitest";
+import {loadMessages} from "@/i18n/messages";
+import {AdminUserForm} from "@/features/admin-users/components/AdminUserForm";
+import {UserNamesDialog} from "@/features/admin-users/components/UserNamesDialog";
+import type {AdminUserDetail} from "@/features/admin-users/types";
+const api=vi.hoisted(()=>({create:vi.fn(),update:vi.fn()}));
+vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
+vi.mock("@/components/layout/page-frame",()=>({PageFrame:({children}:{children:React.ReactNode})=><main>{children}</main>}));
+vi.mock("@/features/admin-roles/api/admin-roles-api",()=>({listAdminRoles:async()=>[]}));
+vi.mock("@/features/admin-users/api/admin-users-api",()=>({createAdminUser:api.create,updateAdminUser:api.update}));
+vi.mock("@/components/notify/Notifications",()=>({useNotify:()=>({success:vi.fn(),error:vi.fn()})}));
+let messages:Awaited<ReturnType<typeof loadMessages>>;
+beforeAll(async()=>{messages=await loadMessages("ar");});
+afterEach(cleanup);
+it("requires both Arabic and English names in the admin creation form",async()=>{
+  render(<NextIntlClientProvider locale="ar" messages={messages}><AdminUserForm/></NextIntlClientProvider>);
+  const ar=await screen.findByLabelText("الاسم بالعربي") as HTMLInputElement;
+  const en=screen.getByLabelText("الاسم بالإنجليزي") as HTMLInputElement;
+  expect(ar.required&&en.required).toBe(true);
+  expect(ar.maxLength).toBe(255);expect(en.maxLength).toBe(255);
+  fireEvent.change(ar,{target:{value:"أحمد"}});
+  expect(en.validity.valueMissing).toBe(true);
+});
+it("leaves an old user's English field empty and saves both trimmed names",async()=>{
+  const old={id:"person",full_name:"أحمد",full_name_en:null,is_organization_root:false} as AdminUserDetail;
+  const saved=vi.fn();api.update.mockResolvedValue({...old,full_name_en:"Ahmed"});
+  render(<NextIntlClientProvider locale="ar" messages={messages}><UserNamesDialog user={old} onClose={vi.fn()} onSaved={saved}/></NextIntlClientProvider>);
+  const en=screen.getByLabelText("الاسم بالإنجليزي") as HTMLInputElement;
+  expect(en.value).toBe("");
+  fireEvent.change(en,{target:{value:" Ahmed "}});
+  fireEvent.submit(en.closest("form")!);
+  await waitFor(()=>expect(api.update).toHaveBeenCalledWith("person",{full_name:"أحمد",full_name_en:"Ahmed"}));
+  expect(saved).toHaveBeenCalled();
+});

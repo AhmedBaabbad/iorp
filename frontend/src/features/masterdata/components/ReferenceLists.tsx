@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useClientListPage} from "@/hooks/useClientListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -148,7 +149,7 @@ function Row({ item, parents, canManage, onSaved, onDeleted, parentName }: { ite
   return <tr style={item.active ? undefined : { opacity: 0.6 }}>
     <td>{editing ? <input aria-label={t("fields.name_ar")} dir="rtl" value={v.name_ar} onChange={e => setV({ ...v, name_ar: e.target.value })} /> : item.name_ar}</td>
     <td>{editing ? <input aria-label={t("fields.name_en")} dir="ltr" value={v.name_en} onChange={e => setV({ ...v, name_en: e.target.value })} /> : item.name_en}</td>
-    <td><bdi dir="ltr">{item.key}</bdi></td>
+    <td><RecordHistoryButton entityType="masterdata_list_item" entityId={item.id} namespace="masterdata.recordHistory"/><bdi dir="ltr">{item.key}</bdi></td>
     {hasParent && <td>{editing ? <RecordCombobox aria-label={t(`names.${PARENT[item.list]}`)} value={v.parent_key} onChange={e => setV({ ...v, parent_key: e })}>
       {parents.map(p => <option key={p.key} value={p.key}>{locale === "ar" ? p.name_ar : p.name_en}</option>)}</RecordCombobox> : parentName(item.parent_key)}</td>}
     <td>{uses}</td>

@@ -85,7 +85,8 @@ class DelegationService:
 
     def _names(self, ids):
         ids = {i for i in ids if i}
-        return dict(self.db.execute(select(User.id, User.full_name).where(User.organization_id == self.org, User.id.in_(ids))).all()) if ids else {}
+        from app.core.interfaces.user_directory import directory
+        return directory().names(self.db, self.org, ids)
 
     def _audit(self, action, d, **extra):
         names = self._people(d)
@@ -156,7 +157,7 @@ class DelegationService:
             giver, taker = aliased(User), aliased(User)
             like = f"%{search.strip()}%"
             query = (query.join(giver, giver.id == d.delegator_user_id).join(taker, taker.id == d.delegate_user_id)
-                     .where(or_(giver.full_name.ilike(like), taker.full_name.ilike(like))))
+                     .where(or_(giver.full_name.ilike(like), giver.full_name_en.ilike(like), taker.full_name.ilike(like), taker.full_name_en.ilike(like))))
         rows, total = paginate(self.db, query.order_by(d.created_at.desc(), d.id.desc()), params)
         return page_of(self.view(rows), total, params)
 
@@ -179,9 +180,9 @@ class DelegationService:
         """Holders: their own approvals. Managers: anyone's, on their behalf (the holder then agrees)."""
         users = list(self.db.scalars(select(User).where(User.organization_id == self.org, User.status == UserStatus.ACTIVE, User.archived_at.is_(None)).order_by(User.full_name)))
         delegators = [u for u in users if self.manages or u.id == self.tenant.user_id]
-        return dict(delegators=[dict(id=u.id, name=u.full_name, permissions=held) for u in delegators
+        return dict(delegators=[dict(id=u.id, name=u.display_name, permissions=held) for u in delegators
                                 if (held := [c for c in D.DELEGABLE if holds_by_role(self.db, u, c)])],
-                    delegates=[dict(id=u.id, name=u.full_name) for u in users], manages=self.manages)
+                    delegates=[dict(id=u.id, name=u.display_name) for u in users], manages=self.manages)
 
     # writes
     def create(self, data):
@@ -276,16 +277,19 @@ class FoundationApprovals:
                              delegation_id=delegation.id if delegation else None, authority_name=authority.full_name,
                              signer_name=signer.full_name, notes=notes)
         db.add(row)
-        return dict(step=step, authority_name=authority.full_name, signer_name=signer.full_name, delegated=delegation is not None)
+        return dict(step=step, authority_name=authority.display_name, signer_name=signer.display_name, delegated=delegation is not None)
 
     def signatures(self, db, organization_id, resource_type, resource_ids):
         out = {i: [] for i in resource_ids}
         if not resource_ids:
             return out
+        from app.foundation.application.user_directory import FoundationUserDirectory
+        people = FoundationUserDirectory()
         for r in db.scalars(select(ApprovalRecord).where(ApprovalRecord.organization_id == organization_id,
                                                          ApprovalRecord.resource_type == resource_type, ApprovalRecord.resource_id.in_(resource_ids))
                             .order_by(ApprovalRecord.signed_at, ApprovalRecord.id)):
-            out.setdefault(r.resource_id, []).append(dict(step=r.step, authority_name=r.authority_name, signer_name=r.signer_name,
+            names = people.names(db, organization_id, [r.authority_user_id, r.signed_by_user_id])
+            out.setdefault(r.resource_id, []).append(dict(step=r.step, authority_name=names.get(r.authority_user_id, r.authority_name), signer_name=names.get(r.signed_by_user_id, r.signer_name),
                                                           delegated=r.delegation_id is not None, delegation_id=r.delegation_id,
                                                           signed_at=r.signed_at, notes=r.notes))
         return out

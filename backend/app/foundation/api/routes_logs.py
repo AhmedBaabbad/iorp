@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -25,10 +26,10 @@ AREAS: dict[str, tuple[str, ...]] = {
     "commercial": ("customer", "followup", "interaction", "quote", "sample", "order", "complaint"),
     "production": ("production_order", "production_order_item", "production_allocation", "production_result", "production_waste",
                    "production_downtime", "production_demand", "production_run", "work_center", "shift", "shift_roster"),
-    "quality": ("quality_check", "quality_defect", "quality_rejection", "quality_certificate", "quality_specification", "ncr_report"),
-    "shipping": ("shipment", "return"),
+    "quality": ("quality_check", "quality_defect", "quality_rejection", "quality_certificate", "quality_specification", "quality_test_parameter", "ncr_report", "ncr", "ncr_action"),
+    "shipping": ("shipment", "return", "shipment_return", "shipping_carrier", "shipping_driver", "shipping_vehicle"),
     "procurement": ("supplier", "material", "goods_receipt", "purchase_order"),
-    "masterdata": ("product", "list_item"),
+    "masterdata": ("product", "list_item", "masterdata_product", "masterdata_list_item", "masterdata_settings"),
     "workforce": ("workforce_member",),
 }
 
@@ -37,7 +38,7 @@ def _names(db, organization_id, ids) -> dict:
     ids = {i for i in ids if i}
     if not ids:
         return {}
-    return dict(db.execute(select(User.id, User.full_name).where(User.organization_id == organization_id, User.id.in_(ids))).all())
+    return directory().names(db, organization_id, ids)
 
 
 def _security_views(db, organization_id, rows) -> list[dict]:
@@ -48,9 +49,9 @@ def _security_views(db, organization_id, rows) -> list[dict]:
 
 
 def _activity_views(db, organization_id, rows) -> list[dict]:
-    names = _names(db, organization_id, [r.actor_id for r in rows if not r.actor_name])
+    names = _names(db, organization_id, [r.actor_id for r in rows])
     return [dict(id=r.id, created_at=r.created_at, action=r.action, entity_type=r.entity_type, entity_id=r.entity_id,
-                 entity_name=r.entity_name, actor_id=r.actor_id, actor_name=r.actor_name or names.get(r.actor_id), details=r.details)
+                 entity_name=r.entity_name, actor_id=r.actor_id, actor_name=names.get(r.actor_id, r.actor_name), details=r.details)
             for r in rows]
 
 

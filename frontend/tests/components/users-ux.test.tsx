@@ -178,3 +178,11 @@ it("lists late quote and workforce blockers and offers offboarding without losin
   fireEvent.click(within(alert).getByRole("button",{name:"End employment and archive"}));
   expect(onDeactivate).toHaveBeenCalled();expect(mocks.push).not.toHaveBeenCalled();
 });
+
+
+it.each([['ar','أحمد'],['en','Ahmed']])('renders the localized API display name in the users list (%s)',async(locale,name)=>{
+  mocks.list.mockResolvedValue([{...user,full_name:'أحمد',full_name_en:'Ahmed',display_name:name}]);
+  ui(<AdminUsersList/>,locale);
+  expect(await screen.findByRole('link',{name})).toBeTruthy();
+  expect(screen.queryByRole('link',{name:locale==='en'?'أحمد':'Ahmed'})).toBeNull();
+});

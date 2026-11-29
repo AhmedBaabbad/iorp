@@ -1,6 +1,7 @@
 from app.commercial.domain.customer_names import normalized_names
 from typing import TYPE_CHECKING
 from uuid import UUID
+from app.core.interfaces.user_directory import directory
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -458,7 +459,7 @@ class CustomerService:
         return [
             EligibleSalesOwnerResponse(
                 id=user.id,
-                full_name=user.full_name,
+                full_name=directory().names(self.db, tenant.organization_id, [user.id]).get(user.id),
                 email=user.email,
                 status=user.status.value,
                 roles=self._get_role_summaries(user.id, tenant.organization_id),
@@ -545,7 +546,7 @@ class CustomerService:
                 tenant.organization_id,
             )
             follow_up.created_by = (
-                CreatedBySummary(id=creator.id, full_name=creator.full_name)
+                CreatedBySummary(id=creator.id, full_name=directory().names(self.db, tenant.organization_id, [creator.id]).get(creator.id))
                 if creator is not None
                 else None
             )
@@ -560,7 +561,7 @@ class CustomerService:
             follow_up.assigned_user = (
                 FollowUpAssignedUser(
                     id=assignee.id,
-                    full_name=assignee.full_name,
+                    full_name=directory().names(self.db, tenant.organization_id, [assignee.id]).get(assignee.id),
                     email=assignee.email,
                     workforce=self._get_workforce_summary(assignee.id, tenant.organization_id),
                 )
@@ -651,7 +652,7 @@ class CustomerService:
         return [
             EligibleSalesOwnerResponse(
                 id=user.id,
-                full_name=user.full_name,
+                full_name=directory().names(self.db, tenant.organization_id, [user.id]).get(user.id),
                 email=user.email,
                 status=user.status.value,
                 roles=self._get_role_summaries(user.id, tenant.organization_id),
@@ -760,7 +761,7 @@ class CustomerService:
         def creator_of(user_id):
             if ("creator", user_id) not in people:
                 creator = foundation.get_user_by_id_in_organization(user_id, tenant.organization_id)
-                people[("creator", user_id)] = CreatedBySummary(id=creator.id, full_name=creator.full_name) if creator else None
+                people[("creator", user_id)] = CreatedBySummary(id=creator.id, full_name=directory().names(self.db, tenant.organization_id, [creator.id]).get(creator.id)) if creator else None
             return people[("creator", user_id)]
 
         def owner_of(user_id):
@@ -769,7 +770,7 @@ class CustomerService:
                 people[("owner", user_id)] = (
                     SalesOwnerSummary(
                         id=owner.id,
-                        full_name=owner.full_name,
+                        full_name=directory().names(self.db, tenant.organization_id, [owner.id]).get(owner.id),
                         email=owner.email,
                         roles=self._get_role_summaries(owner.id, tenant.organization_id),
                         workforce=self._get_workforce_summary(owner.id, tenant.organization_id),

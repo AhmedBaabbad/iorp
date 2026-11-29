@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -362,7 +363,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const step = (action: "approve" | "send", call: () => Promise<Order>) => x.actions.includes(action) &&
     <button type="button" className={`${s.button} ${s.primary}`} disabled={busy !== null} onClick={() => void run(action, call)}>{t(`orders.actions.${action}`)}</button>;
 
-  return <PageFrame title={x.po_number} subtitle={x.supplier_name} action={back}>
+  return <PageFrame title={x.po_number} subtitle={x.supplier_name} action={back}><RecordHistoryTabs entityType="purchase_order" entityId={orderId} namespace="procurement.recordHistory">
     {error && <p role="alert" className={s.error}>{error}</p>}
     {x.status === "cancelled" && <p role="status" className={s.error}>{t("orders.cancelledHint", { reason: x.cancel_reason ?? "" })}</p>}
     {x.status === "closed" && x.close_reason && <p role="status" className={s.muted}>{t("orders.closedHint", { reason: x.close_reason })}</p>}
@@ -442,5 +443,5 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       onClose={() => setDialog(null)} onConfirm={reason => void run("close", () => closeOrder(x.id, reason))} />}
     {dialog === "cancel" && <ReasonDialog title={t("orders.cancelTitle")} description={t("orders.cancelText")} confirmLabel={t("orders.actions.cancel")} danger
       busy={busy !== null} onClose={() => setDialog(null)} onConfirm={reason => void run("cancel", () => cancelOrder(x.id, reason))} />}
-  </PageFrame>;
+  </RecordHistoryTabs></PageFrame>;
 }

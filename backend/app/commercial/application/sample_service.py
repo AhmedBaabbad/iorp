@@ -1,6 +1,7 @@
 from json import dumps
 from uuid import UUID
 
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -134,7 +135,7 @@ class SampleService:
         people = {}
         for user_id in {s.created_by_user_id for s in samples}:
             user = foundation.get_user_by_id_in_organization(user_id, tenant.organization_id)
-            people[user_id] = user.full_name if user is not None else None
+            people[user_id] = directory().names(self.db, tenant.organization_id, [user.id]).get(user.id) if user is not None else None
         definitions = product_catalog.products(self.db, tenant.organization_id, {s.product_type for s in samples})
         for sample in samples:
             sample.customer_name, sample.customer_code, sample.customer_name_ar, sample.customer_name_en = labels.get(sample.customer_id, (None, None, None, None))
@@ -295,9 +296,8 @@ class SampleService:
 
         result = self.sample_evaluations.list_by_sample(tenant.organization_id, sample_id, **filters)
         rows, total = result if filters.get('page') is not None else (result, 0)
-        users = Base.metadata.tables['foundation_users']
         ids = {row.evaluated_by_user_id for row in rows}
-        names = dict(self.db.execute(select(users.c.id, users.c.full_name).where(users.c.organization_id == tenant.organization_id, users.c.id.in_(ids))).all()) if ids else {}
+        names = directory().names(self.db, tenant.organization_id, ids)
         for row in rows:
             row.evaluated_by_name = names.get(row.evaluated_by_user_id)
         return (rows, total) if filters.get('page') is not None else rows
@@ -314,7 +314,7 @@ class SampleService:
         user = FoundationService(self.db).get_user_by_id_in_organization(
             evaluation.evaluated_by_user_id, tenant.organization_id,
         )
-        evaluation.evaluated_by_name = user.full_name if user is not None else None
+        evaluation.evaluated_by_name = directory().names(self.db, tenant.organization_id, [user.id]).get(user.id) if user is not None else None
         return evaluation
 
     def _attach_sample_created_by_name(
@@ -327,7 +327,7 @@ class SampleService:
             sample.created_by_user_id,
             tenant.organization_id,
         )
-        sample.created_by_name = user.full_name if user is not None else None
+        sample.created_by_name = directory().names(self.db, tenant.organization_id, [user.id]).get(user.id) if user is not None else None
         definition=product_catalog.products(self.db,tenant.organization_id,[sample.product_type]).get(sample.product_type)
         sample.product_definition=self.product_view(definition) if definition else None
         return sample

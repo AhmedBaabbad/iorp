@@ -30,6 +30,8 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
 
 def register_middleware(app: FastAPI) -> None:
+    from app.core.request_language import RequestLanguageMiddleware
+    app.add_middleware(RequestLanguageMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,

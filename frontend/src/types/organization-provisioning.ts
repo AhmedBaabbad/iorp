@@ -8,6 +8,7 @@ export type OrganizationInput = {
 };
 
 export type OrganizationAdminInput = {
+  full_name_en: string;
   full_name: string;
   email: string;
   phone?: string;

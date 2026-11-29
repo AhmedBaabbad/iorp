@@ -1,4 +1,5 @@
 "use client";
+import {UserNamesDialog} from "./UserNamesDialog";
 
 import Link from "next/link";
 import { UserPresence } from "./UserPresence";
@@ -40,6 +41,8 @@ function initials(name: string): string {
 
 export function AdminUserDetail() {
   const params = useParams<{ id: string }>();
+  const [editingNames,setEditingNames]=useState(false);
+  const canWriteNames=usePermission("foundation:users:write");
   const t = useTranslations("administration.users");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
@@ -98,7 +101,7 @@ export function AdminUserDetail() {
   function closeReset() { setResetOpen(false); setResetResult(null); setResetEmailFailed(false); }
 
   async function endSessions() {
-    if (!user || !window.confirm(t("sessions.confirmEnd", { name: user.full_name }))) return;
+    if (!user || !window.confirm(t("sessions.confirmEnd", { name: (user.display_name ?? user.full_name) }))) return;
     try {
       const done = await endAdminUserSessions(user.id);
       notify.success(t("sessions.ended", { count: done.ended }));
@@ -110,7 +113,7 @@ export function AdminUserDetail() {
     const reason = window.prompt(t("accountPolicy.reason"));
     if (!reason || reason.trim().length < 3) return;
     const translationGroup = kind === "activate" ? "reactivation" : kind;
-    if (!user || !window.confirm(t(`${translationGroup}.confirmMessage`, { name: user.full_name }))) return;
+    if (!user || !window.confirm(t(`${translationGroup}.confirmMessage`, { name: (user.display_name ?? user.full_name) }))) return;
     setIsSubmitting(true);
     try {
       if (kind === "lock") await lockAdminUser(user.id, reason);
@@ -133,7 +136,7 @@ export function AdminUserDetail() {
           <p>{t("passwordReset.linkSent", { email: resetResult.email })}</p>
           <div style={sharedStyles.modalActions}><button type="button" style={sharedStyles.button} onClick={closeReset}>{t("passwordReset.done")}</button></div>
         </> : <>
-          <p>{user.activation_pending ? t("invitation.resendDescription", { name: user.full_name }) : t("passwordReset.description", { name: user.full_name })}</p>
+          <p>{user.activation_pending ? t("invitation.resendDescription", { name: (user.display_name ?? user.full_name) }) : t("passwordReset.description", { name: (user.display_name ?? user.full_name) })}</p>
           {resetEmailFailed && <p role="alert" style={{ color: "var(--danger)" }}>{t("passwordReset.emailFailed")}</p>}
           <div style={sharedStyles.modalActions}>
             <button type="button" style={sharedStyles.secondaryButton} onClick={closeReset}>{t("passwordReset.cancel")}</button>
@@ -146,10 +149,10 @@ export function AdminUserDetail() {
           <section className={css.hero}>
             <div className={css.heroContent}>
               <div className={css.identity}>
-                <div className={css.avatar} aria-hidden="true">{initials(user.full_name)}</div>
+                <div className={css.avatar} aria-hidden="true">{initials((user.display_name ?? user.full_name))}</div>
                 <div className={css.identityText}>
                   <p className={css.eyebrow}>{user.is_organization_root ? t("organizationRoot") : t("detailTitle")}</p>
-                  <h1 className={css.name}>{user.full_name}</h1>
+                  <h1 className={css.name}>{(user.display_name ?? user.full_name)}</h1>
                   <a className={css.email} href={`mailto:${user.email}`}>{user.email}</a>
                   <div className={css.badges}>
                     <span className={css.badge}><UserPresence user={user}/></span>
@@ -159,7 +162,7 @@ export function AdminUserDetail() {
                   </div>
                 </div>
               </div>
-              <div className={css.heroActions}>
+              <div className={css.heroActions}>{canWriteNames&&<button type="button" className={css.heroButton} onClick={()=>setEditingNames(true)}>{t("actions.editNames")}</button>}{editingNames&&<UserNamesDialog user={user} onClose={()=>setEditingNames(false)} onSaved={next=>{setUser(next);setEditingNames(false);}}/>}
                 {canResetPassword && !user.is_organization_root ? <button type="button" className={css.heroButton} onClick={() => setResetOpen(true)}>{user.activation_pending ? t("invitation.resend") : t("passwordReset.open")}</button> : null}
                 {user.status === "active" && !user.is_organization_root && canLock ? <button className={css.heroButton} onClick={() => void handleStatusAction("lock")}>{t("actions.lock")}</button> : null}
                 {user.status === "locked" && !user.is_organization_root && canLock ? <button className={css.heroButton} onClick={() => void handleStatusAction("unlock")}>{t("actions.unlock")}</button> : null}
@@ -197,7 +200,7 @@ export function AdminUserDetail() {
               </section>
 
               <section className={css.card}><h2>{t("accountPolicy.title")}</h2><p>{t("accountPolicy.ownerOnly")}</p><p>{t("accountPolicy.timezone")}: {user.timezone ?? "—"}</p>{user.archived_at ? <p>{t("accountPolicy.archived")}: {fmt.dateTime(user.archived_at)}</p> : null}{user.account_change_reason ? <p>{t("accountPolicy.reason")}: {user.account_change_reason}</p> : null}</section>
-              <AdminUserRolesManager userId={user.id} userName={user.full_name} isOrganizationRoot={user.is_organization_root} assignedRoles={user.roles} onChanged={load} />
+              <AdminUserRolesManager userId={user.id} userName={(user.display_name ?? user.full_name)} isOrganizationRoot={user.is_organization_root} assignedRoles={user.roles} onChanged={load} />
 
               <EffectiveAccessPanel userId={user.id} />
 

@@ -1,4 +1,5 @@
 "use client";
+import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {bilingualText} from "@/lib/bilingual-text";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import { Dialog } from "@/components/ui/Dialog";
@@ -64,7 +65,7 @@ export function CertificateDetail({ certificateId }: { certificateId: string }) 
   if (!c) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const editable = c.actions.includes("edit");
 
-  return <PageFrame title={c.certificate_no ?? t("draftTitle")} subtitle={`${c.product_description} — ${c.batch_no}`} action={back}>
+  return <PageFrame title={c.certificate_no ?? t("draftTitle")} subtitle={`${c.product_description} — ${c.batch_no}`} action={back}><RecordHistoryTabs entityType="quality_certificate" entityId={certificateId} namespace="quality.recordHistory">
     {c.status === "draft" && <p role="status" className={s.muted}>{t("draftHint")}</p>}
     {c.status === "revoked" && <p role="status" className={s.error}>{t("revokedHint", { reason: c.revoke_reason ?? "" })}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
@@ -130,7 +131,7 @@ export function CertificateDetail({ certificateId }: { certificateId: string }) 
     {dialog === "revoke" && <ReasonDialog title={t("revokeDialog.title")} description={t("revokeDialog.text")} confirmLabel={t("actions.revoke")}
       busy={busy !== null} danger onClose={() => setDialog(null)} onConfirm={reason => void run("revoke", () => revokeCertificate(c.id, reason))} />}
       <Signatures resourceType="quality_certificate" id={c.id} version={c.status} />
-</PageFrame>;
+</RecordHistoryTabs></PageFrame>;
 }
 
 // The fields completed before issue; the results themselves are frozen.

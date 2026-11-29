@@ -7,6 +7,7 @@ from enum import Enum
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
+from app.core.interfaces.user_directory import directory
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.core.interfaces.reference_lists import list_items
@@ -181,8 +182,7 @@ def order_full(db, tenant, params, selected):
         raise HTTPException(404, 'PRODUCTION_ORDER_NOT_FOUND')
     lang, zone, sections = params.lang, zone_for(db, tenant), []
     if 'information' in selected:
-        users = shared('foundation_users')
-        creator = db.scalar(select(users.full_name).where(users.id == order.created_by_user_id, users.organization_id == tenant.organization_id))
+        creator = directory().names(db, tenant.organization_id, [order.created_by_user_id], lang=lang).get(order.created_by_user_id)
         rows = [('رقم الأمر / Order', order.production_order_number), ('الحالة / Status', label(text(order.status), lang)),
                 ('الأولوية / Priority', label(text(order.priority), lang)), ('المنتج / Product', order.product_type),
                 ('البداية المخططة / Planned start', order.planned_start_date), ('النهاية المخططة / Planned end', order.planned_end_date),
@@ -206,11 +206,11 @@ def order_full(db, tenant, params, selected):
             'حالة الأمر عند التخصيص / Order status when allocated'],
             [(customer, d.demand_number, a.allocated_quantity, a.unit, label(a.order_status_at_allocation, lang)) for a,d,customer in allocation_rows(db, tenant, [order.id])], lang))
     if 'history' in selected:
-        users = shared('foundation_users')
-        rows = db.execute(select(ProductionOrderStatusHistory, users.full_name).outerjoin(users.id.table, (users.id == ProductionOrderStatusHistory.actor_user_id) & (users.organization_id == tenant.organization_id))
+        rows = db.scalars(select(ProductionOrderStatusHistory)
             .where(ProductionOrderStatusHistory.organization_id == tenant.organization_id, ProductionOrderStatusHistory.production_order_id == order.id).order_by(ProductionOrderStatusHistory.created_at)).all()
+        actors = directory().names(db, tenant.organization_id, [h.actor_user_id for h in rows], lang=lang)
         sections.append(table('history', 'تاريخ الحالة', 'Status timeline', ['التاريخ / Date','من / From','إلى / To','بواسطة / By','السبب / Reason'],
-            [(text(h.created_at, zone), label(h.from_status,lang), label(h.to_status,lang), actor, h.reason) for h,actor in rows], lang))
+            [(text(h.created_at, zone), label(h.from_status,lang), label(h.to_status,lang), actors.get(h.actor_user_id), h.reason) for h in rows], lang))
     runs = scoped(db, ProductionRun, tenant, ProductionRun.production_order_id == order.id) if {'execution','workforce'} & selected else []
     centers = {r.id:r.name for r in scoped(db, WorkCenter, tenant)} if runs else {}
     shifts = {r.id:r.name for r in scoped(db, ShiftDefinition, tenant)} if runs else {}

@@ -46,7 +46,7 @@ def test_activated_account_deleted_and_personal_history_detached(mailbox):
             headers={'Authorization':'Bearer '+login.json()['access_token']}
             for path in ('/api/v1/auth/me','/api/v1/auth/me/profile','/api/v1/auth/sessions'):
                 response=client.get(path,headers=headers);assert response.status_code==200,response.text
-            assert client.patch('/api/v1/auth/me',json={'full_name':'Signed person','preferred_locale':'ar'},headers=headers).status_code==200
+            assert client.patch('/api/v1/auth/me',json={'full_name':'Signed person', "full_name_en": 'Signed person','preferred_locale':'ar'},headers=headers).status_code==200
             new_password='PresenceChanged123!'
             response=client.post('/api/v1/auth/change-password',headers=headers,json={'current_password':password,'new_password':new_password,'new_password_confirmation':new_password})
             assert response.status_code==200,response.text

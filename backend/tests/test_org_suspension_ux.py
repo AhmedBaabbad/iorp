@@ -16,7 +16,7 @@ def suspension_env(client, db, monkeypatch):
         "bootstrap_token": "suspension-ux-token",
         "platform_root": {"full_name": "Platform Root", "email": "platform@example.com", "password": PLATFORM_PASSWORD, "password_confirmation": PLATFORM_PASSWORD},
         "organization": {"name": "Suspension UX Org", "code": "suspension-ux", "timezone": "UTC", "default_locale": "en"},
-        "organization_admin": {"full_name": "Tenant Root", "email": "tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
+        "organization_admin": {"full_name": "Tenant Root", "full_name_en": "Tenant Root", "email": "tenant@example.com", "password": TENANT_PASSWORD, "password_confirmation": TENANT_PASSWORD},
     })
     assert response.status_code == 201
     platform_login = client.post("/api/v1/platform/login", json={"email": "platform@example.com", "password": PLATFORM_PASSWORD})

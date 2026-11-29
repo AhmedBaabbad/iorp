@@ -132,6 +132,10 @@ def listing(kind: str, search: str = Query('', max_length=120), params=Depends(p
     return page_of([view(db, tenant.organization_id, row) for row in rows], total, params)
 
 
+from app.core.interfaces.record_history_tracking import mutation
+
+
+@mutation()
 def save(kind, payload, db, tenant, record_id=None, schema=None):
     m = model_for(kind)
     payload = dict(payload)
