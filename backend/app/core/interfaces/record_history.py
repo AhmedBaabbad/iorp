@@ -41,7 +41,32 @@ def diff_fields(before, after, fields):
     return changes
 
 
+def is_addition(action) -> bool:
+    """A record created or a child added ('quote.created', 'customer.contact_added'): who and when is the whole story."""
+    last = str(action).rsplit('.', 1)[-1]
+    return last.endswith('created') or last.endswith('added')
+
+
+_MARKER_KEYS = ('line', 'line_change', 'child_change', 'subject_kind', 'subject_field', 'subject_value')
+
+
+def brief(changes):
+    """An added line or child keeps no field values: one marker ("line 3 added"); edits keep their old -> new."""
+    out, seen = [], set()
+    for change in changes or []:
+        if change.get('line_change') == 'added' or change.get('child_change') == 'added':
+            key = (change.get('line'), change.get('subject_kind'), repr(change.get('subject_value')))
+            if key not in seen:
+                seen.add(key)
+                out.append({**{k: change[k] for k in _MARKER_KEYS if k in change}, 'field': '', 'old': None, 'new': None})
+        else:
+            out.append(change)
+    return out
+
+
 def record_event(db, org, entity_type, entity_id, entity_name, action, actor, changes=None, reason=None, related=None):
+    # Creation and additions are recorded without their field values; only later edits carry old -> new.
+    changes = [] if is_addition(action) else brief(changes)
     actor_id = getattr(actor, 'user_id', None) or getattr(actor, 'id', None)
     actor_name = getattr(actor, 'full_name', None)
     if actor_id:
@@ -58,8 +83,22 @@ def record_event(db, org, entity_type, entity_id, entity_name, action, actor, ch
         raise
 
 
-def register_record_history(entity_type, permission, visible):
-    _registry[entity_type] = (permission, visible)
+def register_record_history(entity_type, permission, visible, earlier=None):
+    """earlier(db, tenant, entity_id) -> the record's own step history kept before this history existed
+    ([{at, label, values?, actor_id?, actor_label?, reason?, from_status?, to_status?, ...}]). The "السجل" tab shows
+    those steps only for the time before the record's first entry here, so a step is never listed twice."""
+    _registry[entity_type] = (permission, visible, earlier)
+
+
+def register_earlier_steps(entity_type, earlier):
+    """The steps a registered record kept before this history (see register_record_history)."""
+    permission, visible, _ = _registry[entity_type]
+    _registry[entity_type] = (permission, visible, earlier)
+
+
+def earlier_steps(entity_type):
+    policy = _registry.get(entity_type)
+    return policy[2] if policy else None
 
 
 def registered_record_types():

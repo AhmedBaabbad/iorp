@@ -95,7 +95,6 @@
   },
   "phoneExample": "05xxxxxxxx",
   "mapExample": "https://maps.google.com/…",
-  "eventUpdated": "تحديث الشحنة",
   "driver": {
     "employeeSourceHint": "الاسم والجوال والبريد والهوية من سجل الموظف، وتُعدَّل من الموارد البشرية.",
     "addFailed": "تعذر إضافة السائق. تحقق من الحقول وحاول مجددًا.",

@@ -77,9 +77,8 @@ describe("sales order detail", () => {
     expect(send.getAttribute("href")).toBe("/production/demands/new?sales_order=o1&customer=c1");
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Back to draft" })).toBeNull();
-    const history = screen.getByRole("region", { name: "Status history" });
-    expect(history.textContent).toContain("Created");
-    expect(history.textContent).toContain("Confirmed");
+    // Its steps are in the one "History" tab now, not a second status list beside the data.
+    expect(screen.queryByRole("region", { name: "Status history" })).toBeNull();
   });
 
   it("takes a confirmed order back to a draft with a reason", async () => {

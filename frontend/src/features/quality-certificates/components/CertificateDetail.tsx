@@ -12,7 +12,6 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { PageFrame } from "@/components/layout/page-frame";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
-import { QualityHistory } from "@/features/quality-checks/components/QualityHistory";
 import { qualityErrorMessage } from "@/features/quality-checks/components/quality-errors";
 import { useFormatter } from "@/hooks/useFormatter";
 import { downloadCertificate, getCertificate, issueCertificate, replaceCertificate, revokeCertificate, updateCertificate } from "../api";
@@ -122,7 +121,6 @@ export function CertificateDetail({ certificateId }: { certificateId: string }) 
         </tr>)}</tbody>
       </table></div>
     </section>
-    <QualityHistory entries={c.history} statusLabel={v => (t.has(`statuses.${v}`) ? t(`statuses.${v}`) : v)} />
     {dialog === "issue" && <Dialog title={t("issueDialog.title")} onClose={() => setDialog(null)} busy={busy !== null}
       footer={<><button type="button" className={s.button} disabled={busy !== null} onClick={() => setDialog(null)} autoFocus>{t("cancel")}</button>
         <button type="button" className={`${s.button} ${s.primary}`} disabled={busy !== null} onClick={() => void run("issue", () => issueCertificate(c.id))}>{t("actions.issue")}</button></>}>

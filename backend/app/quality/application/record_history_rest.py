@@ -1,6 +1,6 @@
 """Module-owned record policies and explicit transactional write boundaries (PR3)."""
 from sqlalchemy import select
-from app.core.interfaces.record_history import register_record_history
+from app.core.interfaces.record_history import register_earlier_steps, register_record_history
 from app.core.interfaces.record_history_tracking import register_model, instrument, parent_record
 from app.quality.infrastructure.models import NCRAction, NonConformanceItem, NonConformanceReport, QualityCertificate, QualityCheck, QualityCheckMeasurement, QualityDefect, QualityRejection, QualitySpecification, QualitySpecificationLine, QualityTestParameter
 
@@ -22,6 +22,9 @@ def register_rest():
     register_model(NCRAction, 'ncr_action')
     register_record_history('quality_certificate', 'quality:certificates:read', lambda db, tenant, identity, model=QualityCertificate: db.scalar(select(model.id).where(model.organization_id == tenant.organization_id, model.id == identity)) is not None)
     register_model(QualityCertificate, 'quality_certificate')
+    for entity_type, kind, words in (('quality_check', 'check', 'quality.history.actions'), ('quality_certificate', 'certificate', 'quality.history.actions'),
+                                     ('quality_rejection', 'rejection', 'quality.history.actions'), ('ncr', 'ncr', 'ncr.events')):
+        register_earlier_steps(entity_type, lambda db, tenant, identity, kind=kind, words=words: _steps(db, tenant, kind, identity, words))
     register_model(QualitySpecificationLine, 'quality_specification', parent=lambda row, db: parent_record(db, row, QualitySpecification, 'specification_id'))
     register_model(QualityCheckMeasurement, 'quality_check', parent=lambda row, db: parent_record(db, row, QualityCheck, 'quality_check_id'))
     register_model(NonConformanceItem, 'ncr', parent=lambda row, db: parent_record(db, row, NonConformanceReport, 'non_conformance_report_id'))
@@ -41,3 +44,11 @@ def register_rest():
     instrument(CertificateService, {'create': 'created', 'update': 'updated', 'issue': 'issued', 'revoke': 'revoked', 'replace': 'replaced'})
     from app.quality.application.incoming_inspection_service import IncomingInspectionService
     instrument(IncomingInspectionService, {'open': 'created', 'decide': 'decided'})
+
+
+def _steps(db, tenant, kind, identity, words):
+    """The quality status steps kept before the record history."""
+    from app.quality.infrastructure.models import QualityStatusHistory as H
+    rows = db.scalars(select(H).where(H.organization_id == tenant.organization_id, H.entity_type == kind, H.entity_id == identity))
+    return [dict(at=e.created_at, label=f'{words}.{e.action}', actor_id=e.actor_user_id, reason=e.reason,
+                 from_status=e.from_status, to_status=e.to_status) for e in rows]

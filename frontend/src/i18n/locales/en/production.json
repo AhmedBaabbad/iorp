@@ -796,7 +796,8 @@
       "DEMAND_NOT_PLANNABLE": "This demand is not ready for planning.",
       "ORDER_ALLOCATION_LOCKED": "This order is completed, closed or cancelled; its allocations can no longer change.",
       "DEMAND_ITEM_NOT_FOUND": "Demand item not found.",
-      "ORDER_LINE_HAS_PRODUCTION": "Production has been recorded on this line; handle the difference as waste or a quality difference."
+      "ORDER_LINE_HAS_PRODUCTION": "Production has been recorded on this line; handle the difference as waste or a quality difference.",
+      "ALLOCATION_COMPLETED": "This item is complete; it cannot be returned to planning or have its quantity changed."
     },
     "releaseTitle": "Return allocation from {order} to planning",
     "releaseHint": "The quantity returns to the production demand. You can edit the item and allocate it again. The previous allocation retains its original specifications in history.",
@@ -832,7 +833,16 @@
     "findDemandHint": "Demand number or customer",
     "searching": "Searching…",
     "noMatches": "No matching demand items",
-    "chosenItem": "(chosen demand item)"
+    "chosenItem": "(chosen demand item)",
+    "complete": "Complete",
+    "completeTitle": "Confirm item completion",
+    "completeQuestion": "Are you sure this item is complete?",
+    "completeHint": "Once confirmed, the item moves to the completed items for good and cannot be reopened.",
+    "completeConfirm": "Yes, complete",
+    "completeCancel": "No",
+    "completedItems": "Completed items",
+    "completedOn": "Completed on {date}",
+    "completedHint": "Items finished in this order."
   },
   "execution": {
     "runsTitle": "Production Runs",
@@ -1309,7 +1319,8 @@
       "production_run_started": "Run started",
       "production_run_paused": "Run paused",
       "production_run_completed": "Run completed",
-      "production_run_cancelled": "Run cancelled"
+      "production_run_cancelled": "Run cancelled",
+      "production_allocation_completed": "Item completed"
     }
   }
 }

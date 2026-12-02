@@ -220,3 +220,40 @@ store `{user_id, name}` with an Arabic fallback; the history reader localizes
 these objects in one batch, without modifying stored history. Old string values
 still render. A language switch already reloads the active application screens,
 so their API data and names are fetched in the new language automatically.
+
+## One list per record, and brief additions (2026-12)
+
+**One "السجل" list.** Some records kept their own step history before this history existed:
+- shipments and returns (`shipping_shipment_events`);
+- purchase orders, receipts and suppliers (`procurement_events`);
+- quality checks, certificates, rejections and NCRs (`quality_status_history`);
+- quotations and sales orders (`commercial_status_history`);
+- production orders (`production_order_status_history`).
+
+These step tables are still written and still feed the reports. Their screens no longer show a second status list beside
+"السجل". Each module registers `register_earlier_steps(entity_type, provider)`. The read route lists:
+1. this history's entries, newest first;
+2. then the record's own steps **older than its first entry here** (5 s margin, the same transaction), as `action:
+   "earlier"` with an i18n `label`, optional `values`, `actor_label` (an automatic trigger), reason and from/to status.
+
+A step is therefore shown once:
+- from its own table before the record's history began;
+- from this history since then.
+
+Pagination spans both sources. Complaint decisions keep their own list: this history records only complaint item edits.
+
+**Additions are brief.**
+- Creating a record, or adding a child (`*.created`, `*_added`), is recorded with who and when only (`changes: []`).
+- An added line or child inside an edit is one marker: `{line, line_change: "added", field: "", old: null, new: null}`,
+  or `child_change: "added"` with its subject.
+- Only edits carry old → new.
+- The reader applies the same rule to entries written before this change.
+
+**Order items completed.** An active allocation of an open order can be confirmed complete:
+- `POST /production/allocations/{id}/complete`, permission `production:production_orders:manage_items`;
+- it sets `completed_at` / `completed_by_user_id` (migration `f6a1b2q1`) and stays active, so quantities and sums are
+  unchanged;
+- it is final: not completed twice, not returned to planning, quantity not changed (`ALLOCATION_COMPLETED`);
+- it writes `production_allocation.completed` to the order's and the demand's history;
+- the order screen asks for confirmation and lists it under "البنود المكتملة" with a green check.
+

@@ -70,6 +70,11 @@ export function addOrderAllocation(productionOrderId: string, productionDemandIt
   });
 }
 
+/** Confirms an item of an open order as finished (final: it is not reopened). */
+export function completeAllocation(allocationId: string) {
+  return apiClient<ProductionOrderData>(`/production/allocations/${allocationId}/complete`, { method: "POST" });
+}
+
 export function changeAllocationQuantity(allocationId: string, allocatedQuantity: string) {
   return apiClient<ProductionOrderData>(`/production/allocations/${allocationId}`, {
     method: "PATCH",

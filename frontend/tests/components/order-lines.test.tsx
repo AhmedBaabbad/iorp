@@ -192,6 +192,38 @@ describe("order lines on a production order", () => {
     expect(screen.getByRole("form", { name: "Add a demand" })).toBeTruthy();
   });
 
+  it("completes an item only after a confirmation, then lists it for good under the completed items", async () => {
+    perms.granted = new Set(["production:production_orders:manage_items", "production:planning:release_allocation"]);
+    const started = order({ status: "in_progress", editable: false, allocation_open: true });
+    const done = order({ status: "in_progress", editable: false, allocation_open: true,
+      allocations: started.allocations.map(a => a.id === "a1" ? { ...a, completed_at: "2026-10-01T09:00:00Z" } : a) });
+    api.apiClient.mockImplementation((path: string) => Promise.resolve(path === "/production/allocations/a1/complete" ? done : {}));
+    const onChanged = vi.fn();
+    ui(<OrderLines order={started} onChanged={onChanged} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "✓ Complete" })[0]);
+    let dialog = screen.getByRole("alertdialog", { name: "Confirm item completion" });
+    expect(within(dialog).getByText("Are you sure this item is complete?")).toBeTruthy();
+    // "No" leaves the item as it is.
+    fireEvent.click(within(dialog).getByRole("button", { name: "No" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.apiClient).not.toHaveBeenCalledWith("/production/allocations/a1/complete", expect.anything());
+    fireEvent.click(screen.getAllByRole("button", { name: "✓ Complete" })[0]);
+    dialog = screen.getByRole("alertdialog", { name: "Confirm item completion" });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "✓ Yes, complete" })); });
+    expect(api.apiClient).toHaveBeenCalledWith("/production/allocations/a1/complete", { method: "POST" });
+    expect(onChanged).toHaveBeenCalled();
+
+    cleanup();
+    ui(<OrderLines order={done} />);
+    expect(within(screen.getByRole("table", { name: "Order lines" })).queryByText(/PD-1/)).toBeNull();
+    const completed = screen.getByRole("region", { name: "Completed items" });
+    expect(within(completed).getByText(/PD-1/)).toBeTruthy();
+    expect(within(completed).getByRole("img", { name: /Completed on/ })).toBeTruthy();
+    // Final: a completed item offers no action (not reopened, not returned to planning).
+    expect(within(completed).queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "✓ Complete" })).toHaveLength(1);
+  });
+
   it("offers release with the release permission alone", () => {
     perms.granted = new Set(["production:planning:release_allocation"]);
     ui(<OrderLines order={order({ status: "on_hold", editable: false, allocation_open: true })} />);

@@ -1,6 +1,6 @@
 """Production declares its history visibility; core never imports production models."""
 from sqlalchemy import select
-from app.core.interfaces.record_history import register_record_history
+from app.core.interfaces.record_history import register_earlier_steps, register_record_history
 from app.core.interfaces.record_history import record_event, diff_fields, safe
 from app.production.domain.permissions import DEMANDS_READ, ORDERS_READ
 from app.production.infrastructure.models import ProductionDemand, ProductionOrder
@@ -13,6 +13,17 @@ def register():
         return check
     register_record_history('production_demand', DEMANDS_READ, visible(ProductionDemand))
     register_record_history('production_order', ORDERS_READ, visible(ProductionOrder))
+    register_earlier_steps('production_order', _order_steps)
+
+
+def _order_steps(db, tenant, identity):
+    """The order's status steps kept before the record history; an automatic step names its trigger, not a person."""
+    from app.production.infrastructure.models import ProductionOrderStatusHistory as H
+    rows = db.scalars(select(H).where(H.organization_id == tenant.organization_id, H.production_order_id == identity))
+    return [dict(at=e.created_at, label=f'production.productionOrders.lifecycle.actions.{e.action}', reason=e.reason,
+                 actor_id=e.actor_user_id if e.trigger == 'manual' else None, from_status=e.from_status, to_status=e.to_status,
+                 actor_label=None if e.trigger == 'manual' else f'production.productionOrders.lifecycle.triggers.{e.trigger}')
+            for e in rows]
 
 
 def order_lines(order):

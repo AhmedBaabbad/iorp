@@ -584,6 +584,9 @@ class ProductionAllocation(Base):
     released_at: Mapped[datetime | None] = mapped_column(TZDateTime)
     released_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_users.id", ondelete="SET NULL", name="fk_allocation_released_by"))
     release_reason: Mapped[str | None] = mapped_column(String(500))
+    # An order line item finished in this order: confirmed once, never reopened; it then leaves the open items.
+    completed_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    completed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_users.id", ondelete="SET NULL", name="fk_allocation_completed_by"))
     # The order's status when this allocation was made (PROD-QUALITY-FIX-001): in_progress / on_hold means it was
     # added after execution started, which screens and reports show apart.
     order_status_at_allocation: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")

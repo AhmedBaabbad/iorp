@@ -247,14 +247,6 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
     </section>}
     {x.notes && <section className={s.panel}><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{x.notes}</p></section>}
     <Signatures resourceType="supplier" id={x.id} version={x.status} />
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{e.action === "status" && e.to_status ? t(`supplierStatuses.${e.to_status}`) : t.has(`events.${e.action}`) ? t(`events.${e.action}`) : e.action}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
     {dialog && <StatusDialog current={x.status} onClose={() => setDialog(false)} onConfirm={async (status, reason) => {
       try { setX(await setSupplierStatus(x.id, status, reason)); setDialog(false); } catch (e) { setError(procurementErrorMessage(e, errors)); setDialog(false); }
     }} />}

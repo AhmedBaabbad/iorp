@@ -248,6 +248,8 @@ class PlanningOrderService:
                 raise AllocationError("ALLOCATION_NOT_FOUND", 404)
             if allocation.status != ACTIVE:
                 raise AllocationError("ALLOCATION_ALREADY_RELEASED", 409)
+            if allocation.completed_at is not None:
+                raise AllocationError("ALLOCATION_COMPLETED", 409)
             order = self._lock_open_order(allocation.production_order_id)
             # Checks the new quantity against what other ACTIVE allocations already reserve.
             self.allocations.validate_allocation(db, self.org_id, allocation.production_demand_item_id, quantity, exclude_allocation_id=allocation.id)
@@ -286,6 +288,7 @@ def order_response(order, db, tenant, customer_lookup):
             target_spec_json=a.target_spec_json_snapshot, production_order_item_id=a.production_order_item_id,
             order_line_no=line.line_no if line else None,
             status=a.status, allocated_at=a.created_at, released_at=a.released_at, release_reason=a.release_reason,
+            completed_at=a.completed_at,
             order_status_at_allocation=a.order_status_at_allocation,
             # Added once the order was on the floor (in progress or on hold): screens and reports show it apart.
             added_after_start=a.order_status_at_allocation in (ProductionOrderStatus.IN_PROGRESS.value, ProductionOrderStatus.ON_HOLD.value)))

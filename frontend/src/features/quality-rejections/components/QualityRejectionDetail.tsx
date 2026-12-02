@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { PageFrame } from "@/components/layout/page-frame";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
-import { QualityHistory } from "@/features/quality-checks/components/QualityHistory";
 import { qualityErrorMessage } from "@/features/quality-checks/components/quality-errors";
 import { useFormatter } from "@/hooks/useFormatter";
 import { decideQualityRejection, executeQualityRejection, getQualityRejectionById } from "../api/quality-rejections-api";
@@ -105,7 +104,6 @@ export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectio
       {r.decision_notes && <p style={{ whiteSpace: "pre-wrap" }}><span className={s.muted}>{t("fields.decisionNotes")}: </span>{r.decision_notes}</p>}
       {r.execution_notes && <p style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}><span className={s.muted}>{t("fields.executionNotes")}: </span>{r.execution_notes}</p>}
     </section>}
-    <QualityHistory entries={r.history} statusLabel={v => enums.has(`dispositionStatus.${v}`) ? enums(`dispositionStatus.${v}`) : v} />
     {dialog === "decide" && <DecideDialog rejection={r} busy={busy} onClose={() => setDialog(null)} onConfirm={body => void act(() => decideQualityRejection(r.id, body))} />}
     {dialog === "execute" && <ReasonDialog title={t("executeDialog.title")} description={t("executeDialog.text", { disposition: r.disposition ? enums(`disposition.${r.disposition}`) : "" })}
       confirmLabel={t("actions.markAsExecuted")} busy={busy} reasonRequired={false} onClose={() => setDialog(null)}

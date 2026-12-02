@@ -796,7 +796,8 @@
       "DEMAND_NOT_PLANNABLE": "هذا الطلب غير جاهز للتخطيط.",
       "ORDER_ALLOCATION_LOCKED": "هذا الأمر مكتمل أو مغلق أو ملغى، فلا يمكن تغيير تخصيصاته.",
       "DEMAND_ITEM_NOT_FOUND": "بند الطلب غير موجود.",
-      "ORDER_LINE_HAS_PRODUCTION": "سُجّل إنتاج على هذا السطر؛ عالج الفرق كهدر أو فرق جودة"
+      "ORDER_LINE_HAS_PRODUCTION": "سُجّل إنتاج على هذا السطر؛ عالج الفرق كهدر أو فرق جودة",
+      "ALLOCATION_COMPLETED": "هذا البند مكتمل، فلا يمكن إرجاعه للتخطيط أو تغيير كميته."
     },
     "releaseTitle": "إرجاع تخصيص {order} للتخطيط",
     "releaseHint": "تعود الكمية لطلب الإنتاج، ويمكن تعديل الصنف وإعادة تخصيصه. يبقى التخصيص السابق في السجل بالمواصفات الأصلية.",
@@ -832,7 +833,16 @@
     "findDemandHint": "رقم الطلب أو اسم العميل",
     "searching": "جارٍ البحث…",
     "noMatches": "لا توجد بنود طلب مطابقة",
-    "chosenItem": "(بند الطلب المختار)"
+    "chosenItem": "(بند الطلب المختار)",
+    "complete": "اكتمل",
+    "completeTitle": "تأكيد اكتمال البند",
+    "completeQuestion": "هل أنت متأكد أن هذا البند اكتمل؟",
+    "completeHint": "بعد التأكيد ينتقل البند إلى البنود المكتملة نهائيًا، ولا يمكن إرجاعه.",
+    "completeConfirm": "نعم، اكتمل",
+    "completeCancel": "لا",
+    "completedItems": "البنود المكتملة",
+    "completedOn": "اكتمل في {date}",
+    "completedHint": "بنود تم الانتهاء منها في هذا الأمر."
   },
   "execution": {
     "runsTitle": "تشغيل الإنتاج",
@@ -1309,7 +1319,8 @@
       "production_run_started": "بدء التشغيل",
       "production_run_paused": "إيقاف مؤقت",
       "production_run_completed": "اكتمال التشغيل",
-      "production_run_cancelled": "إلغاء التشغيل"
+      "production_run_cancelled": "إلغاء التشغيل",
+      "production_allocation_completed": "اكتمل بند"
     }
   }
 }

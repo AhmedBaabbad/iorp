@@ -131,6 +131,7 @@ def test_history_header_live_actor_people_and_archival(proc):
     event = entries(proc, 'supplier', row['id'])[0]
     event.details = {**event.details, 'changes':[{'field':'owner_user_id','old':None,'new':{'user_id':str(proc.user.id),'name':'اسم قديم'}}]}
     event.actor_name = 'Old name'
+    event.action = 'supplier.updated'  # an edit: creation entries carry no field values
     event.created_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
     proc.db.commit()
     from app.foundation.application.activity_archive import _purge

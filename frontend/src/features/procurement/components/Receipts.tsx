@@ -377,14 +377,6 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
       {x.inspection_lines > 0 && <p className={s.muted} style={{ marginBottom: 0 }}>{t("receipts.inspectionNote")}</p>}
     </section>
     {x.notes && <section className={s.panel}><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{x.notes}</p></section>}
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{t.has(`events.${e.action}`) ? t(`events.${e.action}`) : e.action}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
     {cancelling && <ReasonDialog title={t("receipts.cancelTitle")} description={t("receipts.cancelText")} confirmLabel={t("receipts.cancel")} danger busy={busy !== null}
       onClose={() => setCancelling(false)} onConfirm={reason => void run("cancel", () => cancelReceipt(x.id, reason))} />}
   </RecordHistoryTabs></PageFrame>;

@@ -40,7 +40,8 @@ it("names the child record a customer entry is about and its own enumerations, i
   ui(<RecordHistory entityType="customer" entityId="c1"/>,"ar");
   expect(await screen.findByText("إنجاز متابعة")).toBeTruthy();
   expect(screen.getByText("المتابعة: إرسال السعر")).toBeTruthy();expect(screen.getByText("جهة الاتصال: Sara")).toBeTruthy();
-  expect(screen.getByText("مكتمل")).toBeTruthy();expect(screen.getByText("نعم")).toBeTruthy();
+  // An edit shows its values; an addition (a contact added) shows who and when only.
+  expect(screen.getByText("مكتمل")).toBeTruthy();expect(screen.queryByText("نعم")).toBeNull();
   expect(screen.getByRole("heading",{name:"السجل"})).toBeTruthy();
 });
 
@@ -62,4 +63,24 @@ it("shows one line per entry: what changed by name, the values only behind Detai
   const details=container.querySelector("details")!;
   expect(details.open).toBe(false);expect(details.querySelector("summary")!.textContent).toBe("Details (previous and new values)");
   expect(details.querySelector("table")).toBeTruthy();
+});
+
+it("lists the steps a record kept before this history in their own words, and additions without values",async()=>{
+  api.history.mockResolvedValue({total:4,pages:1,items:[
+    {id:"3",action:"quote.updated",actor_name:"سارة",created_at:"2026-11-29T10:00:00Z",details:{schema_version:1,related:{},
+      changes:[{field:"",old:null,new:null,line:3,line_change:"added"}]}},
+    {id:"2",action:"quote.created",actor_name:"سارة",created_at:"2026-11-28T10:00:00Z",details:{schema_version:1,related:{},
+      changes:[{field:"notes",old:null,new:"ملاحظة كاملة"}]}},
+    {id:"earlier-0",action:"earlier",actor_name:"خالد",created_at:"2026-11-01T10:00:00Z",details:{label:"commercial.history.events.issue",reason:"طلب العميل"}},
+    {id:"earlier-1",action:"earlier",actor_name:null,created_at:"2026-10-01T10:00:00Z",details:{label:"production.productionOrders.lifecycle.actions.start",
+      actor_label:"production.productionOrders.lifecycle.triggers.schedule"}}]});
+  ui(<RecordHistory entityType="quote" entityId="q1"/>,"ar");
+  expect(await screen.findByText("إصدار للعميل")).toBeTruthy();
+  expect(screen.getByText(/طلب العميل/)).toBeTruthy();
+  expect(screen.getByText(/تلقائي: وصل تاريخ البدء المخطط/)).toBeTruthy();
+  // Creating: who and when only; an added line: one marker, no values behind "Details".
+  expect(screen.getByText("إنشاء عرض السعر")).toBeTruthy();
+  expect(screen.queryByText("ملاحظة كاملة")).toBeNull();
+  expect(screen.getByText(/الصنف 3 \(أُضيف\)/)).toBeTruthy();
+  expect(screen.queryByText("التفاصيل (القيمة السابقة والجديدة)")).toBeNull();
 });
