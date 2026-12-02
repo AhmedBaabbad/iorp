@@ -116,14 +116,6 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
       <Attachments owner={{ kind: "return", id: x.id }} files={x.attachments} kinds={["photo", "document"]}
         canChange={canAttach && x.status !== "rejected" && x.status !== "cancelled"} onChange={files => setX(old => (old ? { ...old, attachments: files } : old))} />
     </section>
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{shipping.has(`events.${e.action}`) ? shipping(`events.${e.action}`, { number: "" }) : e.action}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
     {dialog === "approve" && <ReasonDialog title={t("approveDialog.title")} description={x.is_late ? t("approveDialog.lateText") : t("approveDialog.text")}
       confirmLabel={t("actions.approve")} reasonRequired={x.is_late} busy={busy !== null} onClose={() => setDialog(null)}
       onConfirm={note => void run("approve", () => approveReturn(x.id, note || null))} />}

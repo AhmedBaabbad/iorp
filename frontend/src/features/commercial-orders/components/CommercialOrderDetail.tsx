@@ -26,7 +26,7 @@ import {
 } from "../api/commercial-orders-api";
 import type { CommercialOrderData } from "../types";
 import { CommercialOrderStatusBadge } from "./CommercialOrderStatusBadge";
-import { SpecList, StatusHistory, salesErrorMessage } from "./sales-lifecycle";
+import { SpecList, salesErrorMessage } from "./sales-lifecycle";
 import { Signatures } from "@/components/Signatures";
 
 /**
@@ -186,7 +186,6 @@ export function CommercialOrderDetail() {
       </section>
 
       {order.notes && <section className={s.panel}><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{order.notes}</p></section>}
-      <StatusHistory entries={order.history ?? []} />
       </> }, { id: "history", label: h("title"), lazy: true, content: <RecordHistory entityType="sales_order" entityId={order.id} /> }]} />
 
       {dialog === "revise" && (

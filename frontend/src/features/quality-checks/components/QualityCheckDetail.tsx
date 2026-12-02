@@ -23,7 +23,6 @@ import { CHECK_RESULTS, type CloseQualityCheckRequest, type QualityCheckData, ty
 import { QualityCheckResultBadge } from "./QualityCheckResultBadge";
 import { QualityCheckStatusBadge } from "./QualityCheckStatusBadge";
 import { MeasurementsSection } from "./MeasurementsSection";
-import { QualityHistory } from "./QualityHistory";
 import { IncomingSourceSection, LotDecisionDialog } from "./IncomingInspection";
 import { ReturnDecisionDialog, ReturnSourceSection } from "./ReturnInspection";
 import { QUANTITY, qualityErrorMessage } from "./quality-errors";
@@ -137,7 +136,6 @@ export function QualityCheckDetail({ qualityCheckId }: { qualityCheckId: string 
     </section>}
     {closed && (check.result === "accepted" || check.result === "conditional_accept") && <CheckCertificatesSection checkId={check.id} />}
     {canReadDefects && <QualityDefectsList qualityCheckId={check.id} checkStatus={check.status} />}
-    <QualityHistory entries={check.history} statusLabel={v => enums.has(`status.${v}`) ? enums(`status.${v}`) : v} />
     {dialog === "close" && <CloseDialog check={check} busy={busy} onClose={() => setDialog(null)}
       onConfirm={body => void act(() => closeQualityCheck(check.id, body))} />}
     {dialog === "decision" && <ReturnDecisionDialog check={check} busy={busy} onClose={() => setDialog(null)}

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { createOrderFromQuote } from "@/features/commercial-orders/api/commercial-orders-api";
-import { StatusHistory, salesErrorMessage } from "@/features/commercial-orders/components/sales-lifecycle";
+import { salesErrorMessage } from "@/features/commercial-orders/components/sales-lifecycle";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
 import { quoteStep } from "../api/quotes-api";
@@ -77,7 +77,6 @@ export function QuoteLifecycle({ quote, onChange }: { quote: QuoteData; onChange
         )}
         {error && <p role="alert" className={s.error} style={{ marginBottom: 0 }}>{error}</p>}
       </section>
-      <StatusHistory entries={quote.history ?? []} />
       {dialog === "reject" && (
         <ReasonDialog title={t("rejectTitle")} description={t("rejectText")} confirmLabel={t("actions.reject")} danger busy={busy !== null}
           onClose={() => setDialog(null)} onConfirm={(reason) => void step("reject", reason)} />

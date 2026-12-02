@@ -204,14 +204,6 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
         onChange={files => setX(old => (old ? { ...old, attachments: files } : old))} />
     </section>}
     </>},{id:"history",label:d("history"),lazy:true,content:<><RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{t.has(`events.${e.action}`) ? t(`events.${e.action}`, { number: e.return_no ?? "" }) : d("eventUpdated")}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
     </>}]} />
     {dialog === "dispatch" && <DispatchDialog transport={x.delivery_method === "carrier" ? (x.carrier_name ?? "") : `${x.driver_name ?? ""} — ${x.vehicle_plate ?? ""}`}
       busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("dispatch", () => dispatchShipment(x.id, body))} />}

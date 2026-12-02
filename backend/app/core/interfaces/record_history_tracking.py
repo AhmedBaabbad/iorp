@@ -145,7 +145,8 @@ def _collect(db, flush_context, instances):
                 subject_field = 'workforce_member_id' if hasattr(row, 'workforce_member_id') else 'category' if hasattr(row, 'category') else None
                 if subject_field:
                     subject_value = after_people.get(subject_field) or before_people.get(subject_field)
-                    found = [dict(c, subject_field=subject_field, subject_value=subject_value) for c in found]
+                    found = [dict(c, subject_field=subject_field, subject_value=subject_value,
+                                  **({'child_change': 'added'} if new else {'child_change': 'removed'} if deleted else {})) for c in found]
         # A copy, a revision or a correction is the new record's own story; a replacement is the OLD record's step
         # (the roster that was replaced), while the record taking its place is simply created.
         action = 'created' if new and not parent and context['action'] not in ('copied', 'revised', 'corrected') else 'deleted' if deleted and not parent else context['action']

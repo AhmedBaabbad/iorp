@@ -8,9 +8,11 @@ import {useFormatter} from "@/hooks/useFormatter";
 import {useProducts} from "@/features/masterdata";
 import s from "./RecordHistory.module.css";
 
-type Change={field:string;old:unknown;new:unknown;line?:number;line_change?:"added"|"removed"|"changed";subject_kind?:string;subject_field?:string;subject_value?:unknown};
+type Change={field:string;old:unknown;new:unknown;line?:number;line_change?:"added"|"removed"|"changed";child_change?:"added"|"removed";subject_kind?:string;subject_field?:string;subject_value?:unknown};
 type Related=Record<string,unknown>&{subject_kind?:string;subject_name?:unknown;production_order_number?:unknown};
-type Entry={id:string;action:string;actor_name:string|null;created_at:string;details:{schema_version?:number;changes?:Change[];reason?:string;related?:Related;from_status?:string;to_status?:string;old_start?:string;new_start?:string;old_end?:string;new_end?:string}|null};
+type Entry={id:string;action:string;actor_name:string|null;created_at:string;details:{schema_version?:number;changes?:Change[];reason?:string;related?:Related;from_status?:string;to_status?:string;old_start?:string;new_start?:string;old_end?:string;new_end?:string;
+  /** A step the record kept before this history ("earlier"): its words and who acted when no person did. */
+  label?:string;values?:Record<string,string>;actor_label?:string}|null};
 type HistoryPage={items:Entry[];total:number;pages:number};
 
 /** Enumerated values by the record (or the child record an entry is about) and field: shown in the reader's language. */
@@ -31,6 +33,7 @@ const ENUMS:Record<string,string>={
   "quality_check.status":"sharedEnums.quality.qualityCheckStatus","quality_check.result":"sharedEnums.quality.qualityCheckResult",
   "quality_check.check_type":"sharedEnums.quality.qualityCheckCheckType",
   "quality_defect.defect_category":"sharedEnums.quality.qualityDefectDefectCategory","quality_defect.severity":"sharedEnums.quality.qualityDefectSeverity",
+  "quality_rejection.status":"sharedEnums.quality.qualityRejectionDispositionStatus",
   "quality_rejection.disposition":"sharedEnums.quality.qualityRejectionDisposition","quality_rejection.disposition_status":"sharedEnums.quality.qualityRejectionDispositionStatus",
   "quality_specification.status":"sharedEnums.quality.SpecificationsStatuses","quality_test_parameter.kind":"sharedEnums.quality.ParametersKinds",
   "quality_certificate.status":"sharedEnums.quality.CertificatesStatuses","ncr.status":"sharedEnums.quality.STATUSES",
@@ -57,6 +60,13 @@ const ENUMS:Record<string,string>={
   "evaluation.next_action":"sharedEnums.commercial.sampleEvaluationNextAction",
 };
 const ISO_DATE=/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+/** Creating a record or adding a child (a line, a contact, a member): who and when, never its field values. */
+const ADDITION=/(created|added)$/;
+const isAddition=(action:string)=>ADDITION.test(action.split(".").at(-1)??"");
+const isMarker=(change:Change)=>change.line_change==="added"||change.child_change==="added";
+/** One marker per added line or child (older entries listed every field of it). */
+function brief(changes:Change[]){const seen=new Set<string>();return changes.filter(change=>{if(!isMarker(change))return true;
+  const key=`${change.line??""}|${change.subject_kind??""}|${JSON.stringify(change.subject_value??null)}`;if(seen.has(key))return false;seen.add(key);return true;});}
 
 /** The "السجل" tab of any record that registered its history (docs/architecture/record-history.md).
  *  namespace: where the module words its events, fields and child records (`<namespace>.events|fields|subjects`). */
@@ -96,6 +106,8 @@ export function RecordHistory({entityType,entityId,revision=0,namespace}:{entity
     return formatSpecValue(raw);
   }
   function fieldLabel(change:Change){
+    if(change.child_change==="added"&&change.subject_field)return `${value(change.subject_field,change.subject_value,change.subject_kind??entityType)} (${t("lineAdded")})`;
+    if(change.line_change==="added"&&change.line!=null)return `${t("line",{number:change.line})} (${t("lineAdded")})`;
     if(change.subject_field)return `${value(change.subject_field,change.subject_value,change.subject_kind??entityType)} · ${label(change.field)}`;
     if(change.line==null)return label(change.field);
     const line=t("line",{number:change.line}),state=change.line_change==="added"?` (${t("lineAdded")})`:change.line_change==="removed"?` (${t("lineRemoved")})`:"";
@@ -111,15 +123,19 @@ export function RecordHistory({entityType,entityId,revision=0,namespace}:{entity
       {!data.items.length&&<p>{t("empty")}</p>}
       <ol className={s.timeline}>{data.items.map(entry=>{
         const details=entry.details??{},related=details.related??{},kind=related.subject_kind??entityType;
-        const changes=details.changes??(details.from_status?[{field:"status",old:details.from_status,new:details.to_status}]:details.old_start?[{field:"planned_start_date",old:details.old_start,new:details.new_start},{field:"planned_end_date",old:details.old_end,new:details.new_end}]:[]);
+        const earlier=entry.action==="earlier";
+        const listed=isAddition(entry.action)?[]:brief(details.changes??(details.from_status?[{field:"status",old:details.from_status,new:details.to_status}]:details.old_start?[{field:"planned_start_date",old:details.old_start,new:details.new_start},{field:"planned_end_date",old:details.old_end,new:details.new_end}]:[]));
+        const changes=listed,shown=listed.filter(change=>!isMarker(change));
         const eventKey=entry.action.replaceAll(".","_");
+        const title=earlier?(details.label&&has(details.label)?all(details.label,details.values??{}):t("event")):words.has(`events.${eventKey}`)?words(`events.${eventKey}`):t("event");
+        const actor=details.actor_label&&has(details.actor_label)?all(details.actor_label):entry.actor_name??t("system");
         const subject=related.subject_kind&&related.subject_name!=null?`${words.has(`subjects.${related.subject_kind}`)?words(`subjects.${related.subject_kind}`):t("subject")}: ${value("subject_name",related.subject_name,kind)}`:null;
-        return <li key={entry.id}><strong>{words.has(`events.${eventKey}`)?words(`events.${eventKey}`):t("event")}</strong>
-          <span className={s.muted}>{entry.actor_name??t("system")} · {fmt.dateTime(entry.created_at)}</span>
+        return <li key={entry.id}><strong>{title}</strong>
+          <span className={s.muted}>{actor} · {fmt.dateTime(entry.created_at)}</span>
           {subject&&<span><bdi>{subject}</bdi></span>}
           {related.production_order_number!=null&&<span>{words.has("order")?words("order"):t("order")}: <bdi>{formatSpecValue(related.production_order_number)}</bdi></span>}
           {!!changes.length&&<p className={s.summary}>{t("changedFields",{fields:summary(changes)})}</p>}
-          {!!changes.length&&<details className={s.details}><summary>{t("showDetails")}</summary><div className={s.tableWrap}><table className={s.table}><thead><tr><th>{t("field")}</th><th>{t("old")}</th><th>{t("new")}</th></tr></thead><tbody>{changes.map((change,index)=><tr key={`${change.field}-${change.line??""}-${index}`}><th>{fieldLabel(change)}</th><td className={s.value}><bdi dir={isSpecRange(change.old)?"ltr":"auto"}>{value(change.field,change.old,change.subject_kind??kind)}</bdi></td><td className={s.value}><bdi dir={isSpecRange(change.new)?"ltr":"auto"}>{value(change.field,change.new,change.subject_kind??kind)}</bdi></td></tr>)}</tbody></table></div></details>}
+          {!!shown.length&&<details className={s.details}><summary>{t("showDetails")}</summary><div className={s.tableWrap}><table className={s.table}><thead><tr><th>{t("field")}</th><th>{t("old")}</th><th>{t("new")}</th></tr></thead><tbody>{shown.map((change,index)=><tr key={`${change.field}-${change.line??""}-${index}`}><th>{fieldLabel(change)}</th><td className={s.value}><bdi dir={isSpecRange(change.old)?"ltr":"auto"}>{value(change.field,change.old,change.subject_kind??kind)}</bdi></td><td className={s.value}><bdi dir={isSpecRange(change.new)?"ltr":"auto"}>{value(change.field,change.new,change.subject_kind??kind)}</bdi></td></tr>)}</tbody></table></div></details>}
           {details.reason&&<p className={s.reason}>{t("reason")}: {details.reason}</p>}
         </li>;
       })}</ol>

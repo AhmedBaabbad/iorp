@@ -8,7 +8,6 @@ import { OrderReportButton } from '@/features/reports/OrderReportButton';
 import { OrderStatusPanel } from "./OrderStatusPanel";
 import {Tabs} from "@/components/ui/Tabs";
 import {RecordHistory} from "@/components/RecordHistory";
-import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import {RescheduleOrderButton} from "./OrderReschedule";
 import { OrderResultSection } from "@/features/production-results";
 import { OrderWasteSection } from "@/features/waste-records";
@@ -251,7 +250,7 @@ export function ProductionOrderDetail() {
               productionOrderStatus={order.status}
             />
           )}
-        </>},{id:"history",label:history("title"),content:<><RecordHistory entityType="production_order" entityId={order.id} revision={revision}/><details><summary>{history("legacyTimeline")}</summary><OrderStatusTimeline orderId={order.id} revision={revision} reschedules={order.reschedule_history}/></details></>}]} />
+        </>},{id:"history",label:history("title"),content:<><RecordHistory entityType="production_order" entityId={order.id} revision={revision}/></>}]} />
       ) : null}
           {order && <Signatures resourceType="production_order" id={order.id} version={order.status} />}
 </PageFrame>

@@ -431,14 +431,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     </section>}
     {x.notes && <section className={s.panel}><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{x.notes}</p></section>}
     <Signatures resourceType="purchase_order" id={x.id} version={x.status} />
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{t.has(`orders.events.${e.action}`) ? t(`orders.events.${e.action}`) : e.action}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
     {dialog === "close" && <ReasonDialog title={t("orders.closeTitle")} description={t("orders.closeText")} confirmLabel={t("orders.actions.close")} busy={busy !== null}
       onClose={() => setDialog(null)} onConfirm={reason => void run("close", () => closeOrder(x.id, reason))} />}
     {dialog === "cancel" && <ReasonDialog title={t("orders.cancelTitle")} description={t("orders.cancelText")} confirmLabel={t("orders.actions.cancel")} danger

@@ -1587,6 +1587,10 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "POST /api/v1/production/allocations/{allocation_id}/complete": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "POST /api/v1/production/allocations/{allocation_id}/release": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"

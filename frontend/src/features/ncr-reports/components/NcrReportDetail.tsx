@@ -223,14 +223,6 @@ export function NcrReportDetail({ ncrReportId }: { ncrReportId: string }) {
       </div>}
     </section>
 
-    <section className={s.panel} aria-label={t("historyTitle")}>
-      <h2 style={{ marginTop: 0 }}>{t("historyTitle")}</h2>
-      <ol className={s.timeline}>{x.history.map((e, i) => <li key={`${e.at}-${i}`}>
-        <strong>{t.has(`events.${e.action}`) ? t(`events.${e.action}`) : e.action}</strong>
-        <span className={s.muted}>{e.actor_name ?? "—"} · {fmt.dateTime(e.at)}</span>
-        {e.reason && <span style={{ whiteSpace: "pre-wrap" }}>{e.reason}</span>}
-      </li>)}</ol>
-    </section>
 
     {dialog?.kind === "contain" && <TextDialog title={t("containDialog.title")} text={t("containDialog.text")} label={t("fields.containment")}
       confirm={t("actions.contain")} busy={busy !== null} onClose={() => setDialog(null)} onConfirm={v => void run("contain", () => containNcr(x.id, v))} />}

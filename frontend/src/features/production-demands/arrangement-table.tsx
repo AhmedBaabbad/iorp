@@ -10,7 +10,9 @@ import s from "./demands.module.css";
 export const SORT_COLUMNS = ["width_mm", "color", "thickness_mm", "roll_weight_kg"] as const;
 const ALIASES: Record<string, string[]> = { width_mm: ["width_mm", "width"], color: ["color", "colour"], thickness_mm: ["thickness_mm", "thickness", "thickness_micron"], roll_weight_kg: ["roll_weight_kg", "weight_kg", "weight"] };
 
-export type ArrangedAllocation = { key: string; customer_id?: string | null; customer_name: string | null; demand_number: string; demand_item_line_no: number; allocated_quantity: string; status?: string; addedAfterStart?: boolean };
+export type ArrangedAllocation = { key: string; customer_id?: string | null; customer_name: string | null; demand_number: string; demand_item_line_no: number; allocated_quantity: string; status?: string; addedAfterStart?: boolean;
+  /** A completed item: the text shown beside its green check ("Completed on …"). */
+  completed?: string };
 export type ArrangedLine = { key: string; line_no: number; target_spec_json: Record<string, unknown> | null; planned_quantity: string; unit: string; allocations: ArrangedAllocation[] };
 
 function specValue(spec: Record<string, unknown> | null, column: string) {
@@ -44,7 +46,9 @@ export function ArrangementTable({ lines, quantityCell, actionsCell, caption }: 
       {otherSpecs(line.target_spec_json) && <tr><td /><td colSpan={columns - 1} className={s.muted}>{otherSpecs(line.target_spec_json)}</td></tr>}
       {line.allocations.map(a => <tr key={a.key} className={a.status === "released" ? s.releasedRow : undefined}>
         <td />
-        <td colSpan={4}>{customerName(a.customer_id, a.customer_name)} · {a.demand_number} · {d("lineNo")} {a.demand_item_line_no}
+        <td colSpan={4}>{a.completed && <span className={s.doneMark} role="img" aria-label={a.completed} title={a.completed}>✓</span>}
+          {customerName(a.customer_id, a.customer_name)} · {a.demand_number} · {d("lineNo")} {a.demand_item_line_no}
+          {a.completed && <span className={s.muted}> · {a.completed}</span>}
           {a.addedAfterStart && <> <span className={s.badge} title={t("addedAfterStartHint")}>{t("addedAfterStart")}</span></>}</td>
         <td>{quantityCell ? quantityCell(a, line) : `${a.allocated_quantity} ${unitText(line.unit)}`}</td>
         {actionsCell && <td>{actionsCell(a, line)}</td>}

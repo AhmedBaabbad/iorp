@@ -88,6 +88,16 @@ def change_allocation(allocation_id: UUID, payload: AllocationQuantityUpdate, db
     return with_lifecycle(order, db, tenant, customers, can)
 
 
+@router.post("/allocations/{allocation_id}/complete", response_model=PlanningOrderRead,
+    dependencies=[Depends(require_permission(P.ORDERS_MANAGE_ITEMS))])
+def complete_allocation(allocation_id: UUID, db=Depends(get_db), tenant=Depends(get_current_tenant),
+                        customers=Depends(get_customer_lookup), can=Depends(permission_check)):
+    """Confirms an item of an open order as finished; final (it is not reopened)."""
+    allocation = AllocationLifecycleService(db, tenant).complete_allocation(allocation_id)
+    order = ProductionOrderService(db).get_production_order(tenant, allocation.production_order_id)
+    return with_lifecycle(order, db, tenant, customers, can)
+
+
 @router.get("/orders/{order_id}", response_model=PlanningOrderRead,
     dependencies=[Depends(require_permission(P.ORDERS_READ))])
 def detail(order_id: UUID, db=Depends(get_db), tenant=Depends(get_current_tenant), customers=Depends(get_customer_lookup), can=Depends(permission_check)):

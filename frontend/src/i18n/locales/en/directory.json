@@ -95,7 +95,6 @@
   },
   "phoneExample": "05xxxxxxxx",
   "mapExample": "https://maps.google.com/…",
-  "eventUpdated": "Shipment updated",
   "driver": {
     "employeeSourceHint": "Name, phone, email and identity come from the employee record. Edit them in Human resources.",
     "addFailed": "Could not add the driver. Check the fields and try again.",

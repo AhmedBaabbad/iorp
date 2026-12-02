@@ -171,6 +171,8 @@ class AllocationLifecycleService:
                 raise AllocationError("ALLOCATION_NOT_FOUND", 404)
             if allocation.status != ACTIVE:
                 raise AllocationError("ALLOCATION_ALREADY_RELEASED", 409)
+            if allocation.completed_at is not None:
+                raise AllocationError("ALLOCATION_COMPLETED", 409)
             order = self._lock_order(allocation.production_order_id)
             assert_allocation_open(order)
             if allocation.production_order_item_id:
@@ -195,6 +197,32 @@ class AllocationLifecycleService:
             record_event(db, self.org_id, 'production_order', order.id, order.production_order_number,
                          'production_order.lines_changed', self.tenant, diff_fields(before_lines, order_lines(order), ['lines']), reason)
             self._sync_demands({allocation.production_demand_id})
+            db.commit()
+            db.expire_all()
+            return db.get(ProductionAllocation, allocation.id)
+        except Exception:
+            db.rollback()
+            raise
+
+    def complete_allocation(self, allocation_id):
+        """An item of an open order is finished: confirmed once and final, it moves to the order's completed items."""
+        db = self.db
+        try:
+            allocation = db.scalar(select(ProductionAllocation).where(ProductionAllocation.organization_id == self.org_id, ProductionAllocation.id == allocation_id).with_for_update().execution_options(populate_existing=True))
+            if allocation is None:
+                raise AllocationError("ALLOCATION_NOT_FOUND", 404)
+            if allocation.status != ACTIVE:
+                raise AllocationError("ALLOCATION_ALREADY_RELEASED", 409)
+            if allocation.completed_at is not None:
+                raise AllocationError("ALLOCATION_COMPLETED", 409)
+            order = self._lock_order(allocation.production_order_id)
+            assert_allocation_open(order)
+            now = utc_now()
+            allocation.completed_at = now
+            allocation.completed_by_user_id = self.tenant.user_id
+            allocation.updated_at = now
+            db.flush()
+            allocation_event(db, self.tenant, allocation, 'production_allocation.completed', {}, {})
             db.commit()
             db.expire_all()
             return db.get(ProductionAllocation, allocation.id)

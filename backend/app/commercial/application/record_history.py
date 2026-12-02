@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from app.core.interfaces.record_history import diff_fields, record_event, register_record_history, safe
+from app.core.interfaces.record_history import diff_fields, record_event, register_earlier_steps, register_record_history, safe
 from app.core.interfaces.user_directory import directory
 
 CUSTOMER, QUOTE, SAMPLE, SALES_ORDER = 'customer', 'quote', 'sample', 'sales_order'
@@ -52,6 +52,8 @@ def register():
     register_record_history(QUOTE, QUOTES_READ, visible(QuoteRepository, QUOTES_READ))
     register_record_history(SAMPLE, SAMPLES_READ, visible(SampleRepository, SAMPLES_READ))
     register_record_history(SALES_ORDER, ORDERS_READ, visible(CommercialOrderRepository, ORDERS_READ))
+    for kind in (QUOTE, SALES_ORDER):
+        register_earlier_steps(kind, lambda db, tenant, identity, kind=kind: _status_steps(db, tenant, kind, identity))
 
 
 def _plain(value):
@@ -128,3 +130,12 @@ def customer_name(db, tenant, customer_id):
 def subject(kind: str, record_id: UUID | None, name) -> dict:
     """The child record a customer entry is about (a contact, a site, an interaction, a quotation…)."""
     return dict(subject_kind=kind, subject_id=record_id, subject_name=name)
+
+
+def _status_steps(db, tenant, kind, identity):
+    """The status steps of a quotation or sales order kept before the record history (SALES-001)."""
+    from sqlalchemy import select
+    from app.commercial.infrastructure.models import CommercialStatusHistory as H
+    rows = db.scalars(select(H).where(H.organization_id == tenant.organization_id, H.entity_type == kind, H.entity_id == identity))
+    return [dict(at=e.created_at, label=f'commercial.history.events.{e.action}', actor_id=e.actor_user_id, reason=e.reason,
+                 from_status=e.from_status, to_status=e.to_status) for e in rows]
