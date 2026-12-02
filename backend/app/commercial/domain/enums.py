@@ -61,10 +61,24 @@ class SampleStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
-class SampleDecision(str, Enum):
+class SampleItemOutcome(str, Enum):
+    """Where one sample item stands. Never chosen by hand: it follows its latest evaluation, its cancellation, or a
+    later item revising it (commercial/domain/sample_outcome.py)."""
     PENDING = "pending"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
+    NEEDS_MODIFICATION = "needs_modification"
+    REVISED = "revised"
+    CANCELLED = "cancelled"
+
+
+class SampleFinalOutcome(str, Enum):
+    """The final outcome of a sample, worked out from its items (commercial/domain/sample_outcome.py)."""
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    PARTIALLY_ACCEPTED = "partially_accepted"
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
 
 
 class SampleEvaluationResultStatus(str, Enum):

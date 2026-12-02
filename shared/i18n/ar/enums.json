@@ -104,6 +104,21 @@
       "evaluated": "تم التقييم",
       "cancelled": "ملغية"
     },
+    "sampleFinalOutcome": {
+      "pending": "قيد التقييم",
+      "accepted": "مقبولة",
+      "partially_accepted": "مقبولة جزئيًا",
+      "rejected": "مرفوضة",
+      "cancelled": "ملغاة"
+    },
+    "sampleItemOutcome": {
+      "pending": "قيد التقييم",
+      "accepted": "مقبول",
+      "rejected": "مرفوض",
+      "needs_modification": "يحتاج تعديل",
+      "revised": "عُدِّل ببند آخر",
+      "cancelled": "ملغى"
+    },
     "sampleDecision": {
       "pending": "قيد الانتظار",
       "accepted": "تم القبول",

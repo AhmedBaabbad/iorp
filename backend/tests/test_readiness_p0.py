@@ -75,7 +75,7 @@ def test_summary_samples_respect_scope_and_organization(client, db, test_org, te
     for org, owner in [(test_org.id, test_user.id), (test_org.id, uuid4()), (uuid4(), test_user.id)]:
         customer = Customer(organization_id=org, customer_code=str(uuid4()), name='Customer', sales_owner_user_id=owner)
         db.add(customer); db.flush()
-        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()), product_type='test', request_date=datetime.now(timezone.utc), created_by_user_id=test_user.id))
+        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()), request_date=datetime.now(timezone.utc), created_by_user_id=test_user.id))
     db.commit()
     tenant = TenantContext(test_user.id, test_org.id, permissions=frozenset({code}))
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(user=test_user, tenant=tenant,

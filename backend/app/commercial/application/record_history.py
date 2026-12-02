@@ -30,8 +30,8 @@ QUOTE_LINE_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 
                      'description_ar', 'description_en')
 ORDER_FIELDS = ('quote', 'order_date', 'customer_reference', 'requested_delivery_date', 'currency', 'notes')
 ORDER_LINE_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 'agreed_unit_price')
-SAMPLE_FIELDS = ('product_type', 'requested_spec_json', 'status', 'sample_decision', 'is_sample_requested',
-                 'requested_sample_quantity', 'unit', 'request_date', 'notes')
+SAMPLE_FIELDS = ('status', 'final_outcome', 'is_sample_requested', 'request_date', 'notes')
+SAMPLE_ITEM_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 'outcome')
 EVALUATION_FIELDS = ('result_status', 'evaluation_date', 'comments', 'next_action')
 
 

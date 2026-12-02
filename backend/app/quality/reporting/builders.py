@@ -201,7 +201,8 @@ def check_full(db, tenant, params, selected):
                                    names.get(check.closed_by_user_id), lang)
     unit, closed = check.unit or '', text(check.status) == 'closed'
     if 'information' in selected:
-        sample = CommercialReads(db, tenant.organization_id).sample_codes([check.sample_id]).get(check.sample_id) if check.sample_id else None
+        codes = CommercialReads(db, tenant.organization_id).sample_codes([check.sample_id], [check.sample_item_id]) if check.sample_id else {}
+        sample = codes.get(check.sample_item_id) or codes.get(check.sample_id)
         rows = [('رمز الفحص / Check code', check.inspection_code), ('نوع الفحص / Check type', label(check.check_type, lang)),
                 ('الحالة / Status', label(check.status, lang)), ('النتيجة / Result', label(check.result, lang) if check.result else '—'),
                 ('وقت الفحص / Inspected at', text(check.check_datetime, zone)), ('الفاحص / Inspector', names.get(check.checked_by_user_id))]

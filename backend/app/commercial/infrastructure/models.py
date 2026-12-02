@@ -15,9 +15,10 @@ from app.commercial.domain.enums import (
     PriorityLevel,
     QuoteStatus,
     RelationshipStage,
-    SampleDecision,
     SampleEvaluationNextAction,
     SampleEvaluationResultStatus,
+    SampleFinalOutcome,
+    SampleItemOutcome,
     SampleStatus,
 )
 from app.core.db import Base
@@ -194,24 +195,20 @@ class Sample(Base):
         index=True,
     )
     sample_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    product_type: Mapped[str] = mapped_column(String(120), nullable=False)
-    requested_spec_json: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)  # customer-facing commercial spec only
     is_sample_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    requested_sample_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
-    unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
     request_date: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
-    # sample_status tracks operational lifecycle
-    # sample_decision tracks the final commercial decision on the sample
-    # These are independent -- do not derive one from the other
+    # status: the operational lifecycle of the whole sample (prepared and delivered together).
+    # final_outcome: worked out from its items' outcomes, never chosen by hand (commercial/domain/sample_outcome.py).
     status: Mapped[SampleStatus] = mapped_column(
         SqlEnum(SampleStatus, name="sample_status", values_callable=enum_values),
         nullable=False,
         default=SampleStatus.REQUESTED,
     )
-    sample_decision: Mapped[SampleDecision | None] = mapped_column(
-        SqlEnum(SampleDecision, name="sampledecision_enum", values_callable=enum_values),
-        nullable=True,
-        default=None,
+    final_outcome: Mapped[SampleFinalOutcome] = mapped_column(
+        SqlEnum(SampleFinalOutcome, name="sample_final_outcome", values_callable=enum_values),
+        nullable=False,
+        default=SampleFinalOutcome.PENDING,
+        index=True,
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
@@ -232,6 +229,40 @@ class Sample(Base):
         onupdate=utc_now,
     )
 
+    items: Mapped[list["SampleItem"]] = relationship(
+        back_populates="sample",
+        cascade="all, delete-orphan",
+        order_by="SampleItem.line_no",
+        foreign_keys="SampleItem.sample_id",
+    )
+
+
+class SampleItem(Base):
+    """One requested item of a sample: a product with its specification (5 mm, 12 mm…) and quantity (SAMPLES-002)."""
+    __tablename__ = "commercial_sample_items"
+    __table_args__ = (UniqueConstraint("sample_id", "line_no", name="uq_commercial_sample_items_line"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    sample_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("commercial_samples.id", ondelete="CASCADE"), nullable=False, index=True)
+    line_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    requested_spec_json: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # This item was added as the modification of an earlier item of the same sample (that item becomes "revised").
+    revises_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("commercial_sample_items.id", ondelete="SET NULL"), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    outcome: Mapped[SampleItemOutcome] = mapped_column(
+        SqlEnum(SampleItemOutcome, name="sample_item_outcome", values_callable=enum_values),
+        nullable=False,
+        default=SampleItemOutcome.PENDING,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    sample: Mapped[Sample] = relationship(back_populates="items", foreign_keys=[sample_id])
+
 
 # Commercial journey outcome only — structured quality/defect data belongs in app/quality/
 class SampleEvaluation(Base):
@@ -245,6 +276,13 @@ class SampleEvaluation(Base):
     sample_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("commercial_samples.id"),
+        nullable=False,
+        index=True,
+    )
+    # The item this evaluation judges; the item's outcome follows its latest evaluation.
+    sample_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("commercial_sample_items.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )

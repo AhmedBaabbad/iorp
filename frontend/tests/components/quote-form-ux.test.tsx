@@ -77,14 +77,17 @@ it("recomputes edited validity only until a manual override", async () => {
 });
 
 async function chooseSample() {
-  api.samples.mockResolvedValue([{ id: "s1", customer_id: "c1", sample_code: "S-1", product_type: "film", requested_spec_json: { width: 20 } }]);
+  // SAMPLES-002: only the sample's accepted items become quotation lines (the rejected 30 mm is left out).
+  api.samples.mockResolvedValue([{ id: "s1", customer_id: "c1", sample_code: "S-1", items: [
+    { id: "i1", line_no: 1, product_type: "film", requested_spec_json: { width: 20 }, outcome: "accepted" },
+    { id: "i2", line_no: 2, product_type: "film", requested_spec_json: { width: 30 }, outcome: "rejected" }] }]);
   await waitFor(() => expect(screen.getByRole("button", { name: "actions.create" }).hasAttribute("disabled")).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "fields.customer" }));
   await findRecordOption(/S-1/);
   changeControl(screen.getByRole("combobox", { name: "fields.sample" }), { target: { value: "s1" } });
 }
 
-it("copies sample product/specification into an empty editable line", async () => {
+it("copies the sample's accepted item into an empty editable line", async () => {
   render(<QuoteForm />);
   await chooseSample();
   expect(screen.getByLabelText("items.fields.productType")).toHaveProperty("value", "film");

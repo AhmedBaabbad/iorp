@@ -133,37 +133,61 @@ class CommercialReads:
     def __init__(self, db, organization_id):
         self.db, self.org = db, organization_id
 
-    def sample(self, sample_id) -> dict:
-        samples, customers = _t("commercial_samples"), _t("commercial_customers")
-        row = self.db.execute(select(samples.c.id, samples.c.sample_code, samples.c.product_type, samples.c.unit).join(
-            customers, customers.c.id == samples.c.customer_id).where(samples.c.id == sample_id, customers.c.organization_id == self.org)).first()
-        if row is None:
+    def sample(self, sample_id, item_id=None) -> dict:
+        """The sample and the item a sample inspection inspects (SAMPLES-002). Without an item: the sample's only item
+        still in play; a sample with several asks which one."""
+        samples, customers, items = _t("commercial_samples"), _t("commercial_customers"), _t("commercial_sample_items")
+        query = (select(samples.c.id, samples.c.sample_code, items.c.id.label("item_id"), items.c.line_no, items.c.product_type, items.c.unit,
+                        items.c.outcome)
+                 .join(customers, customers.c.id == samples.c.customer_id).join(items, items.c.sample_id == samples.c.id)
+                 .where(samples.c.id == sample_id, customers.c.organization_id == self.org))
+        rows = self.db.execute(query.where(items.c.id == item_id) if item_id else query).all()
+        if not item_id:
+            rows = [r for r in rows if r.outcome not in ("cancelled", "revised")]
+            if len(rows) > 1:
+                raise QualityError("SAMPLE_ITEM_REQUIRED", 400)
+        if not rows:
             raise QualityError("SAMPLE_NOT_FOUND", 404)
-        return dict(id=row.id, code=row.sample_code, product_type=row.product_type, unit=row.unit)
+        row = rows[0]
+        return dict(id=row.id, code=row.sample_code, item_id=row.item_id, line_no=row.line_no, product_type=row.product_type, unit=row.unit)
 
-    def sample_spec(self, sample_id) -> tuple[str, dict]:
-        """(product type, requested specification) of a commercial sample."""
-        samples, customers = _t("commercial_samples"), _t("commercial_customers")
-        row = self.db.execute(select(samples.c.product_type, samples.c.requested_spec_json).join(customers, customers.c.id == samples.c.customer_id)
-                              .where(samples.c.id == sample_id, customers.c.organization_id == self.org)).first()
+    def sample_spec(self, item_id) -> tuple[str, dict]:
+        """(product type, requested specification) of a commercial sample item."""
+        samples, customers, items = _t("commercial_samples"), _t("commercial_customers"), _t("commercial_sample_items")
+        row = self.db.execute(select(items.c.product_type, items.c.requested_spec_json).join(samples, samples.c.id == items.c.sample_id)
+                              .join(customers, customers.c.id == samples.c.customer_id)
+                              .where(items.c.id == item_id, customers.c.organization_id == self.org)).first()
         if row is None:
             raise QualityError("SAMPLE_NOT_FOUND", 404)
         return row.product_type, dict(row.requested_spec_json or {})
 
-    def sample_codes(self, sample_ids) -> dict:
-        samples, customers = _t("commercial_samples"), _t("commercial_customers")
+    def sample_codes(self, sample_ids, item_ids=()) -> dict:
+        """{sample id: code}, and {item id: "code / line"} for the items given."""
+        samples, customers, items = _t("commercial_samples"), _t("commercial_customers"), _t("commercial_sample_items")
         ids = [i for i in set(sample_ids) if i]
-        return dict(self.db.execute(select(samples.c.id, samples.c.sample_code).join(customers, customers.c.id == samples.c.customer_id)
-                                    .where(samples.c.id.in_(ids), customers.c.organization_id == self.org)).all()) if ids else {}
+        found = dict(self.db.execute(select(samples.c.id, samples.c.sample_code).join(customers, customers.c.id == samples.c.customer_id)
+                                     .where(samples.c.id.in_(ids), customers.c.organization_id == self.org)).all()) if ids else {}
+        wanted = [i for i in set(item_ids) if i]
+        if wanted:
+            for item_id, code, line in self.db.execute(select(items.c.id, samples.c.sample_code, items.c.line_no)
+                                                       .join(samples, samples.c.id == items.c.sample_id)
+                                                       .join(customers, customers.c.id == samples.c.customer_id)
+                                                       .where(items.c.id.in_(wanted), customers.c.organization_id == self.org)):
+                found[item_id] = f"{code} / {line}"
+        return found
 
     def samples(self, search: str = "", limit: int = 50) -> list[dict]:
-        samples, customers = _t("commercial_samples"), _t("commercial_customers")
-        query = select(samples.c.id, samples.c.sample_code, samples.c.product_type, samples.c.unit, customers.c.name).join(
-            customers, customers.c.id == samples.c.customer_id).where(customers.c.organization_id == self.org)
+        """The sample items a sample inspection can be opened on (cancelled and modified items are no longer in play)."""
+        samples, customers, items = _t("commercial_samples"), _t("commercial_customers"), _t("commercial_sample_items")
+        query = (select(samples.c.id, samples.c.sample_code, items.c.id.label("item_id"), items.c.line_no, items.c.product_type,
+                        items.c.requested_spec_json, items.c.unit, customers.c.name)
+                 .join(customers, customers.c.id == samples.c.customer_id).join(items, items.c.sample_id == samples.c.id)
+                 .where(customers.c.organization_id == self.org, items.c.outcome.not_in(("cancelled", "revised"))))
         if search:
             query = query.where(samples.c.sample_code.icontains(search, autoescape=True) | (customers.c.name_ar.icontains(search, autoescape=True) | customers.c.name_en.icontains(search, autoescape=True)))
-        return [dict(id=r.id, code=r.sample_code, product_type=r.product_type, unit=r.unit, customer=r.name)
-                for r in self.db.execute(query.order_by(samples.c.created_at.desc()).limit(limit)).all()]
+        return [dict(id=r.id, code=r.sample_code, item_id=r.item_id, line_no=r.line_no, product_type=r.product_type,
+                     spec=dict(r.requested_spec_json or {}), unit=r.unit, customer=r.name)
+                for r in self.db.execute(query.order_by(samples.c.created_at.desc(), items.c.line_no).limit(limit)).all()]
 
     def complaint_of(self, report_id):
         """The customer complaint a report was opened for (COMPLAINTS-001), from Commercial's link table."""

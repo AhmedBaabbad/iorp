@@ -25,7 +25,7 @@ from app.core.dashboard import (
 )
 from app.core.tenancy import TenantContext
 from app.core.utils import utc_now
-from app.commercial.domain.enums import SampleDecision
+from app.commercial.domain.enums import SampleFinalOutcome
 
 ATTENTION_LIMIT = 10
 CUSTOMERS_READ, FOLLOW_UPS_READ = "commercial:customers:read", "commercial:follow_ups:read"
@@ -144,15 +144,16 @@ class CommercialDashboard:
                                              href=f"/commercial-orders/{order_id}", severity="info"))
 
     def _samples(self, w: Window, board: Dashboard) -> None:
-        rows = self.db.execute(self._mine(select(Sample.id, Sample.request_date, Sample.status, Sample.sample_code, Sample.sample_decision, Customer.name)
+        rows = self.db.execute(self._mine(select(Sample.id, Sample.request_date, Sample.status, Sample.sample_code, Sample.final_outcome, Customer.name)
                                           .join(Customer, Customer.id == Sample.customer_id).where(Customer.organization_id == self.org),
                                           Sample.customer_id, SAMPLES_READ)).all()
         board.cards.append(card("samples_requested", w, count_by_day(as_day(r.request_date) for r in rows), href="/samples"))
         active = [r for r in rows if r.status != SampleStatus.CANCELLED]
         for key, count in (
-            ("samples_accepted", sum(r.sample_decision == SampleDecision.ACCEPTED for r in active)),
-            ("samples_rejected", sum(r.sample_decision == SampleDecision.REJECTED for r in active)),
-            ("samples_pending_decision", sum(r.sample_decision in (None, SampleDecision.PENDING) for r in active)),
+            ("samples_accepted", sum(r.final_outcome == SampleFinalOutcome.ACCEPTED for r in active)),
+            ("samples_partially_accepted", sum(r.final_outcome == SampleFinalOutcome.PARTIALLY_ACCEPTED for r in active)),
+            ("samples_rejected", sum(r.final_outcome == SampleFinalOutcome.REJECTED for r in active)),
+            ("samples_pending_decision", sum(r.final_outcome == SampleFinalOutcome.PENDING for r in active)),
             ("samples_awaiting_evaluation", sum(r.status == SampleStatus.DELIVERED for r in active)),
         ):
             board.cards.append(Card(key=key, style="count", value=Decimal(count), href="/samples"))

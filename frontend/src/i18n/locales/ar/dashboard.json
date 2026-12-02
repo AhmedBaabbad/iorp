@@ -348,8 +348,9 @@
       "due_today_follow_ups": "المتبقي من متابعات اليوم",
       "upcoming_follow_ups": "المتابعات القادمة خلال 7 أيام",
       "samples_accepted": "العينات المقبولة نهائيًا",
+      "samples_partially_accepted": "العينات المقبولة جزئيًا",
       "samples_rejected": "العينات المرفوضة نهائيًا",
-      "samples_pending_decision": "عينات بانتظار القرار",
+      "samples_pending_decision": "عينات بانتظار النتيجة النهائية",
       "samples_awaiting_evaluation": "عينات مسلّمة بانتظار التقييم"
     },
     "breakdowns": {

@@ -189,7 +189,7 @@ def test_reference_customer_boundary(client,db,setup):
 from datetime import datetime, timezone
 from decimal import Decimal
 from sqlalchemy import event as sa_event
-from app.commercial.infrastructure.models import CommercialOrder, CommercialOrderItem, Sample
+from app.commercial.infrastructure.models import CommercialOrder, CommercialOrderItem, Sample, SampleItem
 from app.commercial.domain.complaint_wording import describe
 
 
@@ -252,10 +252,11 @@ def test_source_of_another_customer_or_product_rejected(client,db,setup,product)
     source=order_line(db,setup,{'thickness':40})
     other=Customer(organization_id=setup[2].organization_id,customer_code='CC-OTHER',name='Other customer')
     db.add(other);db.commit()
-    sample=Sample(customer_id=other.id,sample_code='SMP-9',product_type='film',request_date=datetime.now(timezone.utc),created_by_user_id=setup[1].id)
+    sample=Sample(customer_id=other.id,sample_code='SMP-9',request_date=datetime.now(timezone.utc),created_by_user_id=setup[1].id,
+                  items=[SampleItem(line_no=1,product_type='film')])
     db.add(sample);db.commit()
     base=dict(customer_id=str(setup[0].id),title='T',statement='S',received_date='2026-10-11',category='quality')
-    r=client.post(PATH,json={**base,'items':[line(source_kind='sample',source_id=str(sample.id))]})
+    r=client.post(PATH,json={**base,'items':[line(source_kind='sample',source_id=str(sample.items[0].id))]})
     assert r.status_code==404 and r.json()['detail']=='SOURCE_NOT_FOUND'
     assert client.post(PATH,json={**base,'items':[line(source_kind='order')]}).status_code==422
     source.product_type='other';db.commit()

@@ -17,8 +17,9 @@ import { displayValue } from "@/lib/utils";
 import { sharedStyles } from "@/styles/shared-styles";
 import { deleteSample, getSampleDeletionImpact, listSamples } from "../api/samples-api";
 import type { SampleDeletionImpact, SampleListItem } from "../types";
-import { SampleDecisionBadge } from "./SampleDecisionBadge";
+import { FinalOutcomeBadge, ItemOutcomeChips } from "./SampleOutcome";
 import { SampleStatusBadge } from "./SampleStatusBadge";
+import { useEnumLabel } from "@/i18n/enum-helpers";
 import { useProductName } from "@/features/masterdata";
 
 const styles: Record<string, CSSProperties> = {
@@ -162,11 +163,12 @@ export function SamplesList() {
   const fmt = useFormatter();
   const tStatus = useTranslations("enums.sample.status");
   // ARCH-PAGE-001: one page from the server (50 rows by default); page, search and status live in the address.
-  const list = useListQuery(["search", "status"] as const);
+  const list = useListQuery(["search", "status", "outcome"] as const);
+  const outcomeLabel = useEnumLabel("commercial", "sampleFinalOutcome");
   const apiQuery = list.apiQuery();
   const [data, setData] = useState<Page<SampleListItem> | null>(null);
   const samples = data?.items ?? [];
-  const filtered = Boolean(list.filters.search || list.filters.status);
+  const filtered = Boolean(list.filters.search || list.filters.status || list.filters.outcome);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -320,7 +322,17 @@ export function SamplesList() {
 
         status={list.filters.status} onStatus={(v) => list.setFilter("status", v)} statusLabel={t("fields.status")}
 
-        statuses={["requested", "in_preparation", "delivered", "evaluated", "cancelled"].map((value) => ({ value, label: tStatus(value) }))} onClear={list.clearFilters} />
+        statuses={["requested", "in_preparation", "delivered", "evaluated", "cancelled"].map((value) => ({ value, label: tStatus(value) }))} onClear={list.clearFilters}
+        hasFilters={filtered}>
+        <label style={{ ...sharedStyles.field, flex: "1 1 180px" }}>
+          <span style={sharedStyles.label}>{t("fields.finalOutcome")}</span>
+          <select style={sharedStyles.input} value={list.filters.outcome} onChange={(event) => list.setFilter("outcome", event.target.value)}>
+            <option value="">{common("listFilters.all")}</option>
+            {["pending", "accepted", "partially_accepted", "rejected", "cancelled"].map((value) =>
+              <option key={value} value={value}>{outcomeLabel(value)}</option>)}
+          </select>
+        </label>
+      </ListToolbar>
 
 
       {isLoading && !data ? (
@@ -375,9 +387,8 @@ export function SamplesList() {
                   <th style={styles.th}>{t("fields.customer")}</th>
                   <th style={styles.th}>{t("fields.productType")}</th>
                   <th style={styles.th}>{t("fields.status")}</th>
-                  <th style={styles.th}>{t("fields.sampleDecision")}</th>
+                  <th style={styles.th}>{t("fields.finalOutcome")}</th>
                   <th style={styles.th}>{t("fields.sampleRequested")}</th>
-                  <th style={styles.th}>{t("fields.requestedSampleQuantity")}</th>
                   <th style={styles.th}>{t("fields.requestDate")}</th>
                   <th style={styles.th}>{t("fields.actions")}</th>
                 </tr>
@@ -393,20 +404,19 @@ export function SamplesList() {
                     <td style={styles.td}>
                       {displayValue(customerDisplayName(sample, locale) || sample.customer_id)}
                     </td>
-                    <td style={styles.td}>{productName(sample.product_type)}</td>
+                    <td style={styles.td}>{[...new Set(sample.items.map(item => item.product_type))].map(productName).join(locale === "ar" ? "، " : ", ")}
+                      {sample.items.length > 1 ? <span style={sharedStyles.meta}> ({t("items.count", { count: sample.items.length })})</span> : null}</td>
                     <td style={styles.td}>
                       <SampleStatusBadge status={sample.status} />
                     </td>
                     <td style={styles.td}>
-                      <SampleDecisionBadge decision={sample.sample_decision} />
+                      <div style={{ display: "grid", gap: 4, justifyItems: "start" }}>
+                        <FinalOutcomeBadge outcome={sample.final_outcome} />
+                        <ItemOutcomeChips items={sample.items} />
+                      </div>
                     </td>
                     <td style={styles.td}>
                       {sample.is_sample_requested ? t("labels.yes") : t("labels.no")}
-                    </td>
-                    <td style={styles.td}>
-                      {sample.is_sample_requested
-                        ? fmt.quantity(sample.requested_sample_quantity, sample.unit)
-                        : displayValue(null)}
                     </td>
                     <td style={styles.td}>{fmt.date(sample.request_date)}</td>
                     <td style={styles.td}>

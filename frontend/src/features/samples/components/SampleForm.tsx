@@ -1,15 +1,13 @@
 "use client";
-import {normalizeSpecDraft, type SpecTemplateProperty} from "@/lib/spec-rows";
 import {useUnsavedFormChanges} from "@/hooks/useUnsavedChangesGuard";
 
 import Link from "next/link";
 import { useAuth } from '@/features/auth';
 import { SAMPLE_STATUS_PERMISSION } from '../permissions';
-import { UnitSelect } from "@/components/forms/UnitSelect";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { SuccessModal } from "@/components/ui/SuccessModal";
@@ -17,21 +15,18 @@ import { CustomerPicker } from "@/features/customers";
 import { getEnumLabel } from "@/i18n/enum-helpers";
 import { optionalText, toDatetimeLocalValue } from "@/lib/utils";
 import { sampleError } from "./sample-errors";
-import { SampleProductFields } from "./SampleProperties";
+import { SampleItemsEditor, itemInputs, newItemDraft, type SampleItemDraft } from "./SampleItemsEditor";
 import { sharedStyles } from "@/styles/shared-styles";
 import { createSample } from "../api/samples-api";
-import type { CreateSampleRequest, RequestedSpec, SampleStatus } from "../types";
+import type { CreateSampleRequest, SampleStatus } from "../types";
 
 type SampleFormValues = {
   customer_id: string;
-  product_type: string;
   status: SampleStatus;
   is_sample_requested: boolean;
-  requested_sample_quantity: string;
-  unit: string;
   request_date: string;
-  property_values: RequestedSpec;
   notes: string;
+  items: SampleItemDraft[];
 };
 
 const styles: Record<string, CSSProperties> = {
@@ -81,17 +76,10 @@ const sampleStatusOptions: SampleStatus[] = [
   "cancelled",
 ];
 
-const defaultValues: SampleFormValues = {
-  customer_id: "",
-  product_type: "",
-  status: "requested",
-  is_sample_requested: false,
-  requested_sample_quantity: "",
-  unit: "",
-  request_date: toDatetimeLocalValue(new Date()),
-  property_values: {},
-  notes: "",
-};
+function defaultValues(): SampleFormValues {
+  return { customer_id: "", status: "requested", is_sample_requested: false,
+    request_date: toDatetimeLocalValue(new Date()), notes: "", items: [newItemDraft()] };
+}
 
 
 export function SampleForm() {
@@ -104,7 +92,8 @@ export function SampleForm() {
   const [values, setValues] = useState<SampleFormValues>(defaultValues);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [specReady, setSpecReady] = useState(false);
-  const [specTemplate,setSpecTemplate]=useState<SpecTemplateProperty[]>([]);
+  const changeItems = useCallback((update: (items: SampleItemDraft[]) => SampleItemDraft[]) =>
+    setValues(current => ({ ...current, items: update(current.items) })), []);
   const [error, setError] = useState<string | null>(null);
   const [successRedirect, setSuccessRedirect] = useState<string | null>(null);
 
@@ -114,13 +103,7 @@ export function SampleForm() {
     field: TField,
     value: SampleFormValues[TField],
   ) {
-    setValues((current) => ({
-      ...current,
-      [field]: value,
-      ...(field === "is_sample_requested" && value === false
-        ? { requested_sample_quantity: "", unit: "" }
-        : {}),
-    }));
+    setValues((current) => ({ ...current, [field]: value }));
   }
 
   const unsaved=useUnsavedFormChanges(values,true);
@@ -130,7 +113,7 @@ export function SampleForm() {
     setIsSubmitting(true);
 
     try {
-      const createdSample = await createSample({...toCreateRequest(values),property_values:normalizeSpecDraft(values.property_values,specTemplate)});
+      const createdSample = await createSample(toCreateRequest(values));
       unsaved.markSaved(); setSuccessRedirect(`/samples/${createdSample.id}`);
     } catch (caughtError) {
       setError(
@@ -202,36 +185,6 @@ export function SampleForm() {
               </label>
             </label>
 
-            {values.is_sample_requested ? (
-              <label style={sharedStyles.field}>
-                <span style={sharedStyles.label}>
-                  {t("fields.requestedSampleQuantity")}
-                  <span style={styles.required} aria-hidden="true"> *</span>
-                </span>
-                <input
-                  style={sharedStyles.input}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={values.requested_sample_quantity}
-                  onChange={(event) => updateField("requested_sample_quantity", event.target.value)}
-                  disabled={isSubmitting}
-                  required
-                />
-              </label>
-            ) : null}
-
-            {values.is_sample_requested ? (
-              <label style={sharedStyles.field}>
-                <span style={sharedStyles.label}>
-                  {t("fields.unit")}
-                  <span style={styles.required} aria-hidden="true"> *</span>
-                </span>
-                <UnitSelect value={values.unit} onChange={(unit) => updateField("unit", unit)}
-                  disabled={isSubmitting} ariaLabel={t("fields.unit")} />
-              </label>
-            ) : null}
-
             <label style={sharedStyles.field}>
               <span style={sharedStyles.label}>
                 {t("fields.requestDate")}
@@ -247,8 +200,8 @@ export function SampleForm() {
               />
             </label>
           </div>
-          <SampleProductFields productKey={values.product_type} values={values.property_values} disabled={isSubmitting} onReady={setSpecReady} onTemplate={setSpecTemplate}
-            onChange={(key, specs, unit) => { setValues(v => ({ ...v, product_type: key, property_values: specs, ...(unit !== undefined ? { unit: unit ?? "" } : {}) })); }} />
+          <SampleItemsEditor drafts={values.items} onChange={changeItems} onReady={setSpecReady} requested={values.is_sample_requested}
+            disabled={isSubmitting} canCancel={false} />
 
 
           <label style={sharedStyles.field}>
@@ -288,16 +241,10 @@ function toCreateRequest(
 ): CreateSampleRequest {
   return {
     customer_id: values.customer_id,
-    product_type: values.product_type,
     status: values.status,
     is_sample_requested: values.is_sample_requested,
-    requested_sample_quantity: values.is_sample_requested
-      ? Number(values.requested_sample_quantity)
-      : null,
-    unit: values.is_sample_requested ? optionalText(values.unit) : null,
     request_date: new Date(values.request_date).toISOString(),
-    property_values: values.property_values,
     notes: optionalText(values.notes) ?? null,
+    items: itemInputs(values.items, values.is_sample_requested),
   };
 }
-

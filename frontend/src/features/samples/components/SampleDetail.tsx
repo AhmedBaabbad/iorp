@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SamplePropertyValues } from "./SampleProperties";
 import { useLocale, useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { Tabs } from "@/components/ui/Tabs";
@@ -19,7 +19,7 @@ import { displayValue } from "@/lib/utils";
 import { sharedStyles } from "@/styles/shared-styles";
 import { getSampleById } from "../api/samples-api";
 import type { SampleData } from "../types";
-import { SampleDecisionBadge } from "./SampleDecisionBadge";
+import { FinalOutcomeBadge, ItemOutcomeBadge, OutcomeSummary, useItemLabels } from "./SampleOutcome";
 import { SampleStatusBadge } from "./SampleStatusBadge";
 
 const styles: Record<string, CSSProperties> = {
@@ -66,13 +66,16 @@ export function SampleDetail({ sampleId }: SampleDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
   const [customerName, setCustomerName] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  // An evaluation changes the items' outcomes and the final outcome: the sample is read again.
+  const reload = useCallback(() => setVersion(n => n + 1), []);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadSample() {
       try {
-        setIsLoading(true);
+        if (version === 0) setIsLoading(true);
         setError(null);
         setIsNotFound(false);
         const response = await getSampleById(sampleId);
@@ -112,16 +115,12 @@ export function SampleDetail({ sampleId }: SampleDetailProps) {
     return () => {
       isMounted = false;
     };
-  }, [sampleId, messages, locale]);
-
-  const productName = sample?.product_definition
-    ? (locale === 'ar' ? sample.product_definition.name_ar : sample.product_definition.name_en)
-    : sample?.product_type;
+  }, [sampleId, messages, locale, version]);
 
   return (
     <PageFrame
       title={sample?.sample_code ?? t("detailTitle")}
-      subtitle={productName ?? t("detailSubtitle")}
+      subtitle={t("detailSubtitle")}
       action={
         <Link href="/samples" style={sharedStyles.secondaryButton}>
           {t("backToList")}
@@ -160,26 +159,17 @@ export function SampleDetail({ sampleId }: SampleDetailProps) {
                 </Link>
               }
             />
-            <DetailItem label={t("fields.productType")} value={productName} />
             <DetailItem
               label={t("fields.status")}
               value={<SampleStatusBadge status={sample.status} />}
             />
             <DetailItem
-              label={t("fields.sampleDecision")}
-              value={<SampleDecisionBadge decision={sample.sample_decision} />}
+              label={t("fields.finalOutcome")}
+              value={<><FinalOutcomeBadge outcome={sample.final_outcome} /><OutcomeSummary items={sample.items} /></>}
             />
             <DetailItem
               label={t("fields.sampleRequested")}
               value={sample.is_sample_requested ? t("labels.yes") : t("labels.no")}
-            />
-            <DetailItem
-              label={t("fields.requestedSampleQuantity")}
-              value={
-                sample.is_sample_requested
-                  ? fmt.quantity(sample.requested_sample_quantity, sample.unit)
-                  : null
-              }
             />
             <DetailItem label={t("fields.requestDate")} value={fmt.dateTime(sample.request_date)} />
             <DetailItem label={t("fields.created")} value={fmt.dateTime(sample.created_at)} />
@@ -187,16 +177,41 @@ export function SampleDetail({ sampleId }: SampleDetailProps) {
             <DetailItem label={t("fields.notes")} value={sample.notes} />
           </section>
 
-          <section aria-label={t("sections.requestedSpecifications")}>
-            <h2 style={{ fontSize: "18px", margin: "0 0 12px" }}>{t("sections.requestedSpecifications")}</h2>
-            <SamplePropertyValues values={sample.property_values ?? sample.requested_spec_json} definition={sample.product_definition} />
-          </section>
+          <SampleItemsTable sample={sample} />
 
-          <SampleEvaluationsList sampleId={sampleId} />
+          <SampleEvaluationsList sampleId={sampleId} items={sample.items} cancelled={sample.status === "cancelled"} onChanged={reload} />
         </div> }, { id: "history", label: h("title"), lazy: true, content: <RecordHistory entityType="sample" entityId={sample.id} /> }]} />
       ) : null}
     </PageFrame>
   );
+}
+
+/** Each item with its specification, quantity and own outcome (SAMPLES-002). */
+function SampleItemsTable({ sample }: { sample: SampleData }) {
+  const t = useTranslations("commercial.samples");
+  const locale = useLocale();
+  const fmt = useFormatter();
+  const labels = useItemLabels()(sample.items);
+  const lines = new Map(sample.items.map(item => [item.id, item.line_no]));
+  return <section aria-label={t("items.title")} style={{ display: "grid", gap: 12 }}>
+    <h2 style={{ fontSize: "18px", margin: 0 }}>{t("items.title")}</h2>
+    {sample.items.map(item => <article key={item.id} style={{ ...styles.detailItem, border: "1px solid var(--border)", borderRadius: 8, display: "grid", gap: 10,
+      opacity: item.outcome === "cancelled" || item.outcome === "revised" ? 0.7 : 1 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+        <strong>{t("items.lineWith", { line: item.line_no, label: labels.get(item.id) ?? "" })}</strong>
+        <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <ItemOutcomeBadge outcome={item.outcome} />
+          {item.evaluated_at ? <span style={sharedStyles.meta}>{t("items.evaluatedOn", { date: fmt.date(item.evaluated_at) })}</span> : null}
+        </span>
+      </div>
+      <p style={styles.detailValue}>
+        {item.product_definition ? (locale === "ar" ? item.product_definition.name_ar : item.product_definition.name_en) : item.product_type}
+        {sample.is_sample_requested && item.quantity ? <> — {fmt.quantity(item.quantity, item.unit)}</> : null}
+        {item.revises_item_id ? <> — {t("items.revisesLine", { line: lines.get(item.revises_item_id) ?? "—" })}</> : null}
+      </p>
+      <SamplePropertyValues values={item.property_values ?? item.requested_spec_json} definition={item.product_definition} />
+    </article>)}
+  </section>;
 }
 
 function DetailItem({

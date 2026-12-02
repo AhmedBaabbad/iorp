@@ -9,7 +9,7 @@ import type { WasteCategory } from "@/features/waste-records/types";
 import type { WorkCenterStatus, WorkCenterType } from "@/features/work-centers/types";
 import type { QuoteStatus } from "@/features/quotes/types";
 import type { SampleEvaluationResultStatus } from "@/features/sample-evaluations/types";
-import type { SampleStatus } from "@/features/samples/types";
+import type { SampleFinalOutcome, SampleItemOutcome, SampleStatus } from "@/features/samples/types";
 import type { CustomerStatus, PriorityLevel, RelationshipStage } from "@/types/customers";
 import type { FollowUpPriority, FollowUpStatus } from "@/types/followups";
 
@@ -167,6 +167,23 @@ export const sampleStatusColors: Record<SampleStatus, BadgeColor> = {
   in_preparation: { background: "var(--warning-soft)", color: "var(--warning)" },
   delivered: { background: "var(--success-soft)", color: "var(--success)" },
   evaluated: { background: "var(--accent-soft)", color: "var(--purple)" },
+  cancelled: { background: "var(--surface-muted)", color: "var(--text-muted)" },
+};
+
+export const sampleFinalOutcomeColors: Record<SampleFinalOutcome, BadgeColor> = {
+  pending: { background: "var(--warning-soft)", color: "var(--warning)" },
+  accepted: { background: "var(--success-soft)", color: "var(--success)" },
+  partially_accepted: { background: "var(--accent-soft)", color: "var(--accent-strong)" },
+  rejected: { background: "var(--danger-soft)", color: "var(--danger)" },
+  cancelled: { background: "var(--surface-muted)", color: "var(--text-muted)" },
+};
+
+export const sampleItemOutcomeColors: Record<SampleItemOutcome, BadgeColor> = {
+  pending: { background: "var(--surface-muted)", color: "var(--text-muted)" },
+  accepted: { background: "var(--success-soft)", color: "var(--success)" },
+  rejected: { background: "var(--danger-soft)", color: "var(--danger)" },
+  needs_modification: { background: "var(--warning-soft)", color: "var(--warning)" },
+  revised: { background: "var(--surface-muted)", color: "var(--text-muted)" },
   cancelled: { background: "var(--surface-muted)", color: "var(--text-muted)" },
 };
 

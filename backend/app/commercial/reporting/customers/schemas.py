@@ -27,7 +27,8 @@ class SamplesParams(CustomerParams):
     orientation: Literal['portrait', 'landscape'] = 'landscape'
     product: str | None = Field(None, max_length=120, json_schema_extra={'lookup': 'sample_products', 'title_ar': 'المنتج', 'title_en': 'Product'})
     sample_status: Literal['requested', 'in_preparation', 'delivered', 'evaluated', 'cancelled'] | None = Field(None, json_schema_extra={'title_ar': 'حالة العينة', 'title_en': 'Sample status'})
-    sample_decision: Literal['pending', 'accepted', 'rejected'] | None = Field(None, json_schema_extra={'title_ar': 'قرار العينة', 'title_en': 'Sample decision'})
+    sample_outcome: Literal['pending', 'accepted', 'partially_accepted', 'rejected', 'cancelled'] | None = Field(
+        None, json_schema_extra={'title_ar': 'النتيجة النهائية للعينة', 'title_en': 'Final sample outcome'})
 
 
 class DirectoryParams(CustomerParams):

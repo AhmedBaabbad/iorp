@@ -63,7 +63,7 @@ class QualityCheckService:
     def views(self, checks, can, *, detail=False) -> list[dict]:
         orders = self.production.numbers([c.production_order_id for c in checks])
         lines = self.production.line_numbers([c.production_order_item_id for c in checks])
-        samples = self.commercial.sample_codes([c.sample_id for c in checks])
+        samples = self.commercial.sample_codes([c.sample_id for c in checks], [c.sample_item_id for c in checks])
         names = user_names(self.db, self.org, [c.checked_by_user_id for c in checks] + [c.closed_by_user_id for c in checks])
         returned = ShippingReads(self.db, self.org).refs([c.return_line_id for c in checks])
         received = ProcurementReads(self.db, self.org).lots([c.receipt_line_id for c in checks])
@@ -86,7 +86,7 @@ class QualityCheckService:
             defects = sorted(found.get(c.id, []), key=lambda d: -rules.SEVERITY_RANK[d["severity"]])
             view = dict(order_number=orders.get(c.production_order_id), item_line_no=lines.get(c.production_order_item_id),
                         defects=defects, severity=rules.highest_severity(d["severity"] for d in defects),
-                        sample_code=samples.get(c.sample_id), checked_by_name=names.get(c.checked_by_user_id),
+                        sample_code=samples.get(c.sample_item_id) or samples.get(c.sample_id), checked_by_name=names.get(c.checked_by_user_id),
                         closed_by_name=names.get(c.closed_by_user_id), actions=actions,
                         return_source=dict(customer_id=source.get("customer_id"), return_id=source["return_id"], return_no=source["return_no"], kind=source["kind"],
                                            reason=source["reason"], responsibility=source["responsibility"], details=source["details"],
@@ -117,12 +117,15 @@ class QualityCheckService:
         return self.commercial.samples(search)
 
     # ── writes ─────────────────────────────────────────────────────────────────────────────────
-    def _context(self, check_type, order_id, item_id, sample_id, *, lock=True):
-        """Validate the inspected object; return (order, item, unit). Locks the order (production's close lock)."""
+    def _context(self, check_type, order_id, item_id, sample_id, *, lock=True, sample_item_id=None):
+        """Validate the inspected object; return (order, item, unit). Locks the order (production's close lock).
+        A sample inspection settles which sample item it inspects (self.sample_item)."""
+        self.sample_item = None
         if T(check_type) == T.SAMPLE_INSPECTION:
             if not sample_id:
                 raise QualityError("SAMPLE_REQUIRED", 400)
-            sample = self.commercial.sample(sample_id)
+            sample = self.commercial.sample(sample_id, sample_item_id)
+            self.sample_item = sample["item_id"]
             return None, None, sample["unit"]
         if T(check_type) in ORDER_TYPES and not order_id:
             raise QualityError("PRODUCTION_ORDER_REQUIRED", 400)
@@ -135,7 +138,8 @@ class QualityCheckService:
         return order, item, (item.unit if item else order.unit)
 
     def create(self, data) -> QualityCheck:
-        order, item, unit = self._context(data.check_type, data.production_order_id, data.production_order_item_id, data.sample_id)
+        order, item, unit = self._context(data.check_type, data.production_order_id, data.production_order_item_id, data.sample_id,
+                                          sample_item_id=data.sample_item_id)
         inspected = as_decimal(data.qty_inspected)
         if inspected < ZERO:
             raise QualityError("QUANTITY_NEGATIVE", 400)
@@ -143,7 +147,7 @@ class QualityCheckService:
             organization_id=self.org, inspection_code=next_code(self.db, self.org, "QI"), check_type=data.check_type,
             check_datetime=data.check_datetime, status=S.OPEN, result=None,
             production_order_id=order.id if order else None, production_order_item_id=item.id if item else None,
-            sample_id=data.sample_id if T(data.check_type) == T.SAMPLE_INSPECTION else None, unit=unit,
+            sample_id=data.sample_id if T(data.check_type) == T.SAMPLE_INSPECTION else None, sample_item_id=self.sample_item, unit=unit,
             qty_inspected=inspected, qty_accepted=ZERO, qty_rejected=ZERO, notes=data.notes, checked_by_user_id=self.tenant.user_id)
         self.db.add(check)
         self.db.flush()
@@ -159,9 +163,12 @@ class QualityCheckService:
         rules.assert_editable(check.status)
         values = data.model_dump(exclude_unset=True)
         check_type = values.get("check_type", check.check_type)
-        if {"check_type", "production_order_item_id", "sample_id"} & values.keys():
+        if {"check_type", "production_order_item_id", "sample_id", "sample_item_id"} & values.keys():
+            sample_id = values.get("sample_id", check.sample_id)
+            same_sample = sample_id == check.sample_id
             order, item, unit = self._context(check_type, check.production_order_id, values.get("production_order_item_id", check.production_order_item_id),
-                                              values.get("sample_id", check.sample_id))
+                                              sample_id, sample_item_id=values.get("sample_item_id", check.sample_item_id if same_sample else None))
+            check.sample_item_id = self.sample_item
             check.production_order_item_id, check.unit = (item.id if item else None), unit
             check.sample_id = values.get("sample_id", check.sample_id) if T(check_type) == T.SAMPLE_INSPECTION else None
         for field in ("check_type", "check_datetime", "notes"):

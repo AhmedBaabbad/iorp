@@ -366,7 +366,7 @@ export function QuoteEditForm() {
                   <option value="">{t("fields.noSample")}</option>
                   {samples.map((sample) => (
                     <option key={sample.id} value={sample.id}>
-                      {sample.sample_code} — {productName(sample.product_type)}
+                      {sample.sample_code} — {[...new Set(sample.items.map(item => item.product_type))].map(productName).join(" / ")}
                     </option>
                   ))}
                 </RecordCombobox>

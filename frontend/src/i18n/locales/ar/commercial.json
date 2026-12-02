@@ -266,13 +266,12 @@
       "requestDate": "تاريخ الطلب",
       "requestedSpecJson": "مواصفات الطلب بصيغة JSON",
       "status": "الحالة",
-      "sampleDecision": "القرار التجاري",
-      "sampleDecisionNull": "لم يُتخذ قرار بعد",
       "createdBy": "أُضيف بواسطة",
       "created": "تاريخ الإنشاء",
       "updated": "تاريخ التحديث",
       "notes": "ملاحظات",
-      "actions": "الإجراءات"
+      "actions": "الإجراءات",
+      "finalOutcome": "النتيجة النهائية للعينة"
     },
     "sections": {
       "requestedSpecifications": "مواصفات الطلب"
@@ -308,7 +307,10 @@
       },
       "saveChanges": "حفظ التعديلات",
       "deleteConfirm": "حذف هذا التقييم نهائياً؟",
-      "deleteYes": "نعم، احذف"
+      "deleteYes": "نعم، احذف",
+      "itemLabel": "بند {line} ({label})",
+      "chooseItem": "اختر بندًا واحدًا على الأقل لتقييمه.",
+      "nothingOpen": "لا توجد بنود متاحة للتقييم."
     },
     "listAria": "قائمة العينات",
     "detailsAria": "تفاصيل العينة",
@@ -347,10 +349,42 @@
         "SPEC_RANGE_SHAPE": "يجب أن يحتوي النطاق على الحد الأدنى والأعلى فقط.",
         "SPEC_RANGE_NUMBER": "أدخل رقمًا أو نطاقًا رقميًا صحيحًا (مثل 0.55 – 0.60).",
         "SPEC_RANGE_REVERSED": "الحد الأدنى يجب ألا يتجاوز الحد الأعلى.",
-        "RANGE_ONLY_FOR_NUMBER": "خيار النطاق متاح للخانات الرقمية فقط."
+        "RANGE_ONLY_FOR_NUMBER": "خيار النطاق متاح للخانات الرقمية فقط.",
+        "SAMPLE_ITEM_NOT_FOUND": "البند غير موجود في هذه العينة.",
+        "SAMPLE_ITEM_DUPLICATE": "البند مكرر في الطلب.",
+        "SAMPLE_ITEM_EVALUATED": "لا يمكن تغيير منتج أو مواصفة بند تم تقييمه؛ أضف بندًا جديدًا كتعديل له.",
+        "SAMPLE_ITEM_IN_USE": "لا يمكن حذف بند له تقييم أو تعديل أو شكوى؛ ألغِه بدلًا من ذلك.",
+        "SAMPLE_ITEM_REVISES_INVALID": "يمكن أن يكون البند تعديلًا لبند سابق في نفس العينة فقط.",
+        "SAMPLE_ITEMS_REQUIRED": "العينة تحتاج بندًا واحدًا على الأقل.",
+        "SAMPLE_ITEM_REQUIRED": "اختر البند المطلوب.",
+        "SAMPLE_ITEM_CLOSED": "هذا البند ملغى أو مُعدَّل ببند آخر ولا يُقيَّم."
       }
     },
-    "searchHint": "رمز العينة أو المنتج أو اسم العميل"
+    "searchHint": "رمز العينة أو المنتج أو اسم العميل",
+    "items": {
+      "title": "بنود العينة",
+      "line": "بند {line}",
+      "newLine": "بند جديد",
+      "lineWith": "بند {line} ({label})",
+      "add": "إضافة بند",
+      "remove": "حذف البند",
+      "cancel": "إلغاء البند",
+      "restore": "إعادة البند",
+      "count": "{count} بنود",
+      "cancelledNote": "هذا البند ملغى ولا يدخل في النتيجة النهائية.",
+      "evaluatedNote": "قُيِّم هذا البند؛ لتغيير منتجه أو مواصفته أضف بندًا جديدًا كتعديل له.",
+      "revises": "تعديل لبند سابق",
+      "revisesNone": "— بند مستقل —",
+      "revisesHint": "البند الأصلي يصبح «عُدِّل ببند آخر» ولا يدخل في النتيجة النهائية.",
+      "revisesLine": "تعديل للبند {line}",
+      "evaluatedOn": "آخر تقييم: {date}",
+      "summary": {
+        "accepted": "قُبل",
+        "rejected": "رُفض",
+        "needs_modification": "يحتاج تعديل",
+        "pending": "بانتظار التقييم"
+      }
+    }
   },
   "quotes": {
     "missingArabicCustomerName": "لا يوجد اسم عربي لهذا العميل؛ سيُطبع الاسم الإنجليزي.",
@@ -425,7 +459,8 @@
         "unitPrice": "سعر الوحدة",
         "lineTotal": "الإجمالي"
       },
-      "addFromSample": "إضافة بند من العينة"
+      "addFromSample": "إضافة بند من العينة",
+      "noAcceptedSampleItems": "لا توجد بنود مقبولة في هذه العينة لإضافتها."
     },
     "summary": {
       "sectionTitle": "ملخص العرض",
@@ -928,6 +963,9 @@
   },
   "recordHistory": {
     "fields": {
+      "final_outcome": "النتيجة النهائية للعينة",
+      "revises": "تعديل للبند",
+      "cancelled": "البند ملغى",
       "name": "الاسم",
       "name_ar": "الاسم بالعربية",
       "name_en": "الاسم بالإنجليزية",
@@ -1003,6 +1041,7 @@
       "statement": "وصف الشكوى"
     },
     "events": {
+      "sample_outcome_updated": "تحديث نتائج العينة",
       "customer_created": "إنشاء العميل",
       "customer_updated": "تعديل بيانات العميل",
       "customer_deleted": "حذف العميل",

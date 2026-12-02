@@ -5,10 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.commercial.application.visibility import SAMPLES_READ, visible_owner
 from app.commercial.api.schemas import SampleCreate, SampleDeletionImpact, SampleListItem, SamplePage, SampleRead, SampleUpdate, SampleProductDefinition
-from app.commercial.domain.enums import SampleStatus
+from app.commercial.domain.enums import SampleFinalOutcome, SampleStatus
 from app.commercial.infrastructure.repositories import ListFilters
 from app.core.pagination import PageParams, page_of, page_params
-from app.commercial.application.sample_service import SampleService
+from app.commercial.application.sample_service import SampleError, SampleService
 from app.core.tenancy import TenantContext
 from app.dependencies import get_current_tenant, get_db, require_permission, require_any_permission, permission_check
 from app.commercial.domain.action_permissions import SAMPLE_STATUS_PERMISSIONS
@@ -40,9 +40,13 @@ def create_sample(
 ) -> SampleRead:
     if payload.status != SampleStatus.REQUESTED and not can(SAMPLE_STATUS_PERMISSIONS[payload.status]):
         raise HTTPException(403, 'Missing sample lifecycle permission.')
+    if any(item.cancelled for item in payload.items) and not can(SAMPLE_STATUS_PERMISSIONS['cancelled']):
+        raise HTTPException(403, 'Missing sample lifecycle permission.')
     service = SampleService(db, visible_owner(db, tenant, SAMPLES_READ))
     try:
         sample = service.create_sample(tenant, customer_id, payload)
+    except SampleError as exc:
+        raise HTTPException(exc.status, detail={'code': exc.code}) from exc
     except ProductSpecificationError as exc:
         raise HTTPException(422,detail={'code':exc.code,'property_key':exc.property_key}) from exc
     except ValueError as exc:
@@ -57,13 +61,15 @@ def create_sample(
 def list_samples(
     search: str | None = Query(None, max_length=120),
     status_filter: SampleStatus | None = Query(None, alias="status"),
+    outcome: SampleFinalOutcome | None = Query(None, description="The sample's final outcome (SAMPLES-002)."),
     customer_id: UUID | None = None,
     params: PageParams = Depends(page_params),
     tenant: TenantContext = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ) -> SamplePage:
     """One page of samples (ARCH-PAGE-001): search by code, product or customer; filter by status or customer."""
-    filters = ListFilters(search=(search or "").strip() or None, status=status_filter.value if status_filter else None, customer_id=customer_id)
+    filters = ListFilters(search=(search or "").strip() or None, status=status_filter.value if status_filter else None, customer_id=customer_id,
+                          outcome=outcome.value if outcome else None)
     items, total = SampleService(db, visible_owner(db, tenant, SAMPLES_READ)).page_samples(tenant, filters, params)
     return SamplePage(**page_of(items, total, params))
 
@@ -108,10 +114,15 @@ def update_sample(
         raise HTTPException(404, 'Sample not found.')
     if payload.status is not None and payload.status != existing.status and not can(SAMPLE_STATUS_PERMISSIONS[payload.status]):
         raise HTTPException(403, 'Missing sample lifecycle permission.')
-    if 'sample_decision' in payload.model_fields_set and (payload.sample_decision or 'pending') != (existing.sample_decision or 'pending') and not can('commercial:samples:decide'):
-        raise HTTPException(403, 'Missing sample decision permission.')
+    if payload.items is not None:
+        # Cancelling an item, or bringing it back, is a cancellation like the whole sample's.
+        before = {item.id: item.cancelled_at is not None for item in existing.items}
+        if any(item.cancelled != before.get(item.id, False) for item in payload.items) and not can(SAMPLE_STATUS_PERMISSIONS['cancelled']):
+            raise HTTPException(403, 'Missing sample lifecycle permission.')
     try:
         sample = service.update_sample(tenant, sample_id, payload)
+    except SampleError as exc:
+        raise HTTPException(exc.status, detail={'code': exc.code}) from exc
     except ProductSpecificationError as exc:
         raise HTTPException(422,detail={'code':exc.code,'property_key':exc.property_key}) from exc
     except ValueError as exc:

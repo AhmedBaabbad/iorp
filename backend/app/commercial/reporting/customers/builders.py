@@ -246,7 +246,7 @@ def build(key, db, tenant, p, selected):
     filters = [f'{p.date_from or "—"} → {p.date_to or "—"}'] if p.date_from or p.date_to else []
     if key == 'samples_report':
         from .sample_sections import LABELS as sample_labels
-        for field, title in [('product',tr('المنتج','Product')),('sample_status',tr('حالة العينة','Sample status')),('sample_decision',tr('قرار العينة','Sample decision'))]:
+        for field, title in [('product',tr('المنتج','Product')),('sample_status',tr('حالة العينة','Sample status')),('sample_outcome',tr('النتيجة النهائية للعينة','Final sample outcome'))]:
             selected_value = getattr(p,field,None)
             if selected_value:
                 printed_value = (sample_labels.get(selected_value,selected_value) if ar else selected_value.replace('_',' ').capitalize()) if field != 'product' else selected_value
