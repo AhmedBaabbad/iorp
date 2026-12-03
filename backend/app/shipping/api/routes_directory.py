@@ -73,6 +73,13 @@ def customer_options(customer_id: UUID, kind: str, search: str = Query('', max_l
     return directory().options(db, tenant.organization_id, customer_id, kind, search)
 
 
+@router.post('/customers/{customer_id}/{kind}', status_code=201, dependencies=[Depends(require_any_permission(['shipping:shipments:create', 'shipping:shipments:update']))])
+def add_customer_record(customer_id: UUID, kind: str, payload: dict, db=Depends(get_db), tenant=Depends(get_current_tenant)):
+    """"+ new" from the shipment form: Commercial validates and keeps the record under its customer."""
+    from app.core.interfaces.customer_delivery import directory
+    return directory().add(db, tenant, customer_id, kind, payload)
+
+
 def search_match(db, org, kind, model, search):
     match = model.name.icontains(search, autoescape=True)
     if kind == 'vehicles':

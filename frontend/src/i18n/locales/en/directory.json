@@ -91,7 +91,8 @@
     "vehicles": "Vehicles",
     "carriers": "Carriers",
     "contacts": "Contacts",
-    "sites": "Delivery sites"
+    "sites": "Delivery sites",
+    "phone2": "Other phone"
   },
   "phoneExample": "05xxxxxxxx",
   "mapExample": "https://maps.google.com/…",
@@ -99,5 +100,17 @@
     "employeeSourceHint": "Name, phone, email and identity come from the employee record. Edit them in Human resources.",
     "addFailed": "Could not add the driver. Check the fields and try again.",
     "loadFailed": "Could not load the driver"
-  }
+  },
+  "newContact": "+ New contact",
+  "newSite": "+ New site",
+  "newContactTitle": "New contact for the customer",
+  "newSiteTitle": "New delivery site for the customer",
+  "unlink": "Unlink saved record",
+  "modifiedFromSaved": "Edited for this shipment only — the saved record is unchanged.",
+  "restoreSaved": "Restore saved",
+  "savedNotes": "Saved notes: {notes}",
+  "quickSavedHint": "Saved under the customer and chosen for this shipment right away.",
+  "contactNotesHint": "e.g. receives 7 am to 3 pm",
+  "siteNotesHint": "e.g. gate 2, unloading after 4 pm",
+  "transportSavedHint": "Details come from the saved record. To change them edit it in the transport directory, or choose another."
 }

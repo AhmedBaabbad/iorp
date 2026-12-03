@@ -34,6 +34,7 @@ beforeEach(() => { window.history.replaceState(null,"","/"); api.apiClient.mockR
 afterEach(cleanup);
 const ui = (node: ReactNode, locale: "en" | "ar" = "en") =>
   render(<NextIntlClientProvider locale={locale} messages={locale === "en" ? en : ar} timeZone="UTC">{node}</NextIntlClientProvider>);
+const tab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
 const sent = (path: string, method: string) => api.apiClient.mock.calls.find(([p, o]) => p === path && o?.method === method)?.[1]?.body;
 
 function shipment(over: Partial<Shipment> = {}): Shipment {
@@ -52,9 +53,9 @@ function shipment(over: Partial<Shipment> = {}): Shipment {
 }
 
 describe("shipment form", () => {
-  it("fills selected contact and driver fields immediately and clears bindings for manual entry",async()=>{
+  it("fills a saved contact's fields and keeps them editable for this shipment; a saved driver stays bound",async()=>{
     perms.granted.add("shipping:directory:read");
-    const contact={id:"contact",name:"Stored receiver",phone:"+966551234567",email:"receiver@example.com",active:true};
+    const contact={id:"contact",name:"Stored receiver",phone:"+966551234567",email:"receiver@example.com",notes:"Receives 7 am to 3 pm",active:true};
     const driver={id:"driver",name:"Stored driver",phone:"+966557654321",identity_no:"ID-1",affiliation:"external",active:true};
     api.apiClient.mockImplementation((path:string)=>Promise.resolve(path.includes("/lookups/customers")
       ?[{id:"c1",name:"Customer",customer_code:"C1"}]:path.includes("/customers/c1/contacts")?[contact]
@@ -63,21 +64,51 @@ describe("shipment form", () => {
     ui(<ShipmentForm/>);
     fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
+    tab(/Recipient/);
     fireEvent.focus(screen.getByRole("combobox",{name:"Saved contact"}));
     fireEvent.click(await screen.findByRole("option",{name:/Stored receiver/}));
-    expect((screen.getByLabelText("Recipient") as HTMLInputElement).value).toBe("Stored receiver");
-    expect((screen.getByLabelText("Recipient phone") as HTMLInputElement).readOnly).toBe(true);
+    const name=screen.getByLabelText("Recipient") as HTMLInputElement, phone=screen.getByLabelText("Recipient phone") as HTMLInputElement;
+    expect(name.value).toBe("Stored receiver");
+    expect(phone.readOnly).toBe(false);
+    expect(screen.getByText("Saved notes: Receives 7 am to 3 pm")).toBeTruthy();
+    fireEvent.change(phone,{target:{value:"+966500000009"}});
+    expect(screen.getByRole("status").textContent).toContain("Edited for this shipment only");
+    fireEvent.click(screen.getByRole("button",{name:"Restore saved"}));
+    expect(phone.value).toBe("+966551234567");
+    fireEvent.click(screen.getByRole("button",{name:"Unlink saved record — Saved contact"}));
+    expect(name.value).toBe("Stored receiver");  // unlinking keeps what is typed
+    expect((screen.getByRole("combobox",{name:"Saved contact"}) as HTMLInputElement).value).toBe("");
+    tab(/Transport/);
     fireEvent.focus(screen.getByRole("combobox",{name:"Saved driver"}));
     fireEvent.click(await screen.findByRole("option",{name:/Stored driver/}));
     expect((screen.getByLabelText("Driver") as HTMLInputElement).value).toBe("Stored driver");
-    expect((screen.getByLabelText("Driver phone") as HTMLInputElement).value).toBe("+966557654321");
     expect((screen.getByLabelText("Driver phone") as HTMLInputElement).readOnly).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Enter manually for this transaction — Saved driver"}));
     expect((screen.getByLabelText("Driver") as HTMLInputElement).readOnly).toBe(false);
-    expect((screen.getByLabelText("Driver") as HTMLInputElement).value).toBe("");
-    fireEvent.click(screen.getByRole("button",{name:"Enter manually for this transaction — Saved contact"}));
-    expect((screen.getByLabelText("Recipient") as HTMLInputElement).readOnly).toBe(false);
   });
+
+  it("adds a new delivery site from the form, under the customer, and chooses it",async()=>{
+    const created={id:"new-site",name:"North warehouse",address:"Road 9",country:"sa",city:"",location_url:null,active:true,notes:"Gate 2"};
+    api.apiClient.mockImplementation((path:string,options?:{method?:string})=>Promise.resolve(
+      options?.method==="POST"&&path.endsWith("/customers/c1/sites")?created
+        :path.includes("/customers/c1/sites")?(api.apiClient.mock.calls.some(([p,o])=>p.endsWith("/customers/c1/sites")&&o?.method==="POST")?[created]:[])
+        :path.includes("/lookups/customers")?[{id:"c1",name:"Customer",customer_code:"C1",country:"sa"}]:[]));
+    ui(<ShipmentForm/>);
+    fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
+    fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
+    tab(/Recipient/);
+    expect(screen.getByText(/Before ready: choose the city/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Delivery address"),{target:{value:"Road 9"}});
+    fireEvent.click(screen.getByRole("button",{name:"+ New site"}));
+    const dialog=await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Address *") as HTMLInputElement).value).toBe("Road 9");  // what was typed is offered
+    fireEvent.change(within(dialog).getByLabelText("Name *"),{target:{value:"North warehouse"}});
+    await act(async()=>{fireEvent.click(within(dialog).getByRole("button",{name:"Save and select"}));});
+    expect(sent("/shipping/directory/customers/c1/sites","POST")).toMatchObject({name:"North warehouse",address:"Road 9",country:"sa"});
+    await waitFor(()=>expect((screen.getByRole("combobox",{name:"Saved delivery site"}) as HTMLInputElement).value).toBe("North warehouse"));
+    expect(screen.getByText("Saved notes: Gate 2")).toBeTruthy();
+  });
+
   it("selects active defaults and keeps the chosen contact when a site changes or clears", async () => {
     const contacts = [
       { id: "default-contact", name: "Default receiver", is_default: true, active: true },
@@ -96,6 +127,7 @@ describe("shipment form", () => {
     ui(<ShipmentForm />);
     fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
+    tab(/Recipient/);
     const contact = await screen.findByRole("combobox",{name:"Saved contact"}) as HTMLInputElement;
     const site = screen.getByRole("combobox",{name:"Saved delivery site"}) as HTMLInputElement;
     await waitFor(()=>expect(contact.value).toBe("Default receiver"));
@@ -106,8 +138,9 @@ describe("shipment form", () => {
     fireEvent.focus(contact);fireEvent.click(await screen.findByRole("option",{name:"Chosen receiver"}));
     fireEvent.focus(site);fireEvent.click(await screen.findByRole("option",{name:"Other site"}));
     expect(contact.value).toBe("Chosen receiver");
-    fireEvent.click(screen.getByRole("button",{name:"Clear Saved delivery site"}));
+    fireEvent.click(screen.getByRole("button",{name:"Unlink saved record — Saved delivery site"}));
     expect(contact.value).toBe("Chosen receiver");
+    expect((screen.getByLabelText("Delivery address") as HTMLTextAreaElement).value).toBe("Other road");  // the destination stays as typed
   });
 
   it("keeps recipient details unbound when the selected site's contact is unavailable",async()=>{
@@ -119,6 +152,7 @@ describe("shipment form", () => {
     ui(<ShipmentForm/>);
     fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
+    tab(/Recipient/);
     fireEvent.change(screen.getByLabelText("Recipient"),{target:{value:"Manual receiver"}});
     fireEvent.change(screen.getByLabelText("Recipient phone"),{target:{value:"+966551234567"}});
     fireEvent.change(screen.getByLabelText("Recipient email"),{target:{value:"receiver@example.com"}});
@@ -188,6 +222,7 @@ describe("shipment net and gross weights", () => {
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Synthetic band A" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText("Net weight per unit"), { target: { value: "9" } });
+    tab(/Lines/);
     fireEvent.click(screen.getByRole("button", { name: "Add item" }));
     fireEvent.change(screen.getAllByLabelText("Description")[1], { target: { value: "Synthetic band B" } });
     fireEvent.change(screen.getAllByLabelText("Quantity")[1], { target: { value: "50" } });
@@ -213,6 +248,8 @@ describe("shipment net and gross weights", () => {
     expect(screen.queryByLabelText("Net weight per unit")).toBeNull();
     expect(screen.getByText("Total net weight: 900 kg")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "800" } });
+    tab(/Lines/);
+    expect(screen.getByRole("tab", { name: /Lines & weights !/ })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Gross weight cannot be below total net weight.");
     expect((screen.getByRole("button", { name: "Save draft" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "1000" } });
@@ -325,6 +362,7 @@ describe("shipment lines", () => {
   it("has per-unit net and gross weights without packaging detail fields", async () => {
     api.apiClient.mockResolvedValue([]);
     ui(<ShipmentForm />, "ar");
+    tab(/البنود/);
     for (const label of ["الوصف", "العرض (مم)", "السماكة (مم)", "الكمية", "الوزن الصافي للوحدة", "الوزن الإجمالي"]) expect(screen.getByLabelText(label)).toBeTruthy();
     for (const gone of ["الوزن الصافي", "عدد العبوات", "نوع العبوة", "رقم الدفعة"]) expect(screen.queryByLabelText(gone)).toBeNull();
     const unit = screen.getByLabelText("الوحدة", { selector: "select" });

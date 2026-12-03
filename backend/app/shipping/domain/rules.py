@@ -63,9 +63,20 @@ def assert_ready(shipment, line_count: int) -> None:
         raise ShippingError("CUSTOMER_REQUIRED", 400)
     if line_count == 0:
         raise ShippingError("LINES_REQUIRED", 400)
-    missing = method_gaps(shipment)
+    missing = method_gaps(shipment) + destination_gaps(shipment)
     if missing:
         raise ShippingError("METHOD_DETAILS_REQUIRED", 400, fields=",".join(missing))
+
+
+def destination_gaps(shipment) -> list[str]:
+    """Where the goods go, before the note is printed for loading (SHIP-PR1): a city, and an address or a map link.
+    A pickup has no destination: the customer collects at the factory."""
+    if shipment.delivery_method == PICKUP:
+        return []
+    missing = [] if (shipment.delivery_city or "").strip() else ["delivery_city"]
+    if not ((shipment.delivery_address or "").strip() or (shipment.location_url or "").strip()):
+        missing.append("delivery_address")
+    return missing
 
 
 def method_gaps(shipment) -> list[str]:

@@ -27,3 +27,13 @@ class CustomerDeliveryProvider:
         result=view(row)
         if kind=='sites': result['city']=city_text(row.city,row.city_other)
         return result
+
+    def add(self,db,tenant,customer_id,kind,payload):
+        """A contact or site added while preparing a shipment: never made the customer's default from there."""
+        from app.commercial.infrastructure.models import Customer
+        from app.commercial.application.customer_directory import save_record
+        self.query(tenant.organization_id,customer_id,kind)
+        customer=db.scalar(select(Customer).where(Customer.organization_id==tenant.organization_id,Customer.id==customer_id).with_for_update())
+        if not customer:raise HTTPException(404,'CUSTOMER_NOT_FOUND')
+        payload={key:value for key,value in dict(payload).items() if key not in ('is_default','active','version')}
+        return save_record(db,tenant,customer,kind,payload)

@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID, uuid4
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base
 from app.core.utils import TZDateTime, utc_now
@@ -27,6 +27,8 @@ class CustomerContact(CustomerRecord,Base):
     updated_by:Mapped[UUID|None]=mapped_column(ForeignKey('foundation_users.id'),nullable=True)
     email:Mapped[str|None]=mapped_column(String(255))
     role:Mapped[str|None]=mapped_column(String(120))
+    phone2:Mapped[str|None]=mapped_column(String(30))
+    notes:Mapped[str|None]=mapped_column(Text)  # e.g. receiving hours
 
 
 class CustomerSite(CustomerRecord,Base):
@@ -37,3 +39,4 @@ class CustomerSite(CustomerRecord,Base):
     country:Mapped[str|None]=mapped_column(String(120))
     location_url:Mapped[str|None]=mapped_column(String(500))
     contact_id:Mapped[UUID|None]=mapped_column(ForeignKey('commercial_customer_contacts.id'))
+    notes:Mapped[str|None]=mapped_column(Text)  # how to reach it, gate, unloading

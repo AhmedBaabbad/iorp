@@ -33,6 +33,7 @@ def ship(client, db, test_org, test_user):
 
     def body(**over):
         data = dict(delivery_method="factory_delivery", shipment_date="2026-10-04", customer_id=str(customer.id),
+                    delivery_city="Riyadh", delivery_address="Industrial area, street 12",
                     lines=[dict(description="PP Strap", width_mm="5", thickness_mm="0.35", quantity="120", unit="roll", unit_net_weight="10")])
         data.update(over)
         return data
@@ -81,11 +82,13 @@ def go(env, shipment, step, **payload):
 
 # ── customer and recipient ──────────────────────────────────────────────────────────────────────
 
-def test_a_registered_customer_fills_the_recipient_contacts(ship):
+def test_a_registered_customer_is_named_but_its_own_address_is_never_copied(ship):
+    # SHIP-PR1: the destination is often elsewhere; only a saved site or contact (or what is typed) fills it.
     s = ship.create()
     assert s["shipment_no"].startswith("DN-2026-") and s["status"] == "draft"
     assert s["customer_name"] == "UCIC Company" and s["customer_id"] == str(ship.customer.id)
-    assert s["consignee_phone"] == "+966551234567" and s["consignee_email"] == "orders@ucic.example" and s["delivery_city"] == "Riyadh"
+    assert s["consignee_phone"] is None and s["consignee_email"] is None and s["delivery_country"] is None
+    assert s["delivery_city"] == "Riyadh"  # as typed
     assert s["quantities"] == [{"unit": "roll", "quantity": "120.000"}] and s["weight_total_kg"] == "1200.000"
     assert s["missing_details"] == ["driver_name", "vehicle_plate"] and set(s["actions"]) == {"edit", "ready", "cancel"}
 
@@ -161,6 +164,17 @@ def test_pickup_is_delivered_at_the_factory_and_carrier_needs_its_name(ship):
     assert go(ship, carrier, "ready").json()["status"] == "ready"
 
 
+def test_a_delivered_note_needs_a_destination_and_a_pickup_has_none(ship):
+    s = ship.create(delivery_city=None, delivery_address=None, driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
+    assert s["missing_details"] == ["delivery_city", "delivery_address"]
+    r = go(ship, s, "ready")
+    assert code(r) == "METHOD_DETAILS_REQUIRED" and r.json()["detail"]["fields"] == "delivery_city,delivery_address"
+    linked = ship.client.patch(f"{ROOT}/{s['id']}", json=dict(delivery_city="Riyadh", location_url="https://maps.example.test/x"))
+    assert linked.json()["missing_details"] == []  # a map link stands for the address
+    pickup = ship.create(delivery_method="pickup", driver_affiliation="external", driver_name="Collector", vehicle_plate="99")
+    assert pickup["delivery_city"] is None and pickup["delivery_address"] is None and pickup["missing_details"] == []
+
+
 def test_reopen_and_cancel_with_reason(ship):
     s = ship.create(driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
     go(ship, s, "ready")
@@ -172,7 +186,7 @@ def test_reopen_and_cancel_with_reason(ship):
 
 
 def test_events_form_the_outbox_for_notifications(ship):
-    s = ship.create(notify_consignee=True, driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
+    s = ship.create(notify_consignee=True, consignee_phone="0551234567", driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
     go(ship, s, "ready"); go(ship, s, "dispatch")
     events = ship.db.scalars(select(ShipmentEvent).where(ShipmentEvent.shipment_id == UUID(s["id"])).order_by(ShipmentEvent.occurred_at)).all()
     assert [e.event_type for e in events] == ["shipment.created", "shipment.ready", "shipment.dispatched"]

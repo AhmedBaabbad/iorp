@@ -975,6 +975,7 @@
       "city": "City",
       "city_other": "Other city",
       "phone": "Phone",
+      "phone2": "Second phone",
       "email": "Email",
       "relationship_stage": "Relationship stage",
       "opportunity_source": "Opportunity source",

@@ -8,22 +8,23 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { RecordDialog } from "@/components/ui/RecordDialog";
 import { MapLink } from "@/components/MapLink";
-import { CountryCityFields, cityLabel } from "@/components/forms/CountryCityFields";
+import { cityLabel } from "@/components/forms/CountryCityFields";
 import { apiErrorCode, getApiErrorMessage } from "@/lib/api-error-handler";
 import { apiClient } from "@/lib/api-client";
 import { usePermission } from "@/features/auth/permission-hooks";
 import { ListSelect, useListName } from "@/features/masterdata";
 import { DirectorySelect } from "./RecordSelect";
 import { DriverFields, type DriverDraft } from "./DriverFields";
+import { ContactFields, SiteFields } from "./CustomerRecordFields";
 import s from "@/features/production-demands/demands.module.css";
 
 type Row={id:string;name:string;active:boolean;version:number;is_default?:boolean;[key:string]:string|number|boolean|null|undefined};
 export type DirectoryKind="drivers"|"vehicles"|"carriers"|"contacts"|"sites";
-const fields:Record<DirectoryKind,string[]>={drivers:["name","phone","email","identity_no","license_no","license_expiry","vehicle_type","notes"],vehicles:["name","plate","vehicle_type"],carriers:["name","phone"],contacts:["name","role","phone","email"],sites:["name","address","location_url"]};
+const fields:Record<DirectoryKind,string[]>={drivers:["name","phone","email","identity_no","license_no","license_expiry","vehicle_type","notes"],vehicles:["name","plate","vehicle_type"],carriers:["name","phone"],contacts:["name","role","phone","phone2","email","notes"],sites:["name","address","location_url","notes"]};
 const columns:Record<DirectoryKind,string[]>={
   drivers:["name","affiliation","phone","identity_no","license_no","license_expiry","default_vehicle_id","carrier_id","status"],
   vehicles:["name","plate","vehicle_type","carrier_id","status"],carriers:["name","phone","status"],
-  contacts:["name","role","phone","email","is_default","status"],sites:["name","city","address","contact_name","map","is_default","status"],
+  contacts:["name","role","phone","phone2","email","is_default","status"],sites:["name","city","address","contact_name","map","is_default","status"],
 };
 
 export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:string;kind:DirectoryKind;writePermission:string;contactPath?:string}){
@@ -103,7 +104,7 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     if(key==="license_expiry")return <span className={row.license_expiry&&String(row.license_expiry)<today?s.error:undefined}>{row[key]??"—"}</span>;
     return row[key]??"—";
   }
-  const invalid=!String(draft?.name??"").trim()||(kind==="sites"&&String(draft?.city??"").endsWith("_other")&&!String(draft?.city_other??"").trim())||(kind==="drivers"&&draft?.affiliation==="external"&&identityRequired&&!String(draft?.identity_no??"").trim());
+  const invalid=!String(draft?.name??"").trim()||(kind==="sites"&&!String(draft?.address??"").trim())||(kind==="sites"&&String(draft?.city??"").endsWith("_other")&&!String(draft?.city_other??"").trim())||(kind==="drivers"&&draft?.affiliation==="external"&&identityRequired&&!String(draft?.identity_no??"").trim());
   return <section className={s.panel} style={{minWidth:0,maxWidth:"100%"}}>
     <div className={s.actions}><h2>{label(kind)}</h2>{canWrite&&<button className={s.button} type="button" onClick={()=>edit()}>{t("add")}</button>}</div>
     <ListToolbar search={paging.filters.search} onSearch={value=>paging.set("search",value)} searchHint={t("searchHint")} onClear={paging.clear}/>
@@ -120,12 +121,9 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
         {draft.affiliation==="internal"&&<DirectorySelect path="/shipping/directory/workers" value={draft.workforce_member_id as string} label={t("employee")}
           onChange={(id,row)=>setDraft(old=>({...old,workforce_member_id:id||null,name:row?.name??"",phone:row?.phone??"",email:row?.email??"",identity_no:row?.identity_no??""}))}/>}
         <DriverFields value={draft as DriverDraft} internal={draft.affiliation==="internal"} requireIdentity={identityRequired} onChange={set}/>
-      </>:kind==="sites"?<>
-        {textInput("name")}
-        <div style={{gridColumn:"1 / -1"}}><CountryCityFields value={{country:String(draft.country??""),city:String(draft.city??""),city_other:String(draft.city_other??"")}} onChange={patch=>setDraft(old=>({...old,...patch}))}/></div>
-        {textInput("address")}{textInput("location_url")}
-        {contactPath&&<DirectorySelect path={contactPath} value={draft.contact_id as string} label={label("contact_id")} onChange={id=>set("contact_id",id||null)}/>}
-      </>:fields[kind].map(field=>field==="vehicle_type"?<label key={field} className={s.field}>{label(field)}<ListSelect list="vehicle_type" value={String(draft[field]??"")} onChange={value=>set(field,value||null)} ariaLabel={label(field)}/></label>:textInput(field))}
+      </>:kind==="sites"?<SiteFields value={draft} contactPath={contactPath} onChange={patch=>setDraft(old=>({...old,...patch}))}/>
+      :kind==="contacts"?<ContactFields value={draft} onChange={patch=>setDraft(old=>({...old,...patch}))}/>
+      :<>{fields[kind].map(field=>field==="vehicle_type"?<label key={field} className={s.field}>{label(field)}<ListSelect list="vehicle_type" value={String(draft[field]??"")} onChange={value=>set(field,value||null)} ariaLabel={label(field)}/></label>:textInput(field))}</>}
       {kind==="vehicles"&&<DirectorySelect path="/shipping/directory/carriers/options" value={draft.carrier_id as string} label={label("carrier_id")} onChange={id=>set("carrier_id",id||null)}/>}
       <label><input type="checkbox" checked={!!draft.active} onChange={event=>{set("active",event.target.checked);if(!event.target.checked)set("is_default",false);}}/>{t("active")}</label>
       {["contacts","sites"].includes(kind)&&<label><input type="checkbox" checked={!!draft.is_default} disabled={!draft.active} onChange={event=>set("is_default",event.target.checked)}/>{t("default")}</label>}

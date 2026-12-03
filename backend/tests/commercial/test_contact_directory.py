@@ -51,9 +51,13 @@ def test_shipping_copies_customer_site_and_contact_without_live_refresh(env):
     assert manual.status_code==201,manual.text
     assert manual.json()['customer_contact_id'] is None and manual.json()['consignee_name']=='Manual receiver'
     assert e.client.put(base+'/sites/'+site['id'],json=dict(name='Factory',address='Changed',version=1)).status_code==200
-    response=e.client.patch('/api/v1/shipping/shipments/'+shipment['id'],json=dict(notes='Keep address',delivery_address='Forged'))
+    response=e.client.patch('/api/v1/shipping/shipments/'+shipment['id'],json=dict(notes='Keep address'))
     assert response.status_code==200,response.text
-    assert response.json()['delivery_address']=='Original address'
+    assert response.json()['delivery_address']=='Original address'  # the saved site's later change is not pulled in
+    # SHIP-PR1: what is typed for this shipment is its own copy; the saved site keeps its own address.
+    response=e.client.patch('/api/v1/shipping/shipments/'+shipment['id'],json=dict(delivery_address='Gate 3, for this load only'))
+    assert response.json()['delivery_address']=='Gate 3, for this load only' and response.json()['delivery_site_id']==site['id']
+    assert e.client.get(base+'/sites').json()[0]['address']=='Changed'
     assert e.client.patch('/api/v1/shipping/shipments/'+shipment['id'],json=dict(delivery_site_id=str(uuid4()))).status_code==422
 
 def test_update_scope_does_not_inherit_broader_read_scope(env):
@@ -111,3 +115,35 @@ def test_default_contact_and_other_city_are_used_in_reports_and_shipping(env):
     assert response.status_code==200,response.text
     assert '+966552222222' in response.text and 'current@example.com' in response.text and 'Synthetic new city' in response.text
     assert 'retired@example.test' not in response.text
+
+
+def test_shipping_adds_a_contact_or_site_under_the_customer_without_making_it_default(env):
+    # SHIP-PR1 "+ new": a shipping user saves a receiver or a site straight from the shipment form.
+    e=env;base=setup(e)
+    e.ctx.auth_user.permissions.discard('commercial:customers:update')
+    quick=f'/api/v1/shipping/directory/customers/{e.customer.id}'
+    made=e.client.post(quick+'/contacts',json=dict(name='Night receiver',phone='0551112222',phone2='٠٥٥٣٣٣٤٤٤٤',
+        notes='Receives 7 pm to 11 pm',is_default=True))
+    assert made.status_code==201,made.text
+    assert made.json()['phone2']=='+966553334444' and made.json()['is_default'] is False and made.json()['notes']=='Receives 7 pm to 11 pm'
+    site=e.client.post(quick+'/sites',json=dict(name='New warehouse',address='Road 9',notes='Gate 2, unloading after 4 pm'))
+    assert site.status_code==201,site.text
+    assert site.json()['notes']=='Gate 2, unloading after 4 pm'
+    assert e.client.post(quick+'/contacts',json=dict(name='Bad',phone2='x')).json()['detail']=='PHONE_INVALID'
+    assert e.client.post(f'/api/v1/shipping/directory/customers/{uuid4()}/contacts',json=dict(name='Nobody')).status_code==404
+    e.ctx.auth_user.permissions.difference_update({'shipping:shipments:create','shipping:shipments:update'})
+    assert e.client.post(quick+'/contacts',json=dict(name='Refused')).status_code==403
+
+
+def test_a_new_customer_brings_its_defaults_and_drops_the_previous_destination(env):
+    e=env;base=setup(e)
+    e.client.post(base+'/sites',json=dict(name='Main',address='Main road',is_default=True))
+    root='/api/v1/shipping/shipments'
+    body=dict(customer_id=str(e.customer.id),shipment_date='2026-12-03',delivery_method='factory_delivery',lines=[dict(description='Product',quantity='1',unit='kg')])
+    first=e.client.post(root,json=body).json()
+    assert first['delivery_address']=='Main road'
+    other=Customer(organization_id=e.org.id,customer_code='NO-SITES',name='No sites',sales_owner_user_id=e.user.id,city='Jeddah')
+    e.db.add(other);e.db.commit()
+    moved=e.client.patch(root+'/'+first['id'],json=dict(customer_id=str(other.id)))
+    assert moved.status_code==200,moved.text
+    assert moved.json()['delivery_site_id'] is None and moved.json()['delivery_address'] is None and moved.json()['delivery_city'] is None

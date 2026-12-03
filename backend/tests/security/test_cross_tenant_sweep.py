@@ -62,6 +62,7 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         lines=[dict(material_id=material["id"], quantity="10", unit="kg", unit_price="5")]))
     shipment = as_b("post", "/shipping/shipments", json=dict(
         delivery_method="factory_delivery", shipment_date=str(today), customer_id=str(d["customer_b"].id),
+        delivery_city="Riyadh", delivery_address="Industrial area",
         driver_affiliation="external", driver_name="Saleh", vehicle_plate="ABC 1234",
         lines=[dict(description="PP Strap", width_mm="5", thickness_mm="0.35", quantity="100", unit="roll", unit_net_weight="10")]))
     for step, payload in (("ready", None), ("dispatch", None), ("deliver", {"received_by_name": "Khalid"})):
