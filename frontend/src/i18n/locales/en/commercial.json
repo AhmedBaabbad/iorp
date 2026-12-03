@@ -266,13 +266,12 @@
       "requestDate": "Request Date",
       "requestedSpecJson": "Requested Specifications JSON",
       "status": "Status",
-      "sampleDecision": "Sample Decision",
-      "sampleDecisionNull": "No decision yet",
       "createdBy": "Added by",
       "created": "Created",
       "updated": "Updated",
       "notes": "Notes",
-      "actions": "Actions"
+      "actions": "Actions",
+      "finalOutcome": "Final sample outcome"
     },
     "sections": {
       "requestedSpecifications": "Requested Specifications"
@@ -308,7 +307,10 @@
       },
       "saveChanges": "Save changes",
       "deleteConfirm": "Delete this evaluation for good?",
-      "deleteYes": "Yes, delete"
+      "deleteYes": "Yes, delete",
+      "itemLabel": "Line {line} ({label})",
+      "chooseItem": "Choose at least one item to evaluate.",
+      "nothingOpen": "No item is open for evaluation."
     },
     "listAria": "Samples list",
     "detailsAria": "Sample details",
@@ -347,10 +349,42 @@
         "SPEC_RANGE_SHAPE": "A range must contain only its minimum and maximum.",
         "SPEC_RANGE_NUMBER": "Enter a valid number or numeric range (such as 0.55 – 0.60).",
         "SPEC_RANGE_REVERSED": "The minimum must not exceed the maximum.",
-        "RANGE_ONLY_FOR_NUMBER": "Only numeric properties may allow a range."
+        "RANGE_ONLY_FOR_NUMBER": "Only numeric properties may allow a range.",
+        "SAMPLE_ITEM_NOT_FOUND": "The item is not part of this sample.",
+        "SAMPLE_ITEM_DUPLICATE": "The item appears twice in the request.",
+        "SAMPLE_ITEM_EVALUATED": "An evaluated item keeps its product and specification; add a new item as its modification.",
+        "SAMPLE_ITEM_IN_USE": "An item with an evaluation, a modification or a complaint cannot be removed; cancel it instead.",
+        "SAMPLE_ITEM_REVISES_INVALID": "An item can only modify an earlier item of the same sample.",
+        "SAMPLE_ITEMS_REQUIRED": "A sample needs at least one item.",
+        "SAMPLE_ITEM_REQUIRED": "Choose the item.",
+        "SAMPLE_ITEM_CLOSED": "This item is cancelled or revised by another item and cannot be evaluated."
       }
     },
-    "searchHint": "Sample code, product or customer"
+    "searchHint": "Sample code, product or customer",
+    "items": {
+      "title": "Sample items",
+      "line": "Line {line}",
+      "newLine": "New line",
+      "lineWith": "Line {line} ({label})",
+      "add": "Add item",
+      "remove": "Remove item",
+      "cancel": "Cancel item",
+      "restore": "Restore item",
+      "count": "{count} items",
+      "cancelledNote": "This item is cancelled and does not count in the final outcome.",
+      "evaluatedNote": "This item has been evaluated; to change its product or specification add a new item as its modification.",
+      "revises": "Modification of an earlier item",
+      "revisesNone": "— Independent item —",
+      "revisesHint": "The original item becomes \"Revised by another item\" and no longer counts in the final outcome.",
+      "revisesLine": "Modification of line {line}",
+      "evaluatedOn": "Last evaluated: {date}",
+      "summary": {
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "needs_modification": "Needs modification",
+        "pending": "Awaiting evaluation"
+      }
+    }
   },
   "quotes": {
     "missingArabicCustomerName": "This customer has no Arabic name; the English name will be printed.",
@@ -425,7 +459,8 @@
         "unitPrice": "Unit Price",
         "lineTotal": "Total"
       },
-      "addFromSample": "Add line from sample"
+      "addFromSample": "Add line from sample",
+      "noAcceptedSampleItems": "This sample has no accepted item to add."
     },
     "summary": {
       "sectionTitle": "Quote Summary",
@@ -928,6 +963,9 @@
   },
   "recordHistory": {
     "fields": {
+      "final_outcome": "Final sample outcome",
+      "revises": "Modification of line",
+      "cancelled": "Item cancelled",
       "name": "Name",
       "name_ar": "Arabic name",
       "name_en": "English name",
@@ -1003,6 +1041,7 @@
       "statement": "Statement"
     },
     "events": {
+      "sample_outcome_updated": "Sample outcomes updated",
       "customer_created": "Customer created",
       "customer_updated": "Customer updated",
       "customer_deleted": "Customer deleted",

@@ -25,18 +25,19 @@ def test_commercial_followups_and_sample_decisions(client, db, test_org, test_us
                                    (foreign, -5, 'pending')]:
         db.add(FollowUp(customer_id=customer.id, assigned_user_id=test_user.id, due_date=now + timedelta(hours=hours),
                         status=status, reason='Test'))
-    for customer, decision, status in [(own, 'accepted', 'evaluated'), (own, 'rejected', 'evaluated'),
-                                        (own, None, 'delivered'), (own, 'pending', 'requested'),
-                                        (own, 'accepted', 'cancelled'), (foreign, 'accepted', 'evaluated')]:
-        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()), product_type='Test', request_date=now,
-                      created_by_user_id=test_user.id, sample_decision=decision, status=status))
+    for customer, outcome, status in [(own, 'accepted', 'evaluated'), (own, 'rejected', 'evaluated'),
+                                       (own, 'partially_accepted', 'evaluated'), (own, 'pending', 'delivered'),
+                                       (own, 'pending', 'requested'), (own, 'cancelled', 'cancelled'),
+                                       (foreign, 'accepted', 'evaluated')]:
+        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()), request_date=now,
+                      created_by_user_id=test_user.id, final_outcome=outcome, status=status))
     db.commit()
     login(test_org.id, test_user.id, ['commercial:samples:read', 'commercial:follow_ups:read'])
     response = client.get('/api/v1/commercial/dashboard')
     assert response.status_code == 200, response.text
     cards = {c['key']: float(c['value']) for c in response.json()['cards']}
     for key in ['overdue_follow_ups', 'due_today_follow_ups', 'upcoming_follow_ups', 'samples_accepted',
-                'samples_rejected', 'samples_awaiting_evaluation']:
+                'samples_partially_accepted', 'samples_rejected', 'samples_awaiting_evaluation']:
         assert cards[key] == 1, (key, cards)
     assert cards['samples_pending_decision'] == 2
     assert {'overdue_follow_up', 'due_follow_up', 'sample_to_evaluate'} == {a['kind'] for a in response.json()['attention']}
@@ -60,8 +61,8 @@ def test_commercial_sample_and_followup_cards_respect_own_grants(client, db, tes
     for owner in [test_user.id, uuid4()]:
         customer = Customer(organization_id=test_org.id, customer_code=str(owner), name='Customer', sales_owner_user_id=owner)
         db.add(customer); db.flush()
-        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()), product_type='Test',
-                      request_date=datetime.now(timezone.utc), created_by_user_id=test_user.id, sample_decision='accepted'))
+        db.add(Sample(customer_id=customer.id, sample_code=str(uuid4()),
+                      request_date=datetime.now(timezone.utc), created_by_user_id=test_user.id, final_outcome='accepted'))
         db.add(FollowUp(customer_id=customer.id, assigned_user_id=owner,
                         due_date=datetime(2020, 1, 1, tzinfo=timezone.utc), reason='Test'))
     db.commit()

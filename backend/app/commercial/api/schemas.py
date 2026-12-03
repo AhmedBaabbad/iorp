@@ -18,9 +18,10 @@ from app.commercial.domain.enums import (
     PriorityLevel,
     QuoteStatus,
     RelationshipStage,
-    SampleDecision,
     SampleEvaluationNextAction,
     SampleEvaluationResultStatus,
+    SampleFinalOutcome,
+    SampleItemOutcome,
     SampleStatus,
 )
 
@@ -363,60 +364,65 @@ class SampleSpecificationInput(BaseModel):
         return data
 
 
-class SampleCreate(SampleSpecificationInput):
+class SampleItemInput(SampleSpecificationInput):
+    """One item of a sample (SAMPLES-002). An existing item is named by its id; an item without id is added."""
+    id: UUID | None = None
     product_type: str = Field(min_length=1, max_length=120)
-    status: SampleStatus = SampleStatus.REQUESTED
     requested_spec_json: dict[str, Any] | None = Field(default=None, validation_alias=AliasChoices('property_values','requested_spec_json'))
-    is_sample_requested: bool = False
-    requested_sample_quantity: Decimal | None = None
+    quantity: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
     unit: str | None = Field(default=None, max_length=32)
+    # A new item added as the modification of an earlier item of the same sample.
+    revises_item_id: UUID | None = None
+    cancelled: bool = False
+
+
+LEGACY_ITEM_FIELDS = ('product_type', 'requested_spec_json', 'requested_sample_quantity', 'unit')
+
+
+class SampleCreate(SampleSpecificationInput):
+    """items: the requested items. A request may still give one item in the older single-item shape
+    (product_type, property_values, requested_sample_quantity, unit)."""
+    status: SampleStatus = SampleStatus.REQUESTED
+    is_sample_requested: bool = False
     request_date: AwareDatetime
     notes: str | None = None
+    items: list[SampleItemInput] | None = Field(default=None, min_length=1, max_length=50)
+    product_type: str | None = Field(default=None, min_length=1, max_length=120)
+    requested_spec_json: dict[str, Any] | None = Field(default=None, validation_alias=AliasChoices('property_values','requested_spec_json'))
+    requested_sample_quantity: Decimal | None = None
+    unit: str | None = Field(default=None, max_length=32)
+
+    @model_validator(mode='after')
+    def one_shape(self):
+        if self.items is None:
+            if not self.product_type:
+                raise ValueError('A sample needs at least one item.')
+            quantity = self.requested_sample_quantity if self.requested_sample_quantity and self.requested_sample_quantity > 0 else None
+            self.items = [SampleItemInput(product_type=self.product_type, requested_spec_json=self.requested_spec_json,
+                                          quantity=quantity, unit=self.unit)]
+        elif any(getattr(self, f) is not None for f in LEGACY_ITEM_FIELDS):
+            raise ValueError('Give the items, or one item in the single-item shape, not both.')
+        return self
 
 
 class SampleUpdate(SampleSpecificationInput):
-    product_type: str | None = Field(default=None, min_length=1, max_length=120)
-    requested_spec_json: dict[str, Any] | None = Field(default=None, validation_alias=AliasChoices('property_values','requested_spec_json'))
-    is_sample_requested: bool | None = None
-    requested_sample_quantity: Decimal | None = None
-    unit: str | None = Field(default=None, max_length=32)
+    """items: the full list of the sample's items after the edit (an item left out is removed, when nothing refers to
+    it). The single-item shape edits the only item of a single-item sample."""
     request_date: AwareDatetime | None = None
     status: SampleStatus | None = None
-    sample_decision: SampleDecision | None = None
+    is_sample_requested: bool | None = None
     notes: str | None = None
+    items: list[SampleItemInput] | None = Field(default=None, min_length=1, max_length=50)
+    product_type: str | None = Field(default=None, min_length=1, max_length=120)
+    requested_spec_json: dict[str, Any] | None = Field(default=None, validation_alias=AliasChoices('property_values','requested_spec_json'))
+    requested_sample_quantity: Decimal | None = None
+    unit: str | None = Field(default=None, max_length=32)
 
-
-class SampleListItem(BaseModel):
-    id: UUID
-    customer_id: UUID
-    sample_code: str
-    product_type: str
-    requested_spec_json: dict[str, Any] | None
-    is_sample_requested: bool
-    requested_sample_quantity: Decimal | None
-    unit: str | None
-    request_date: ISOAwareDatetime
-    status: SampleStatus
-    sample_decision: SampleDecision | None = None
-    created_by_user_id: UUID
-    created_by_name: str | None = None
-    created_at: ISODatetime
-    updated_at: ISODatetime
-    # On a list page only: the customer, read once for the whole page.
-    customer_name: str | None = None
-    customer_name_ar: str | None = None
-    customer_name_en: str | None = None
-    customer_code: str | None = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class SamplePage(BaseModel):
-    items: list[SampleListItem]
-    total: int
-    page: int
-    page_size: int
-    pages: int
+    @model_validator(mode='after')
+    def one_shape(self):
+        if self.items is not None and any(f in self.model_fields_set for f in LEGACY_ITEM_FIELDS):
+            raise ValueError('Give the items, or one item in the single-item shape, not both.')
+        return self
 
 
 class SamplePropertyOption(BaseModel):
@@ -445,9 +451,21 @@ class SampleProductDefinition(BaseModel):
     properties: list[SamplePropertyDefinition]
 
 
-class SampleRead(SampleListItem):
-    notes: str | None
+class SampleItemRead(BaseModel):
+    id: UUID
+    line_no: int
+    product_type: str
+    requested_spec_json: dict[str, Any] | None
+    quantity: Decimal | None
+    unit: str | None
+    revises_item_id: UUID | None = None
+    cancelled_at: ISOAwareDatetime | None = None
+    outcome: SampleItemOutcome
+    # The date of the latest evaluation the outcome follows.
+    evaluated_at: ISOAwareDatetime | None = None
     product_definition: SampleProductDefinition | None = None
+
+    model_config = ConfigDict(from_attributes=True)
 
     @computed_field
     @property
@@ -455,11 +473,60 @@ class SampleRead(SampleListItem):
         return self.requested_spec_json
 
 
+class SampleListItem(BaseModel):
+    id: UUID
+    customer_id: UUID
+    sample_code: str
+    is_sample_requested: bool
+    request_date: ISOAwareDatetime
+    status: SampleStatus
+    final_outcome: SampleFinalOutcome
+    items: list[SampleItemRead] = Field(default_factory=list)
+    created_by_user_id: UUID
+    created_by_name: str | None = None
+    created_at: ISODatetime
+    updated_at: ISODatetime
+    # On a list page only: the customer, read once for the whole page.
+    customer_name: str | None = None
+    customer_name_ar: str | None = None
+    customer_name_en: str | None = None
+    customer_code: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SamplePage(BaseModel):
+    items: list[SampleListItem]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+
+
+class SampleRead(SampleListItem):
+    notes: str | None
+
+
 class SampleEvaluationCreate(BaseModel):
+    """One item's evaluation. sample_item_id may be left out when the sample has a single item still open."""
+    sample_item_id: UUID | None = None
     evaluation_date: AwareDatetime
     result_status: SampleEvaluationResultStatus
     comments: str | None = None
     next_action: SampleEvaluationNextAction
+
+
+class SampleEvaluationItemInput(BaseModel):
+    sample_item_id: UUID
+    result_status: SampleEvaluationResultStatus
+    next_action: SampleEvaluationNextAction
+    comments: str | None = Field(default=None, max_length=4000)
+
+
+class SampleEvaluationBatchCreate(BaseModel):
+    """One evaluation sitting: a result for each item evaluated (SAMPLES-002)."""
+    evaluation_date: AwareDatetime
+    items: list[SampleEvaluationItemInput] = Field(min_length=1, max_length=50)
 
 
 class SampleEvaluationUpdate(BaseModel):
@@ -472,6 +539,8 @@ class SampleEvaluationUpdate(BaseModel):
 class SampleEvaluationRead(BaseModel):
     id: UUID
     sample_id: UUID
+    sample_item_id: UUID
+    sample_line_no: int | None = None
     evaluation_date: ISOAwareDatetime
     result_status: SampleEvaluationResultStatus
     comments: str | None

@@ -104,6 +104,21 @@
       "evaluated": "Evaluated",
       "cancelled": "Cancelled"
     },
+    "sampleFinalOutcome": {
+      "pending": "Awaiting evaluation",
+      "accepted": "Accepted",
+      "partially_accepted": "Partially accepted",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "sampleItemOutcome": {
+      "pending": "Awaiting evaluation",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "needs_modification": "Needs modification",
+      "revised": "Revised by another item",
+      "cancelled": "Cancelled"
+    },
     "sampleDecision": {
       "pending": "Pending",
       "accepted": "Accepted",

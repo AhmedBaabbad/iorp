@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.pagination import Page, PageParams, optional_page_params, page_of
 from app.commercial.application.visibility import SAMPLES_READ, visible_owner
-from app.commercial.api.schemas import SampleEvaluationCreate, SampleEvaluationRead, SampleEvaluationUpdate
-from app.commercial.application.sample_service import SampleService
+from app.commercial.api.schemas import SampleEvaluationBatchCreate, SampleEvaluationCreate, SampleEvaluationRead, SampleEvaluationUpdate
+from app.commercial.application.sample_service import SampleError, SampleService
 from app.core.tenancy import TenantContext
 from app.dependencies import get_current_tenant, get_db, require_permission
 
@@ -29,12 +29,39 @@ def create_sample_evaluation(
     service = SampleService(db, visible_owner(db, tenant, SAMPLES_READ))
     try:
         evaluation = service.create_sample_evaluation(tenant, sample_id, payload)
+    except SampleError as exc:
+        raise HTTPException(exc.status, detail={'code': exc.code}) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     if evaluation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sample not found.")
     return evaluation
+
+
+@router.post(
+    "/samples/{sample_id}/evaluations/batch",
+    response_model=list[SampleEvaluationRead],
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("commercial:evaluations:create"))],
+)
+def create_sample_evaluations(
+    sample_id: UUID,
+    payload: SampleEvaluationBatchCreate,
+    tenant: TenantContext = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+) -> list[SampleEvaluationRead]:
+    """One evaluation sitting: a result for each item evaluated, saved together (SAMPLES-002)."""
+    service = SampleService(db, visible_owner(db, tenant, SAMPLES_READ))
+    try:
+        evaluations = service.create_sample_evaluations(tenant, sample_id, payload)
+    except SampleError as exc:
+        raise HTTPException(exc.status, detail={'code': exc.code}) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if evaluations is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sample not found.")
+    return evaluations
 
 @router.get("/samples/{sample_id}/evaluations", response_model=Page[SampleEvaluationRead] | list[SampleEvaluationRead], dependencies=[Depends(require_permission("commercial:evaluations:read"))])
 def list_sample_evaluations(

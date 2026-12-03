@@ -56,6 +56,8 @@ const ENUMS:Record<string,string>={
   "follow_up.status":"sharedEnums.commercial.followUpStatus","follow_up.priority":"sharedEnums.commercial.followUpPriority",
   "quote.status":"sharedEnums.commercial.quoteStatus","sales_order.status":"sharedEnums.commercial.commercialOrderStatus",
   "sample.status":"sharedEnums.commercial.sampleStatus","sample.sample_decision":"sharedEnums.commercial.sampleDecision",
+  "sample.final_outcome":"sharedEnums.commercial.sampleFinalOutcome","sample.outcome":"sharedEnums.commercial.sampleItemOutcome",
+  "evaluation.final_outcome":"sharedEnums.commercial.sampleFinalOutcome","evaluation.outcome":"sharedEnums.commercial.sampleItemOutcome",
   "evaluation.status":"sharedEnums.commercial.sampleStatus","evaluation.result_status":"sharedEnums.commercial.sampleEvaluationResultStatus",
   "evaluation.next_action":"sharedEnums.commercial.sampleEvaluationNextAction",
 };

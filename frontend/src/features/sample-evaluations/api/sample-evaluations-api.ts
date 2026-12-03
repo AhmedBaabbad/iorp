@@ -3,6 +3,7 @@ import {queryString, type PageQuery} from "@/lib/page-response";
 import { apiClient } from "@/lib/api-client";
 import type {
   CreateSampleEvaluationRequest,
+  CreateSampleEvaluationsRequest,
   SampleEvaluationListItem,
 } from "../types";
 
@@ -32,4 +33,9 @@ export function createSampleEvaluation(
     method: "POST",
     body: payload,
   });
+}
+
+/** A result for each item evaluated in one sitting (SAMPLES-002). */
+export function createSampleEvaluations(sampleId: string, payload: CreateSampleEvaluationsRequest) {
+  return apiClient<SampleEvaluationListItem[]>(`${sampleEvaluationsPath(sampleId)}/batch`, { method: "POST", body: payload });
 }

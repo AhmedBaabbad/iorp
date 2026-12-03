@@ -29,6 +29,7 @@ class QualityCheckCreate(_Input):
     production_order_id: UUID | None = None
     production_order_item_id: UUID | None = None
     sample_id: UUID | None = None
+    sample_item_id: UUID | None = None  # the sample's item (5 mm, 12 mm…); optional for a sample with one item
     check_datetime: datetime
     # The sample size can be known before the inspection; accepted/rejected are given when closing.
     qty_inspected: Quantity = Field(default=Decimal("0"), ge=0, decimal_places=3, max_digits=14)
@@ -39,6 +40,7 @@ class QualityCheckUpdate(_Input):
     check_type: QualityCheckType | None = None
     production_order_item_id: UUID | None = None
     sample_id: UUID | None = None
+    sample_item_id: UUID | None = None
     check_datetime: datetime | None = None
     qty_inspected: Quantity | None = Field(default=None, ge=0, decimal_places=3, max_digits=14)
     notes: str | None = Field(default=None, max_length=2000)
@@ -88,6 +90,7 @@ class QualityCheckListItem(BaseModel):
     production_order_id: UUID | None
     production_order_item_id: UUID | None
     sample_id: UUID | None
+    sample_item_id: UUID | None = None
     qty_inspected: Decimal
     qty_accepted: Decimal
     qty_rejected: Decimal
@@ -327,9 +330,13 @@ class InspectableOrder(BaseModel):
 
 
 class SampleOption(BaseModel):
+    """One sample item a sample inspection can be opened on (SAMPLES-002)."""
     id: UUID
     code: str
+    item_id: UUID
+    line_no: int
     product_type: str
+    spec: dict = Field(default_factory=dict)
     unit: str | None
     customer: str
 

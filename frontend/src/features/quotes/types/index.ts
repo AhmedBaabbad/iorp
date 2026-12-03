@@ -20,12 +20,12 @@ export type QuoteItem = {
   description_en?: string | null;
 };
 
+/** A sample of the quotation's customer; a quotation made from it starts from its accepted items (SAMPLES-002). */
 export type QuoteSampleOption = {
   id: string;
   customer_id: string;
   sample_code: string;
-  product_type: string;
-  requested_spec_json?: RequestedSpec | null;
+  items: { id: string; line_no: number; product_type: string; requested_spec_json?: RequestedSpec | null; outcome: string }[];
 };
 
 export type QuoteListItem = {

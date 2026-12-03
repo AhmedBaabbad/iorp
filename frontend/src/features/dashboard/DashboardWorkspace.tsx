@@ -73,7 +73,7 @@ function DepartmentSection({ department, period, refresh, compact = false }: { d
   };
   const commercialGroups = department === "commercial" ? [
     { key: "followUps", keys: ["overdue_follow_ups", "due_today_follow_ups", "upcoming_follow_ups"] },
-    { key: "samples", keys: ["samples_accepted", "samples_rejected", "samples_pending_decision", "samples_awaiting_evaluation"] },
+    { key: "samples", keys: ["samples_accepted", "samples_partially_accepted", "samples_rejected", "samples_pending_decision", "samples_awaiting_evaluation"] },
   ] : [];
   const groupedKeys = new Set(commercialGroups.flatMap(group => group.keys));
   const ordinaryCards = board?.cards.filter(card => !groupedKeys.has(card.key));
@@ -91,7 +91,7 @@ function DepartmentSection({ department, period, refresh, compact = false }: { d
         return items.length > 0 && <section key={group.key} aria-label={t(`groups.${group.key}`)}>
           <h3>{t(`groups.${group.key}`)}</h3><p>{t(`groups.${group.key}Hint`)}</p>
           <div className={s.workload}>{items.map(card => <Metric key={card.key} card={card} title={label("cards", card.key)} period={period}
-            tone={card.key === "overdue_follow_ups" || card.key === "samples_rejected" ? "var(--danger)" : card.key === "samples_accepted" ? "var(--teal)" : "var(--warning)"} />)}</div>
+            tone={card.key === "overdue_follow_ups" || card.key === "samples_rejected" ? "var(--danger)" : card.key === "samples_accepted" ? "var(--teal)" : card.key === "samples_partially_accepted" ? "var(--accent-strong)" : "var(--warning)"} />)}</div>
         </section>;
       })}
       <div className={s.analytics}>

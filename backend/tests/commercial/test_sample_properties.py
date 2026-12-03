@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from types import SimpleNamespace
 import pytest
 from sqlalchemy import select, func
-from app.commercial.infrastructure.models import Customer, Sample
+from app.commercial.infrastructure.models import Customer, Sample, SampleItem
 from app.masterdata.infrastructure.models import Product, ProductProperty
 from app.foundation.infrastructure.models import Organization
 
@@ -24,6 +24,22 @@ def catalog(db,test_org,test_user,auth_headers,client):
     return SimpleNamespace(db=db,org=test_org,user=test_user,customer=customer,product=product,headers=auth_headers,client=client)
 
 
+def item(response):
+    """The single item of a sample read (SAMPLES-002: a sample's product and specification live on its items)."""
+    return response.json()['items'][0]
+
+
+def legacy_sample(e,code,product,spec):
+    sample=Sample(customer_id=e.customer.id,sample_code=code,request_date=datetime.now(timezone.utc),created_by_user_id=e.user.id)
+    sample.items=[SampleItem(line_no=1,product_type=product,requested_spec_json=spec)]
+    e.db.add(sample);e.db.commit()
+    return sample
+
+
+def stored(e,sample_id):
+    return e.db.scalar(select(SampleItem.requested_spec_json).where(SampleItem.sample_id==sample_id))
+
+
 def create(e,values=None,**over):
     return e.client.post(f'{BASE}/customers/{e.customer.id}/samples',headers=e.headers,json=dict(
         product_type=e.product.key,request_date='2026-10-06T10:00:00Z',property_values=values if values is not None else {'dimension':12.5},**over))
@@ -32,15 +48,15 @@ def create(e,values=None,**over):
 def test_create_typed_values_template_and_edit_roundtrip(catalog):
     e=catalog;r=create(e,{'dimension':12.5,'finish':'smooth','description':'Trial'})
     assert r.status_code==201,r.text
-    saved=r.json()
+    saved=item(r)
     assert saved['property_values']=={'dimension':12.5,'finish':'smooth','description':'Trial'}
     assert saved['requested_spec_json']==saved['property_values'] # compatibility view, not a second store
     assert saved['product_definition']['properties'][0]['required'] is True
-    row=e.db.get(Sample,UUID(saved['id']));assert row.requested_spec_json['dimension']==12.5
+    row=e.db.get(Sample,UUID(r.json()['id']));assert stored(e,row.id)['dimension']==12.5
     r=e.client.patch(f"{BASE}/samples/{row.id}",headers=e.headers,json={'property_values':{'dimension':20,'finish':'smooth'}})
-    assert r.status_code==200 and r.json()['property_values']['dimension']==20
+    assert r.status_code==200 and item(r)['property_values']['dimension']==20
     read=e.client.get(f'{BASE}/samples/{row.id}',headers=e.headers)
-    assert read.json()['property_values']=={'dimension':20,'finish':'smooth'}
+    assert item(read)['property_values']=={'dimension':20,'finish':'smooth'}
 
 
 @pytest.mark.parametrize('values,code',[
@@ -73,27 +89,23 @@ def test_unknown_foreign_inactive_products_and_options(catalog):
 
 def test_legacy_unmapped_sample_can_be_read_and_notes_updated(catalog):
     e=catalog;old={'free form':{'nested':['old',12]},'historical':True}
-    sample=Sample(customer_id=e.customer.id,sample_code='OLD-1',product_type='Old product name',requested_spec_json=old,
-        request_date=datetime.now(timezone.utc),created_by_user_id=e.user.id)
-    e.db.add(sample);e.db.commit()
+    sample=legacy_sample(e,'OLD-1','Old product name',old)
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'notes':'Keep specifications'})
-    assert r.status_code==200 and r.json()['property_values']==old and r.json()['product_definition'] is None
+    assert r.status_code==200 and item(r)['property_values']==old and item(r)['product_definition'] is None
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'product_type':'Old product name','requested_spec_json':old})
-    assert r.status_code==200 and r.json()['requested_spec_json']==old
+    assert r.status_code==200 and item(r)['requested_spec_json']==old
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'property_values':{'invented':42}})
     assert r.status_code==422
-    e.db.refresh(sample);assert sample.requested_spec_json==old
+    e.db.expire_all();assert stored(e,sample.id)==old
 
 
 def test_retired_property_preserved_but_cannot_be_changed(catalog):
     e=catalog
-    sample=Sample(customer_id=e.customer.id,sample_code='OLD-2',product_type=e.product.key,
-        requested_spec_json={'dimension':8,'retired_property':'old'},request_date=datetime.now(timezone.utc),created_by_user_id=e.user.id)
-    e.db.add(sample);e.db.commit()
+    sample=legacy_sample(e,'OLD-2',e.product.key,{'dimension':8,'retired_property':'old'})
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'property_values':{'dimension':9,'retired_property':'old'}})
-    assert r.status_code==200 and r.json()['property_values']['retired_property']=='old'
+    assert r.status_code==200 and item(r)['property_values']['retired_property']=='old'
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'property_values':{'dimension':10}})
-    assert r.status_code==200 and r.json()['property_values']=={'dimension':10,'retired_property':'old'}
+    assert r.status_code==200 and item(r)['property_values']=={'dimension':10,'retired_property':'old'}
     r=e.client.patch(f'{BASE}/samples/{sample.id}',headers=e.headers,json={'property_values':{'dimension':9,'retired_property':'changed'}})
     assert r.status_code==422
 
@@ -115,7 +127,7 @@ def test_definition_changes_are_loaded_from_master_data(catalog):
     e.db.commit()
     assert create(e).json()['detail']['property_key']=='arbitrary_field'
     r=create(e,{'dimension':0,'arbitrary_field':'text'})
-    assert r.status_code==201 and r.json()['product_definition']['properties'][-1]['key']=='arbitrary_field'
+    assert r.status_code==201 and item(r)['product_definition']['properties'][-1]['key']=='arbitrary_field'
 
 
 def test_empty_catalog_is_not_free_text_creation(catalog):
@@ -130,4 +142,4 @@ def test_boolean_cannot_bypass_numeric_validation_on_update(catalog):
     r=e.client.patch(f"{BASE}/samples/{saved['id']}",headers=e.headers,json={'property_values':{'dimension':True}})
     assert r.status_code==422 and r.json()['detail']['code']=='SAMPLE_PROPERTY_NUMBER'
     e.db.expire_all()
-    assert e.db.get(Sample,UUID(saved['id'])).requested_spec_json=={'dimension':1}
+    assert stored(e,UUID(saved['id']))=={'dimension':1}

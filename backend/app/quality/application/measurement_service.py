@@ -35,7 +35,7 @@ class MeasurementService:
     def lot(self, check) -> tuple[str | None, dict]:
         """(product type, specification values) of what the check inspects."""
         if check.sample_id:
-            return CommercialReads(self.db, self.org).sample_spec(check.sample_id)
+            return CommercialReads(self.db, self.org).sample_spec(check.sample_item_id or check.sample_id)
         if check.production_order_id:
             return ProductionReads(self.db, self.org).lot_spec(check.production_order_id, check.production_order_item_id)
         if check.receipt_line_id:  # a received lot: its material's specification key (QUAL-INC-001)

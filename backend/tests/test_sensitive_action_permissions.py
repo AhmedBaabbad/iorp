@@ -11,7 +11,7 @@ from app.main import app
 from app.dependencies import get_current_user, get_current_tenant
 from app.core.auth import AuthenticatedUser
 from app.core.tenancy import TenantContext
-from app.commercial.infrastructure.models import Customer, Sample
+from app.commercial.infrastructure.models import Customer, Sample, SampleItem
 
 
 def auth(org,user,permissions):
@@ -34,17 +34,20 @@ def test_update_does_not_authorize_business_decisions(client,resource,action):
     assert response.status_code==403,response.text
 
 
-@pytest.mark.parametrize('payload',[{'status':'cancelled'},{'status':'delivered'},{'status':'in_preparation'},{'sample_decision':'accepted'}])
+@pytest.mark.parametrize('payload',[{'status':'cancelled'},{'status':'delivered'},{'status':'in_preparation'},'cancel_item'])
 def test_sample_patch_cannot_bypass_action_permissions(client,db,test_org,test_user,payload):
     c=Customer(organization_id=test_org.id,customer_code='ACTION-C',name='Action customer')
     db.add(c);db.flush()
-    s=Sample(customer_id=c.id,sample_code='ACTION-S',product_type='legacy',request_date=datetime.now(timezone.utc),created_by_user_id=test_user.id)
+    s=Sample(customer_id=c.id,sample_code='ACTION-S',request_date=datetime.now(timezone.utc),created_by_user_id=test_user.id)
+    s.items=[SampleItem(line_no=1,product_type='legacy')]
     db.add(s);db.commit()
+    if payload=='cancel_item':  # cancelling one item is a cancellation too
+        payload={'items':[{'id':str(s.items[0].id),'product_type':'legacy','cancelled':True}]}
     auth(test_org.id,test_user.id,['commercial:samples:update'])
     response=client.patch(f'/api/v1/commercial/samples/{s.id}',json=payload)
     assert response.status_code==403,response.text
     db.refresh(s)
-    assert s.status=='requested' and s.sample_decision is None
+    assert s.status=='requested' and s.final_outcome=='pending' and s.items[0].cancelled_at is None
 
 
 @pytest.mark.parametrize('new_status',['ready_for_planning','cancelled'])

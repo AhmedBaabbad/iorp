@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 import os
 import pytest
-from app.commercial.infrastructure.models import Sample, SampleEvaluation, Customer
+from app.commercial.infrastructure.models import Sample, SampleEvaluation, SampleItem, Customer
 from app.commercial.reporting.customers import queries
 from tests.commercial.test_customer_reports import env, preview, reports_env, result_env
 
@@ -10,12 +10,13 @@ from tests.commercial.test_customer_reports import env, preview, reports_env, re
 @pytest.fixture
 def samples(env):
     e=env
-    s=Sample(customer_id=e.customer.id,sample_code='RFS-REPORT',product_type='Legacy product',
-        request_date=datetime(2026,10,6,10,tzinfo=timezone.utc),status='evaluated',sample_decision='pending',
-        requested_spec_json={'Legacy width':12,'Nested':{'Color':'Blue'}},is_sample_requested=True,
-        requested_sample_quantity=3,unit='roll',notes='PRIVATE SAMPLE NOTE',created_by_user_id=e.user.id)
+    s=Sample(customer_id=e.customer.id,sample_code='RFS-REPORT',
+        request_date=datetime(2026,10,6,10,tzinfo=timezone.utc),status='evaluated',final_outcome='pending',
+        is_sample_requested=True,notes='PRIVATE SAMPLE NOTE',created_by_user_id=e.user.id)
+    s.items=[SampleItem(line_no=1,product_type='Legacy product',requested_spec_json={'Legacy width':12,'Nested':{'Color':'Blue'}},
+        quantity=3,unit='roll',outcome='needs_modification')]
     e.db.add(s);e.db.flush()
-    e.db.add(SampleEvaluation(sample_id=s.id,evaluation_date=datetime(2026,11,1,tzinfo=timezone.utc),
+    e.db.add(SampleEvaluation(sample_id=s.id,sample_item_id=s.items[0].id,evaluation_date=datetime(2026,11,1,tzinfo=timezone.utc),
         result_status='needs_modification',next_action='revise_sample',comments='PRIVATE EVALUATION',evaluated_by_user_id=e.user.id))
     e.db.commit();e.sample=s
     return e
@@ -33,9 +34,9 @@ def test_profile_and_standalone_include_samples_and_readable_values(samples):
 
 def test_sample_filters_and_evaluation_date_semantics(samples):
     e=samples
-    r=preview(e,'samples_report',date_from='2026-10-06',date_to='2026-10-06',sample_status='evaluated',sample_decision='pending',product='Legacy product',lang='en')
+    r=preview(e,'samples_report',date_from='2026-10-06',date_to='2026-10-06',sample_status='evaluated',sample_outcome='pending',product='Legacy product',lang='en')
     assert r.status_code==200 and 'PRIVATE EVALUATION' in r.text
-    for filters in [dict(date_to='2026-10-05'),dict(sample_status='requested'),dict(sample_decision='accepted'),dict(product='Other')]:
+    for filters in [dict(date_to='2026-10-05'),dict(sample_status='requested'),dict(sample_outcome='partially_accepted'),dict(product='Other')]:
         r=preview(e,'samples_report',**filters)
         assert r.status_code==200 and 'RFS-REPORT' not in r.text
     assert preview(e,'samples_report',sample_status='invented').status_code==422
@@ -63,7 +64,8 @@ def test_sample_lookup_and_foreign_customer_exclusion(samples):
     e.db.add(other);e.db.flush()
     c=Customer(organization_id=other.id,customer_code='FOREIGN',name='Foreign customer')
     e.db.add(c);e.db.flush()
-    e.db.add(Sample(customer_id=c.id,sample_code='FOREIGN-SAMPLE',product_type='Foreign product',request_date=datetime.now(timezone.utc),created_by_user_id=e.user.id))
+    e.db.add(Sample(customer_id=c.id,sample_code='FOREIGN-SAMPLE',request_date=datetime.now(timezone.utc),created_by_user_id=e.user.id,
+        items=[SampleItem(line_no=1,product_type='Foreign product')]))
     e.db.commit()
     r=preview(e,'samples_report');assert r.status_code==200 and 'FOREIGN-SAMPLE' not in r.text
     lookup=e.client.get('/api/v1/reports/customers/lookups/sample_products')
@@ -78,9 +80,9 @@ def test_master_data_labels_choices_and_separate_unit_totals(samples):
     p.properties=[ProductProperty(line_no=1,key='finish',name_ar='التشطيب',name_en='Surface finish',kind='choice',
         options=[{'value':'smooth','label_ar':'ناعم','label_en':'Smooth finish'}])]
     e.db.add(p)
-    e.sample.product_type=p.key;e.sample.requested_spec_json={'finish':'smooth'}
-    e.db.add(Sample(customer_id=e.customer.id,sample_code='RFS-KG',product_type=p.key,request_date=e.sample.request_date,
-        created_by_user_id=e.user.id,is_sample_requested=True,requested_sample_quantity=7,unit='kg'))
+    e.sample.items[0].product_type=p.key;e.sample.items[0].requested_spec_json={'finish':'smooth'}
+    e.db.add(Sample(customer_id=e.customer.id,sample_code='RFS-KG',request_date=e.sample.request_date,
+        created_by_user_id=e.user.id,is_sample_requested=True,items=[SampleItem(line_no=1,product_type=p.key,quantity=7,unit='kg')]))
     e.db.commit()
     from app.commercial.reporting.customers.schemas import SamplesParams
     from app.commercial.reporting.customers.builders import build
@@ -93,7 +95,7 @@ def test_master_data_labels_choices_and_separate_unit_totals(samples):
     assert any(row[2] == 'Smooth finish' for row in data.sections[1].rows)
 
 
-def test_properties_have_one_row_per_sample(samples):
+def test_properties_have_one_row_per_sample_item(samples):
     from app.commercial.reporting.customers.schemas import SamplesParams
     from app.commercial.reporting.customers.builders import build
     e=samples
@@ -102,7 +104,7 @@ def test_properties_have_one_row_per_sample(samples):
         section=data.sections[0]
         assert len(section.rows)==1
         row=section.rows[0]
-        assert row[:2]==[e.customer.name,'RFS-REPORT']
+        assert row[:2]==[e.customer.name,'RFS-REPORT / 1']  # one row per sample item
         assert len(row)==4  # independent specification and internal-note columns
         assert 'Legacy width: 12' in row[2] and 'Color: Blue' in row[2]
 

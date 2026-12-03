@@ -24,7 +24,7 @@ from app.core import numbering
 from app.commercial.application import notices
 from app.commercial.application.visibility import SAMPLES_READ
 from app.commercial.domain.complaints import ACTIONS, PREFIX, allowed
-from app.commercial.infrastructure.models import CommercialOrder, CommercialOrderItem, Customer, Sample
+from app.commercial.infrastructure.models import CommercialOrder, CommercialOrderItem, Customer, Sample, SampleItem
 from app.commercial.infrastructure.complaint_models import (
     Complaint, ComplaintAttachment, ComplaintCodeCounter, ComplaintEvent, ComplaintItem, ComplaintItemProperty, ComplaintLink,
 )
@@ -106,17 +106,20 @@ class ComplaintService:
             line, number = row
             label = f'{number} / {line.line_no}'
         else:
-            line = self.db.scalar(self.samples(customer_id).where(Sample.id == source_id))
-            if line is None:
+            found = self.db.execute(self.sample_items(customer_id).where(SampleItem.id == source_id)).first()
+            if found is None:
                 fail('SOURCE_NOT_FOUND', 404)
-            label = line.sample_code
+            line, code = found
+            label = f'{code} / {line.line_no}'
         if line.product_type != product_key:
             fail('SOURCE_PRODUCT_MISMATCH', 422)
         return {str(k): _text(v) for k, v in (line.requested_spec_json or {}).items()}, label
 
-    def samples(self, customer_id):
-        # A sample belongs to the organization through its customer (the table has no tenant column).
-        return select(Sample).join(Customer, Customer.id == Sample.customer_id).where(Customer.organization_id == self.org, Sample.customer_id == customer_id)
+    def sample_items(self, customer_id):
+        """(item, sample code) of the customer's samples: a complaint line takes its specification from one item.
+        A sample belongs to the organization through its customer (the table has no tenant column)."""
+        return (select(SampleItem, Sample.sample_code).join(Sample, Sample.id == SampleItem.sample_id)
+                .join(Customer, Customer.id == Sample.customer_id).where(Customer.organization_id == self.org, Sample.customer_id == customer_id))
 
     def build_items(self, row, inputs, can):
         """Validate the lines and write them on the complaint; an edited line keeps its measurements and confirmed quantity."""
@@ -175,12 +178,12 @@ class ComplaintService:
                 found.append(dict(kind='order', id=line.id, label=f'{number} / {line.line_no}', product_key=line.product_type, unit=line.unit,
                                   quantity=line.quantity, spec={str(k): _text(v) for k, v in (line.requested_spec_json or {}).items()}))
         if self.reference_allowed(customer_id, 'sample', can):
-            q = self.samples(customer_id)
+            q = self.sample_items(customer_id)
             if search:
                 q = q.where(Sample.sample_code.icontains(search, autoescape=True))
-            for sample in self.db.scalars(q.order_by(Sample.request_date.desc(), Sample.id).limit(30)):
-                found.append(dict(kind='sample', id=sample.id, label=sample.sample_code, product_key=sample.product_type, unit=sample.unit,
-                                  quantity=sample.requested_sample_quantity, spec={str(k): _text(v) for k, v in (sample.requested_spec_json or {}).items()}))
+            for item, code in self.db.execute(q.order_by(Sample.request_date.desc(), Sample.id, SampleItem.line_no).limit(30)):
+                found.append(dict(kind='sample', id=item.id, label=f'{code} / {item.line_no}', product_key=item.product_type, unit=item.unit,
+                                  quantity=item.quantity, spec={str(k): _text(v) for k, v in (item.requested_spec_json or {}).items()}))
         return found
 
     # ── writes ────────────────────────────────────────────────────────────────────────────────────

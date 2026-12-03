@@ -49,7 +49,7 @@ function useQualityCheckEditor({checkId,orderId,orderNumber}:{checkId?:string;or
     getQualityCheckById(checkId).then(c => {
       if (!active) return;
       setExisting(c);
-      setValues({ type: c.check_type, order: c.production_order_id ?? "", item: c.production_order_item_id ?? "", sample: c.sample_id ?? "",
+      setValues({ type: c.check_type, order: c.production_order_id ?? "", item: c.production_order_item_id ?? "", sample: c.sample_item_id ?? c.sample_id ?? "",
         datetime: localDateTime(c.check_datetime), quantity: c.qty_inspected, notes: c.notes ?? "" });
     }).catch(e => { if (active) setError(qualityErrorMessage(e, errors)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -74,7 +74,8 @@ function useQualityCheckEditor({checkId,orderId,orderNumber}:{checkId?:string;or
     setBusy(true); setError("");
     const common = {
       check_type: values.type, check_datetime: new Date(values.datetime).toISOString(),
-      production_order_item_id: isSample ? null : values.item || null, sample_id: isSample ? values.sample : null,
+      production_order_item_id: isSample ? null : values.item || null, sample_id: isSample ? samples.find(x => x.item_id === values.sample)?.id ?? existing?.sample_id ?? null : null,
+      sample_item_id: isSample ? values.sample : null,
       qty_inspected: values.quantity || "0", notes: values.notes.trim() || null,
     };
     try {
@@ -85,7 +86,7 @@ function useQualityCheckEditor({checkId,orderId,orderNumber}:{checkId?:string;or
   }
 
   const back = checkId ? `/quality-checks/${checkId}` : values.order ? `/quality-checks?order=${values.order}` : "/quality-checks";
-  const unit = isSample ? samples.find(x => x.id === values.sample)?.unit : line?.unit ?? order?.unit;
+  const unit = isSample ? samples.find(x => x.item_id === values.sample)?.unit : line?.unit ?? order?.unit;
   return {t,types,orderStatus,busy,locked,values,set,allowedTypes,isSample,samples,editing,existing,orderRequired,orders,order,fmt,unit,orderId,reinspection,checkId,loading,error,valid,save,back};
 }
 export function QualityCheckForm({checkId,orderId,orderNumber,onSaved,onClose}:{checkId?:string;orderId?:string;orderNumber?:string;onSaved?:(record:QualityCheckData)=>void;onClose?:()=>void}){
@@ -114,7 +115,7 @@ export function QualityCheckFields({editor}:{editor:ReturnType<typeof useQuality
         {isSample ? <label className={s.field}>{t("fields.sample")}
           <RecordCombobox aria-label={t("fields.sample")} required value={values.sample} disabled={busy || locked} onChange={e => set("sample", e)}>
             <option value="">{samples.length ? t("placeholders.selectSample") : t("placeholders.noSamples")}</option>
-            {samples.map(x => <option key={x.id} value={x.id}>{x.code} — {x.customer} — {productName(x.product_type)}</option>)}
+            {samples.map(x => <option key={x.item_id} value={x.item_id}>{x.code} / {x.line_no} — {x.customer} — {productName(x.product_type)}</option>)}
           </RecordCombobox>
         </label> : <>
           <label className={s.field}>{orderRequired ? t("fields.productionOrder") : t("fields.productionOrderOptional")}

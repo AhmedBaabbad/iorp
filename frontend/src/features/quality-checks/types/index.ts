@@ -27,6 +27,7 @@ export type QualityCheckListItem = {
   production_order_id: string | null;
   production_order_item_id: string | null;
   sample_id: string | null;
+  sample_item_id?: string | null;
   qty_inspected: string;
   qty_accepted: string;
   qty_rejected: string;
@@ -149,11 +150,12 @@ export type CreateQualityCheckRequest = {
   production_order_id?: string | null;
   production_order_item_id?: string | null;
   sample_id?: string | null;
+  sample_item_id?: string | null;
   qty_inspected?: string;
   notes?: string | null;
 };
 
-export type UpdateQualityCheckRequest = Partial<Pick<CreateQualityCheckRequest, "check_type" | "check_datetime" | "production_order_item_id" | "sample_id" | "qty_inspected" | "notes">>;
+export type UpdateQualityCheckRequest = Partial<Pick<CreateQualityCheckRequest, "check_type" | "check_datetime" | "production_order_item_id" | "sample_id" | "sample_item_id" | "qty_inspected" | "notes">>;
 
 export type CloseQualityCheckRequest = {
   result: QualityCheckResult;
@@ -166,4 +168,6 @@ export type CloseQualityCheckRequest = {
 
 export type OrderLine = { id: string; line_no: number; unit: string; planned_quantity: string; spec: Record<string, unknown> | null };
 export type InspectableOrder = { id: string; number: string; product_type: string; status: string; unit: string; items: OrderLine[] };
-export type SampleOption = { id: string; code: string; product_type: string; unit: string | null; customer: string };
+/** One sample item a sample inspection can be opened on: id is the sample, item_id the item (5 mm, 12 mm…). */
+export type SampleOption = { id: string; code: string; item_id: string; line_no: number; product_type: string;
+  spec: Record<string, unknown>; unit: string | null; customer: string };

@@ -20,9 +20,17 @@ import type {
 } from "../types";
 import { SampleEvaluationResultBadge } from "./SampleEvaluationResultBadge";
 import { SampleEvaluationForm } from "./SampleEvaluationForm";
+import type { SampleItem } from "@/features/samples/types";
+import { useItemLabels } from "@/features/samples/components/SampleOutcome";
 
 type SampleEvaluationsListProps = {
   sampleId: string;
+  /** The sample's items: an evaluation judges one of them (SAMPLES-002). */
+  items: SampleItem[];
+  /** A cancelled sample takes no new evaluation. */
+  cancelled?: boolean;
+  /** The items' outcomes and the final outcome changed: the sample is read again. */
+  onChanged?: () => void;
 };
 
 const styles: Record<string, CSSProperties> = {
@@ -34,7 +42,7 @@ const styles: Record<string, CSSProperties> = {
   },
 };
 
-export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) {
+export function SampleEvaluationsList({ sampleId, items, cancelled = false, onChanged }: SampleEvaluationsListProps) {
   const tEnums = useTranslations();
   const messages = useTranslations("messages");
   const common = useTranslations("common");
@@ -53,10 +61,12 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const labels = useItemLabels()(items);
+  const lines = new Map(items.map(item => [item.id, item.line_no]));
 
   async function remove(id: string) {
     setBusyId(id);
-    try { await deleteSampleEvaluation(id); setConfirmingId(null); await loadEvaluations(); }
+    try { await deleteSampleEvaluation(id); setConfirmingId(null); await loadEvaluations(); onChanged?.(); }
     catch (caughtError) { setError(getApiErrorMessage(caughtError, messages)); }
     finally { setBusyId(null); }
   }
@@ -97,6 +107,7 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
   async function handleCreated() {
     setIsFormOpen(false);
     await loadEvaluations();
+    onChanged?.();
   }
 
   return (
@@ -105,7 +116,7 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
       title={t("sectionTitle")}
       subtitle={t("sectionDescription")}
     >
-      {canCreate ? (
+      {canCreate && !cancelled ? (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button
             style={sharedStyles.secondaryButton}
@@ -117,7 +128,7 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
         </div>
       ) : null}
 
-      {isFormOpen ? <SampleEvaluationForm sampleId={sampleId} onCreated={handleCreated} /> : null}
+      {isFormOpen ? <SampleEvaluationForm sampleId={sampleId} items={items} onCreated={handleCreated} /> : null}
 
       <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={common("listFilters.search")} onClear={page.clear}/>
       {isLoading ? <div style={sharedStyles.state}>{t("loading")}</div> : null}
@@ -149,6 +160,8 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
                 <div>
                   <h3 style={sharedStyles.itemTitle}>
                     {fmt.date(evaluation.evaluation_date)}
+                    {" — "}{t("itemLabel", { line: evaluation.sample_line_no ?? lines.get(evaluation.sample_item_id) ?? "—",
+                      label: labels.get(evaluation.sample_item_id) ?? "" })}
                   </h3>
                   <div style={styles.itemMetaRow}>
                     <SampleEvaluationResultBadge resultStatus={evaluation.result_status} />
@@ -167,7 +180,7 @@ export function SampleEvaluationsList({ sampleId }: SampleEvaluationsListProps) 
               </p>
               {editingId === evaluation.id ? (
                 <SampleEvaluationForm sampleId={sampleId} evaluation={evaluation}
-                  onCreated={async () => { setEditingId(null); await loadEvaluations(); }} />
+                  onCreated={async () => { setEditingId(null); await loadEvaluations(); onChanged?.(); }} />
               ) : null}
               {(canUpdate || canDelete) ? (
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

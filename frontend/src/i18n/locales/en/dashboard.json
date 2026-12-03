@@ -348,8 +348,9 @@
       "due_today_follow_ups": "Follow-ups remaining today",
       "upcoming_follow_ups": "Upcoming follow-ups within 7 days",
       "samples_accepted": "Finally accepted samples",
+      "samples_partially_accepted": "Partially accepted samples",
       "samples_rejected": "Finally rejected samples",
-      "samples_pending_decision": "Samples awaiting a decision",
+      "samples_pending_decision": "Samples awaiting their final outcome",
       "samples_awaiting_evaluation": "Delivered samples awaiting evaluation"
     },
     "breakdowns": {

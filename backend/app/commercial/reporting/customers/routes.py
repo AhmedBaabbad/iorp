@@ -64,11 +64,12 @@ def lookups(kind:str,q:str=Query('',max_length=120),current=Depends(get_current_
     if kind=='sample_products':
         if not can('commercial:samples:read'):
             raise HTTPException(403,'SECTION_PERMISSION_DENIED')
-        from app.commercial.infrastructure.models import Sample
+        from app.commercial.infrastructure.models import Sample, SampleItem
         from app.core.interfaces.product_catalog import products as catalog_products
         from .queries import bounded, LIMIT
-        keys=bounded(db.scalars(select(Sample.product_type).where(Sample.customer_id.in_(query.with_only_columns(Customer.id)))
-            .distinct().order_by(Sample.product_type).limit(LIMIT + 1)))
+        keys=bounded(db.scalars(select(SampleItem.product_type).join(Sample, Sample.id == SampleItem.sample_id)
+            .where(Sample.customer_id.in_(query.with_only_columns(Customer.id)))
+            .distinct().order_by(SampleItem.product_type).limit(LIMIT + 1)))
         definitions=catalog_products(db,current.tenant.organization_id,keys)
         rows=[dict(id=k,label=(definitions[k].name_ar+' / '+definitions[k].name_en) if k in definitions else k) for k in keys]
         return [r for r in rows if q.casefold() in (r['label']+' '+r['id']).casefold()][:50]

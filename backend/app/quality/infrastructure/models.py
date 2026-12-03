@@ -150,6 +150,8 @@ class QualityCheck(Base):
     unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # A sample inspection refers to a commercial sample instead of a production order (plain UUID, no FK).
     sample_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    # ...and the sample item it inspects (SAMPLES-002: a sample holds several items, 5 mm, 12 mm…).
+    sample_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     # QUAL-RET-001: an inspection of goods a customer returned (a shipping return and its line, plain UUIDs, no FK).
     return_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     return_line_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)

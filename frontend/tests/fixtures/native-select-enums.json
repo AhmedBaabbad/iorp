@@ -620,13 +620,6 @@
     "reason": "Fixed short enumeration (status, priority, category, schema choice, time zone or page size), not API record identifiers."
   },
   {
-    "file": "features/samples/components/SampleEditForm.tsx",
-    "maps": [
-      "sampleDecisionOptions"
-    ],
-    "reason": "Fixed short enumeration (status, priority, category, schema choice, time zone or page size), not API record identifiers."
-  },
-  {
     "file": "features/samples/components/SampleForm.tsx",
     "maps": [
       "sampleStatusOptions.filter(s => s === 'requested' || hasPermission(SAMPLE_STATUS_PERMISSION[s]))"
@@ -807,5 +800,33 @@
       "statuses"
     ],
     "reason": "Fixed short enumeration (status, priority, category, schema choice, time zone or page size), not API record identifiers."
+  },
+  {
+    "file": "features/sample-evaluations/components/SampleEvaluationForm.tsx",
+    "maps": [
+      "RESULTS"
+    ],
+    "reason": "Fixed evaluation result enumeration, one per sample item."
+  },
+  {
+    "file": "features/sample-evaluations/components/SampleEvaluationForm.tsx",
+    "maps": [
+      "ACTIONS"
+    ],
+    "reason": "Fixed next-action enumeration, one per sample item."
+  },
+  {
+    "file": "features/samples/components/SampleItemsEditor.tsx",
+    "maps": [
+      "revisable"
+    ],
+    "reason": "The few earlier items of the same sample already on the page, not a searched record list."
+  },
+  {
+    "file": "features/samples/components/SamplesList.tsx",
+    "maps": [
+      "[\"pending\", \"accepted\", \"partially_accepted\", \"rejected\", \"cancelled\"]"
+    ],
+    "reason": "Fixed final-outcome enumeration used as a list filter."
   }
 ]

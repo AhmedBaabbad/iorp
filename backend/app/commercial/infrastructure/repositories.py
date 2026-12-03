@@ -26,6 +26,7 @@ from app.commercial.infrastructure.models import (
     Sample,
     SampleCodeCounter,
     SampleEvaluation,
+    SampleItem,
 )
 
 
@@ -45,6 +46,7 @@ class ListFilters:
     search: str | None = None  # the document's number, or the customer's name or code
     status: str | None = None
     customer_id: UUID | None = None
+    outcome: str | None = None  # samples only: their final outcome (SAMPLES-002)
 
 
 def _customers_matching(organization_id: UUID, text: str):
@@ -607,10 +609,12 @@ class SampleRepository:
         statement = select(Sample).join(Customer, Customer.id == Sample.customer_id).where(Customer.organization_id == organization_id)
         if filters.search:
             like = f"%{filters.search.strip()}%"
-            statement = statement.where(or_(Sample.sample_code.ilike(like), Sample.product_type.ilike(like),
+            statement = statement.where(or_(Sample.sample_code.ilike(like), Sample.items.any(SampleItem.product_type.ilike(like)),
                                             (Customer.name_ar.ilike(like) | Customer.name_en.ilike(like)), Customer.customer_code.ilike(like)))
         if filters.status:
             statement = statement.where(Sample.status == filters.status)
+        if filters.outcome:
+            statement = statement.where(Sample.final_outcome == filters.outcome)
         if filters.customer_id:
             statement = statement.where(Sample.customer_id == filters.customer_id)
         statement = self._mine(statement, Sample.customer_id)
@@ -629,6 +633,11 @@ class SampleRepository:
         statement = self._mine(statement, Sample.customer_id)
         return list(self.db.scalars(statement))
 
+    def item_in_complaints(self, item_id: UUID) -> bool:
+        """A complaint line took its agreed specification from this sample item."""
+        from app.commercial.infrastructure.complaint_models import ComplaintItem
+        return self.db.scalar(select(ComplaintItem.id).where(ComplaintItem.source_kind == 'sample', ComplaintItem.source_id == item_id).limit(1)) is not None
+
     def count_by_customer(self, customer_id: UUID) -> int:
         statement = (
             select(func.count())
@@ -640,6 +649,7 @@ class SampleRepository:
     def delete_for_customer(self, customer_id: UUID) -> None:
         sample_ids = select(Sample.id).where(Sample.customer_id == customer_id)
         self.db.execute(delete(SampleEvaluation).where(SampleEvaluation.sample_id.in_(sample_ids)))
+        self.db.execute(delete(SampleItem).where(SampleItem.sample_id.in_(sample_ids)))
         self.db.execute(delete(Sample).where(Sample.customer_id == customer_id))
         self.db.flush()
 
@@ -757,6 +767,27 @@ class SampleEvaluationRepository:
         if status:
             statement = statement.where(SampleEvaluation.result_status == status)
         return paginate(self.db, statement, page) if page is not None else list(self.db.scalars(statement))
+
+    def latest_results(self, sample_id: UUID) -> dict:
+        """{item id: result of its latest evaluation} (latest by evaluation date, then by when it was recorded)."""
+        rows = self.db.execute(select(SampleEvaluation.sample_item_id, SampleEvaluation.result_status)
+                               .where(SampleEvaluation.sample_id == sample_id)
+                               .order_by(SampleEvaluation.evaluation_date, SampleEvaluation.created_at)).all()
+        return {item_id: result for item_id, result in rows}
+
+    def evaluated_item_ids(self, sample_id: UUID) -> set:
+        return set(self.db.scalars(select(SampleEvaluation.sample_item_id).where(SampleEvaluation.sample_id == sample_id)))
+
+    def latest_dates(self, item_ids) -> dict:
+        ids = [i for i in item_ids if i]
+        if not ids:
+            return {}
+        return dict(self.db.execute(select(SampleEvaluation.sample_item_id, func.max(SampleEvaluation.evaluation_date))
+                                    .where(SampleEvaluation.sample_item_id.in_(ids)).group_by(SampleEvaluation.sample_item_id)).all())
+
+    def line_numbers(self, item_ids) -> dict:
+        ids = [i for i in set(item_ids) if i]
+        return dict(self.db.execute(select(SampleItem.id, SampleItem.line_no).where(SampleItem.id.in_(ids))).all()) if ids else {}
 
     def count_by_sample(self, sample_id: UUID) -> int:
         statement = (

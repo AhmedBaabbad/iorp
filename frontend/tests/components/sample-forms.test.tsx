@@ -29,19 +29,21 @@ afterEach(cleanup);
 const definition = { key: 'generic', name_ar: 'منتج', name_en: 'Generic product', active: true, default_unit: 'kg', properties: [
   { key: 'dimension', name_ar: 'المقاس', name_en: 'Dimension', kind: 'number', required: true, unit: 'mm', options: [] },
 ] };
-const saved = { id: 's1', sample_code: 'RFS-001', product_type: 'generic', status: 'requested', is_sample_requested: false,
-  request_date: '2026-10-06T10:00:00Z', requested_spec_json: { dimension: 9 }, property_values: { dimension: 9 }, product_definition: definition, notes: 'Original' };
+const item = { id: 'i1', line_no: 1, product_type: 'generic', requested_spec_json: { dimension: 9 }, property_values: { dimension: 9 },
+  quantity: null, unit: null, revises_item_id: null, cancelled_at: null, outcome: 'pending', evaluated_at: null, product_definition: definition };
+const saved = { id: 's1', sample_code: 'RFS-001', status: 'requested', is_sample_requested: false, final_outcome: 'pending',
+  request_date: '2026-10-06T10:00:00Z', notes: 'Original', items: [item] };
 beforeEach(() => { access.allowed = true; vi.clearAllMocks(); api.products.mockResolvedValue([definition]); api.get.mockResolvedValue(saved); api.create.mockResolvedValue(saved); api.update.mockResolvedValue(saved); });
 function ui(node: ReactNode) { return render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{node}</NextIntlClientProvider>); }
 
-it('restricts lifecycle choices and disables decisions without action permissions', async () => {
+it('restricts lifecycle choices and offers no hand-chosen decision', async () => {
   access.allowed = false;
   const { container } = ui(<SampleEditForm />);
   await screen.findByLabelText('Dimension');
   const status = container.querySelector('option[value="requested"]')!.parentElement as HTMLSelectElement;
   expect(Array.from(status.options).map(option => option.value)).toEqual(['requested']);
-  const decision = container.querySelector('option[value="accepted"]')!.parentElement as HTMLSelectElement;
-  expect(decision.disabled).toBe(true);
+  expect(container.querySelector('option[value="accepted"]')).toBeNull(); // the final outcome is worked out from the items
+  expect(screen.queryByRole('button', { name: 'Cancel item' })).toBeNull();
 });
 
 it('submits typed property values from the creation screen without a JSON editor', async () => {
@@ -51,9 +53,23 @@ it('submits typed property values from the creation screen without a JSON editor
   changeControl(screen.getByLabelText('Dimension'), { target: { value: '14.25' } });
   fireEvent.submit(container.querySelector('form')!);
   await waitFor(() => expect(api.create).toHaveBeenCalled());
-  expect(api.create.mock.calls[0][0]).toMatchObject({ customer_id: 'c1', product_type: 'generic', property_values: { dimension: 14.25 } });
-  expect(api.create.mock.calls[0][0]).not.toHaveProperty('requested_spec_json');
+  const body = api.create.mock.calls[0][0];
+  expect(body).toMatchObject({ customer_id: 'c1', items: [{ product_type: 'generic', property_values: { dimension: 14.25 } }] });
+  expect(body.items[0]).not.toHaveProperty('requested_spec_json');
   expect(container.querySelectorAll('textarea')).toHaveLength(1); // notes only
+});
+
+it('requests two sizes of one product in a single sample', async () => {
+  const { container } = ui(<SampleForm />);
+  fireEvent.click(await findRecordOption('Generic product'));
+  changeControl(screen.getByLabelText('Dimension'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+  await waitFor(() => expect(screen.getAllByLabelText('Dimension')).toHaveLength(2)); // the new item starts from the same product
+  changeControl(screen.getAllByLabelText('Dimension')[1], { target: { value: '12' } });
+  fireEvent.submit(container.querySelector('form')!);
+  await waitFor(() => expect(api.create).toHaveBeenCalled());
+  expect(api.create.mock.calls[0][0].items.map((i: { product_type: string; property_values: unknown }) => [i.product_type, i.property_values]))
+    .toEqual([['generic', { dimension: 5 }], ['generic', { dimension: 12 }]]);
 });
 
 it('preserves each typed zero and saves an opted-in range from the sample form',async()=>{
@@ -64,7 +80,7 @@ it('preserves each typed zero and saves an opted-in range from the sample form',
   let text='';for(const char of '0.70-0.75'){text+=char;fireEvent.change(field,{target:{value:text}});expect(field.value).toBe(text);}
   fireEvent.submit(container.querySelector('form')!);
   await waitFor(()=>expect(api.create).toHaveBeenCalled());
-  expect(api.create.mock.calls[0][0].property_values).toEqual({dimension:{min:.7,max:.75}});
+  expect(api.create.mock.calls[0][0].items[0].property_values).toEqual({dimension:{min:.7,max:.75}});
 });
 
 it('loads saved values and sends changed specifications on edit', async () => {
@@ -73,11 +89,13 @@ it('loads saved values and sends changed specifications on edit', async () => {
   expect((field as HTMLInputElement).value).toBe('9');
   changeControl(field, { target: { value: '10' } });
   fireEvent.submit(container.querySelector('form')!);
-  await waitFor(() => expect(api.update).toHaveBeenCalledWith('s1', expect.objectContaining({ product_type: 'generic', property_values: { dimension: 10 } })));
+  await waitFor(() => expect(api.update).toHaveBeenCalled());
+  expect(api.update.mock.calls[0][1].items).toEqual([expect.objectContaining({ id: 'i1', product_type: 'generic', property_values: { dimension: 10 } })]);
 });
 
-it('keeps legacy specifications out of unrelated edits', async () => {
-  api.get.mockResolvedValue({ ...saved, product_type: 'Old label', product_definition: null, property_values: { old: 'Historical value' } });
+it('sends an unchanged item back exactly as it was saved', async () => {
+  api.get.mockResolvedValue({ ...saved, items: [{ ...item, product_type: 'Old label', product_definition: null, property_values: { old: 'Historical value' },
+    requested_spec_json: { old: 'Historical value' } }] });
   const { container } = ui(<SampleEditForm />);
   await screen.findByText('Historical value');
   changeControl(container.querySelector('textarea')!, { target: { value: 'New notes' } });
@@ -85,13 +103,26 @@ it('keeps legacy specifications out of unrelated edits', async () => {
   await waitFor(() => expect(api.update).toHaveBeenCalled());
   const body = api.update.mock.calls[0][1];
   expect(body.notes).toBe('New notes');
-  expect(body).not.toHaveProperty('property_values');
-  expect(body).not.toHaveProperty('product_type');
+  expect(body.items).toEqual([expect.objectContaining({ id: 'i1', product_type: 'Old label', property_values: { old: 'Historical value' } })]);
+});
+
+it('keeps an evaluated item\'s product and specification and lets it be cancelled', async () => {
+  api.get.mockResolvedValue({ ...saved, items: [{ ...item, outcome: 'accepted', evaluated_at: '2026-10-07T10:00:00Z' },
+    { ...item, id: 'i2', line_no: 2, property_values: { dimension: 12 }, requested_spec_json: { dimension: 12 } }] });
+  const { container } = ui(<SampleEditForm />);
+  await waitFor(() => expect(screen.getAllByLabelText('Dimension')).toHaveLength(2));
+  await waitFor(() => expect(screen.getAllByLabelText('Dimension')[1].matches(':disabled')).toBe(false)); // once the products are read
+  expect(screen.getAllByLabelText('Dimension')[0].matches(':disabled')).toBe(true);
+  expect(screen.getByText(/This item has been evaluated/)).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Cancel item' })[1]);
+  fireEvent.submit(container.querySelector('form')!);
+  await waitFor(() => expect(api.update).toHaveBeenCalled());
+  expect(api.update.mock.calls[0][1].items.map((i: { id: string; cancelled: boolean }) => [i.id, i.cancelled])).toEqual([['i1', false], ['i2', true]]);
 });
 
 it('loads the saved template for an inactive product absent from the choices', async () => {
   api.products.mockResolvedValue([]);
-  api.get.mockResolvedValue({ ...saved, product_definition: { ...definition, active: false } });
+  api.get.mockResolvedValue({ ...saved, items: [{ ...item, product_definition: { ...definition, active: false } }] });
   ui(<SampleEditForm />);
   expect((await screen.findByLabelText('Dimension') as HTMLInputElement).value).toBe('9');
 });
@@ -106,13 +137,14 @@ it('uses the shared unit choices when requesting a physical sample', async () =>
   expect(unit.value).toBe('kg');
   expect(unit.querySelector('option[value="mm"]')).toBeTruthy();
   changeControl(unit, { target: { value: 'mm' } });
+  changeControl(screen.getByLabelText('Requested Sample Quantity 1'), { target: { value: '3' } });
   fireEvent.submit(container.querySelector('form')!);
   await waitFor(() => expect(api.create).toHaveBeenCalled());
-  expect(api.create.mock.calls[0][0].unit).toBe('mm');
+  expect(api.create.mock.calls[0][0].items[0]).toMatchObject({ unit: 'mm', quantity: 3 });
 });
 
 it('preserves an older unit while offering shared choices on edit', async () => {
-  api.get.mockResolvedValue({ ...saved, is_sample_requested: true, requested_sample_quantity: '2', unit: 'Legacy unit' });
+  api.get.mockResolvedValue({ ...saved, is_sample_requested: true, items: [{ ...item, quantity: '2', unit: 'Legacy unit' }] });
   const { container } = ui(<SampleEditForm />);
   await screen.findByLabelText('Dimension');
   const unit = container.querySelector('select[aria-label="Unit"]') as HTMLSelectElement;

@@ -55,7 +55,8 @@ def test_create_sample(client, auth_headers, customer_id):
     assert resp.status_code == 201
     data = resp.json()
     assert re.match(r"^RFS-\d{4}-\d{3}$", data["sample_code"])  # server-generated; client value ignored
-    assert data["product_type"] == "industrial_adhesive"
+    assert [(i["line_no"], i["product_type"], i["outcome"]) for i in data["items"]] == [(1, "industrial_adhesive", "pending")]
+    assert data["final_outcome"] == "pending"
     assert data["status"] == "requested"
     assert data["customer_id"] == customer_id
     assert "id" in data

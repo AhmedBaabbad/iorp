@@ -40,7 +40,7 @@ No database migration is needed for the dashboards. The earlier authorization mi
 Both the commercial dashboard and overview show separate follow-up and sample groups, outside the overview's first-four-card limit. Cards remain conditional on backend read permissions and record scopes.
 
 - Open follow-ups only: overdue means due before the current instant; remaining today means now through UTC midnight; upcoming means tomorrow through seven days from now (exclusive). These three groups do not overlap. Completed and cancelled follow-ups are excluded. Attention includes overdue and remaining-today items.
-- Accepted/rejected samples use `Sample.sample_decision`, not individual evaluation results. Pending includes null legacy decisions. Cancelled samples are excluded. Awaiting evaluation uses the delivered lifecycle state and may overlap pending decision.
+- Accepted, partially accepted, rejected and pending samples use the sample's final outcome (`Sample.final_outcome`, worked out from its items, see `docs/architecture/samples.md`). Cancelled samples are excluded. Awaiting evaluation uses the delivered lifecycle state and may overlap pending.
 - These are current counts, independent of the selected chart period. Sample requests remain a period metric. Links open the existing samples list or all-follow-ups tab under their existing access controls; they do not pretend to apply unsupported decision filters.
 - No schema change or migration. Targeted verification covers time boundaries, tenant isolation, own scope, permissions and overview visibility.
 

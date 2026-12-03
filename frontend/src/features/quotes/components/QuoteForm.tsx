@@ -223,19 +223,21 @@ export function QuoteForm() {
     }));
   }
 
-  function sampleItem(sample: QuoteSampleOption): QuoteItemFormValues {
-    const product = products?.find(product => product.key === sample.product_type);
-    return { ...createDefaultItem(), product_type: sample.product_type,
-      requested_spec_json: sample.requested_spec_json ? JSON.stringify(sample.requested_spec_json) : "",
-      unit: product?.default_unit ?? "" };
+  /** The sample's accepted items, as quotation lines (an item not accepted is not offered). */
+  function sampleItems(sample: QuoteSampleOption): QuoteItemFormValues[] {
+    return sample.items.filter(item => item.outcome === "accepted").map(item => {
+      const product = products?.find(product => product.key === item.product_type);
+      return { ...createDefaultItem(), product_type: item.product_type,
+        requested_spec_json: item.requested_spec_json ? JSON.stringify(item.requested_spec_json) : "",
+        unit: product?.default_unit ?? "" };
+    });
   }
 
   function selectSample(id: string) {
     const sample = samples.find(sample => sample.id === id);
+    const accepted = sample ? sampleItems(sample) : [];
     setValues(current => ({ ...current, sample_id: id,
-      items: sample && !current.items.some(itemHasInput)
-        ? current.items.map((item, index) => index === 0 ? sampleItem(sample) : item)
-        : current.items }));
+      items: accepted.length && !current.items.some(itemHasInput) ? accepted : current.items }));
   }
 
   const selectedSample = samples.find(sample => sample.id === values.sample_id);
@@ -319,15 +321,17 @@ export function QuoteForm() {
                 </option>
                 {samples.map((sample) => (
                   <option key={sample.id} value={sample.id}>
-                    {sample.sample_code} — {productName(sample.product_type)}
+                    {sample.sample_code} — {[...new Set(sample.items.map(item => item.product_type))].map(productName).join(" / ")}
                   </option>
                 ))}
               </RecordCombobox>
               {isLoadingSamples ? (
                 <p style={styles.helper}>{messages("loading.fetching")}</p>
               ) : null}
-              {selectedSample && values.items.some(itemHasInput) ? <button type="button" style={sharedStyles.secondaryButton}
-                disabled={isSubmitting} onClick={() => updateField("items", [...values.items, sampleItem(selectedSample)])}>
+              {selectedSample && !selectedSample.items.some(item => item.outcome === "accepted") ? (
+                <p style={styles.helper}>{t("items.noAcceptedSampleItems")}</p>) : null}
+              {selectedSample && values.items.some(itemHasInput) && sampleItems(selectedSample).length ? <button type="button" style={sharedStyles.secondaryButton}
+                disabled={isSubmitting} onClick={() => updateField("items", [...values.items, ...sampleItems(selectedSample)])}>
                 {t("items.addFromSample")}
               </button> : null}
             </div>

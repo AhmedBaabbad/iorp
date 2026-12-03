@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import type { ListSort } from "@/lib/pagination";
@@ -13,10 +14,12 @@ import { SortChoice } from "./SortChoice";
  * search or filter goes back to page 1 (the caller's useListQuery does that). A list of dated records also offers its
  * order (`sort`/`onSort`: newest added, or newest by date).
  */
-export function ListToolbar({ search, onSearch, searchHint, status, onStatus, statuses, statusLabel, onClear, hasFilters, sort, onSort }: {
+export function ListToolbar({ search, onSearch, searchHint, status, onStatus, statuses, statusLabel, onClear, hasFilters, sort, onSort, children }: {
   search: string; onSearch: (value: string) => void; searchHint: string;
   status?: string; onStatus?: (value: string) => void; statuses?: { value: string; label: string }[]; statusLabel?: string;
   onClear: () => void; hasFilters?:boolean; sort?: ListSort; onSort?: (value: ListSort) => void;
+  /** A list's own extra filters, shown after the status. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("common.listFilters");
   const [text, setText] = useState(search);
@@ -43,6 +46,7 @@ export function ListToolbar({ search, onSearch, searchHint, status, onStatus, st
           </select>
         </label>
       ) : null}
+      {children}
       {sort && onSort ? <SortChoice sort={sort} onSort={onSort} /> : null}
       {filtered ? <button type="button" style={sharedStyles.secondaryButton} onClick={() => { setText(""); onClear(); }}>{t("clear")}</button> : null}
     </section>
