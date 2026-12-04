@@ -92,7 +92,7 @@
     "carriers": "شركات النقل",
     "contacts": "جهات الاتصال",
     "sites": "مواقع التسليم",
-    "phone2": "جوال آخر"
+    "secondary_phone": "جوال آخر"
   },
   "phoneExample": "05xxxxxxxx",
   "mapExample": "https://maps.google.com/…",

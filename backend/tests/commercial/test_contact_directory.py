@@ -122,14 +122,14 @@ def test_shipping_adds_a_contact_or_site_under_the_customer_without_making_it_de
     e=env;base=setup(e)
     e.ctx.auth_user.permissions.discard('commercial:customers:update')
     quick=f'/api/v1/shipping/directory/customers/{e.customer.id}'
-    made=e.client.post(quick+'/contacts',json=dict(name='Night receiver',phone='0551112222',phone2='٠٥٥٣٣٣٤٤٤٤',
+    made=e.client.post(quick+'/contacts',json=dict(name='Night receiver',phone='0551112222',secondary_phone='٠٥٥٣٣٣٤٤٤٤',
         notes='Receives 7 pm to 11 pm',is_default=True))
     assert made.status_code==201,made.text
-    assert made.json()['phone2']=='+966553334444' and made.json()['is_default'] is False and made.json()['notes']=='Receives 7 pm to 11 pm'
+    assert made.json()['secondary_phone']=='+966553334444' and made.json()['is_default'] is False and made.json()['notes']=='Receives 7 pm to 11 pm'
     site=e.client.post(quick+'/sites',json=dict(name='New warehouse',address='Road 9',notes='Gate 2, unloading after 4 pm'))
     assert site.status_code==201,site.text
     assert site.json()['notes']=='Gate 2, unloading after 4 pm'
-    assert e.client.post(quick+'/contacts',json=dict(name='Bad',phone2='x')).json()['detail']=='PHONE_INVALID'
+    assert e.client.post(quick+'/contacts',json=dict(name='Bad',secondary_phone='x')).json()['detail']=='PHONE_INVALID'
     assert e.client.post(f'/api/v1/shipping/directory/customers/{uuid4()}/contacts',json=dict(name='Nobody')).status_code==404
     e.ctx.auth_user.permissions.difference_update({'shipping:shipments:create','shipping:shipments:update'})
     assert e.client.post(quick+'/contacts',json=dict(name='Refused')).status_code==403

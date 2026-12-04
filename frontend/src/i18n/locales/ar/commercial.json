@@ -975,7 +975,7 @@
       "city": "المدينة",
       "city_other": "مدينة أخرى",
       "phone": "الهاتف",
-      "phone2": "الهاتف الثاني",
+      "secondary_phone": "الهاتف الثاني",
       "email": "البريد الإلكتروني",
       "relationship_stage": "مرحلة العلاقة",
       "opportunity_source": "مصدر الفرصة",

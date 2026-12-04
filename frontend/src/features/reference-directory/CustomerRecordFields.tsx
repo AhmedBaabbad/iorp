@@ -29,7 +29,7 @@ export function ContactFields({ value, onChange }: Props) {
     <Text field="name" required value={value} onChange={onChange} />
     <Text field="role" max={120} value={value} onChange={onChange} />
     <Text field="phone" type="tel" max={30} ltr placeholder={t("phoneExample")} value={value} onChange={onChange} />
-    <Text field="phone2" type="tel" max={30} ltr placeholder={t("phoneExample")} value={value} onChange={onChange} />
+    <Text field="secondary_phone" type="tel" max={30} ltr placeholder={t("phoneExample")} value={value} onChange={onChange} />
     <Text field="email" type="email" max={255} ltr value={value} onChange={onChange} />
     <Notes hint={t("contactNotesHint")} value={value} onChange={onChange} />
   </div>;

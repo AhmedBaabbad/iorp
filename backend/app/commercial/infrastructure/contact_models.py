@@ -27,7 +27,7 @@ class CustomerContact(CustomerRecord,Base):
     updated_by:Mapped[UUID|None]=mapped_column(ForeignKey('foundation_users.id'),nullable=True)
     email:Mapped[str|None]=mapped_column(String(255))
     role:Mapped[str|None]=mapped_column(String(120))
-    phone2:Mapped[str|None]=mapped_column(String(30))
+    secondary_phone:Mapped[str|None]=mapped_column(String(30))
     notes:Mapped[str|None]=mapped_column(Text)  # e.g. receiving hours
 
 

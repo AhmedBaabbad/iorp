@@ -32,7 +32,7 @@ ListKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
 
 class CustomerContactInput(ContactInput):
     phone: str | None = Field(None, max_length=30)
-    phone2: str | None = Field(None, max_length=30)
+    secondary_phone: str | None = Field(None, max_length=30)
     notes: str | None = Field(None, max_length=2000)
 
 

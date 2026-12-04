@@ -29,7 +29,7 @@ def save_record(db, tenant, customer, kind, payload, record_id=None):
         raise HTTPException(422, 'DIRECTORY_DATA_INVALID') from exc
     previous = None
     if kind == 'contacts':
-        data.phone, data.phone2 = _phone(data.phone), _phone(data.phone2)
+        data.phone, data.secondary_phone = _phone(data.phone), _phone(data.secondary_phone)
     else:
         previous = db.scalar(select(CustomerSite).where(CustomerSite.organization_id == org,
             CustomerSite.customer_id == customer.id, CustomerSite.id == record_id)) if record_id else None

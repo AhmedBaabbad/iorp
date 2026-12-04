@@ -20,11 +20,11 @@ import s from "@/features/production-demands/demands.module.css";
 
 type Row={id:string;name:string;active:boolean;version:number;is_default?:boolean;[key:string]:string|number|boolean|null|undefined};
 export type DirectoryKind="drivers"|"vehicles"|"carriers"|"contacts"|"sites";
-const fields:Record<DirectoryKind,string[]>={drivers:["name","phone","email","identity_no","license_no","license_expiry","vehicle_type","notes"],vehicles:["name","plate","vehicle_type"],carriers:["name","phone"],contacts:["name","role","phone","phone2","email","notes"],sites:["name","address","location_url","notes"]};
+const fields:Record<DirectoryKind,string[]>={drivers:["name","phone","email","identity_no","license_no","license_expiry","vehicle_type","notes"],vehicles:["name","plate","vehicle_type"],carriers:["name","phone"],contacts:["name","role","phone","secondary_phone","email","notes"],sites:["name","address","location_url","notes"]};
 const columns:Record<DirectoryKind,string[]>={
   drivers:["name","affiliation","phone","identity_no","license_no","license_expiry","default_vehicle_id","carrier_id","status"],
   vehicles:["name","plate","vehicle_type","carrier_id","status"],carriers:["name","phone","status"],
-  contacts:["name","role","phone","phone2","email","is_default","status"],sites:["name","city","address","contact_name","map","is_default","status"],
+  contacts:["name","role","phone","secondary_phone","email","is_default","status"],sites:["name","city","address","contact_name","map","is_default","status"],
 };
 
 export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:string;kind:DirectoryKind;writePermission:string;contactPath?:string}){

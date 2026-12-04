@@ -92,7 +92,7 @@
     "carriers": "Carriers",
     "contacts": "Contacts",
     "sites": "Delivery sites",
-    "phone2": "Other phone"
+    "secondary_phone": "Other phone"
   },
   "phoneExample": "05xxxxxxxx",
   "mapExample": "https://maps.google.com/…",

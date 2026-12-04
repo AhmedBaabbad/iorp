@@ -9,7 +9,7 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column('commercial_customer_contacts', sa.Column('phone2', sa.String(30), nullable=True))
+    op.add_column('commercial_customer_contacts', sa.Column('secondary_phone', sa.String(30), nullable=True))
     op.add_column('commercial_customer_contacts', sa.Column('notes', sa.Text(), nullable=True))
     op.add_column('commercial_customer_sites', sa.Column('notes', sa.Text(), nullable=True))
 
@@ -17,4 +17,4 @@ def upgrade():
 def downgrade():
     op.drop_column('commercial_customer_sites', 'notes')
     op.drop_column('commercial_customer_contacts', 'notes')
-    op.drop_column('commercial_customer_contacts', 'phone2')
+    op.drop_column('commercial_customer_contacts', 'secondary_phone')
