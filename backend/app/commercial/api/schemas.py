@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator, model_validator, StringConstraints
 from pydantic_core import PydanticCustomError
-from app.core.contact_records import ContactInput
+from app.core.contact_records import ContactInput, SiteInput
 
 from app.core.types import ISOAwareDatetime, ISODatetime
 
@@ -32,6 +32,12 @@ ListKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
 
 class CustomerContactInput(ContactInput):
     phone: str | None = Field(None, max_length=30)
+    secondary_phone: str | None = Field(None, max_length=30)
+    notes: str | None = Field(None, max_length=2000)
+
+
+class CustomerSiteInput(SiteInput):
+    notes: str | None = Field(None, max_length=2000)
 
 
 class PrimaryContactInput(BaseModel):

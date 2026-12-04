@@ -8,7 +8,7 @@ import css from "@/components/ui/records.module.css";
 export type Option = { id: string; name: string; detail?: string; is_default?: boolean; active?: boolean;
   address?: string|null; city?: string|null; city_other?: string|null; country?: string|null; location_url?: string|null;
   plate?: string; vehicle_type?: string|null; affiliation?: string; contact_id?: string|null; role?: string|null;
-  phone?: string|null; email?: string|null; identity_no?: string|null; worker_type?: string; default_vehicle_id?: string|null; license_expiry?: string|null };
+  phone?: string|null; secondary_phone?: string|null; notes?: string|null; email?: string|null; identity_no?: string|null; worker_type?: string; default_vehicle_id?: string|null; license_expiry?: string|null };
 
 export function DirectorySelect({ path, value, label, onChange, manual = false }: {
   path: string; value?: string|null; label: string; onChange: (id: string, row?: Option) => void; manual?: boolean;

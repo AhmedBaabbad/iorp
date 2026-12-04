@@ -33,18 +33,34 @@ lifecycle from preparation to receipt. All data is organization-scoped through `
 | Lifecycle | `attempt`, `ready_at`, `dispatched_at/by`, `delivered_at`, `received_by_name`, `delivery_notes`, `failed_at`, `cancel_reason`, `close_reason` |
 | Weights | `gate_weight_kg` (factory weighbridge, at dispatch), `received_weight_kg` (customer's, at delivery) |
 
-**Customer:** a registered customer (its name, phone, email and city fill the recipient's empty fields), or an unregistered
-one named by hand. A customer is always named (`CUSTOMER_REQUIRED`).
+**Customer:** a registered customer, or an unregistered one named by hand. A customer is always named (`CUSTOMER_REQUIRED`).
+Nothing else of the customer is copied: its own phone, email, city and country never fill the shipment (SHIP-PR1).
+
+**Recipient and destination (SHIP-PR1)** are the shipment's own copy and often differ from the customer's address:
+- A saved **contact** (`customer_contact_id`) and **delivery site** (`delivery_site_id`) of the customer fill them when
+  chosen, but only the fields not given in the same request. What is typed wins: an edit belongs to this shipment and
+  never changes the saved record (the form shows "edited for this shipment only" with *restore saved*).
+- A new customer brings its **default** site and contact (Commercial marks them); without a default the previous
+  customer's recipient and destination are cleared. A site's own contact is used only when no receiver was chosen.
+- An unregistered customer has no saved records. A **pickup** has no destination (the fields are cleared).
+- "+ new" in the form saves a contact or site under the customer through `CustomerDelivery.add`
+  (`POST /shipping/directory/customers/{customer_id}/{contacts|sites}`, shipment create/update permission): Commercial
+  validates it and records it in the customer's history; it is never made the default from there.
+- Contacts carry a second phone and notes (receiving hours); sites carry access notes (gate, unloading time).
 
 **Phones** are stored as `+<country><number>`: a Saudi local number (`05…`, `011…`) gets `+966`, Arabic digits are accepted,
-anything else is refused (`PHONE_INVALID`). A malformed phone stored on a customer is simply not copied.
+anything else is refused (`PHONE_INVALID`). A malformed phone on a saved contact is simply not copied.
+
+**The form (SHIP-PR1)** has tabs: shipment & customer, recipient & destination, transport, lines & weights, notes. A tab
+marked `!` still needs something to save, `•` something before "ready". Transport fields from a saved driver, vehicle or
+carrier stay bound to that record (change the record or choose another); every locked value has one look.
 
 **Delivery methods** (`domain/rules.py`):
 
 | Method | Needed before "ready" | Lifecycle |
 |--------|----------------------|-----------|
-| `factory_delivery` | driver name, vehicle plate | ready → dispatched → delivered |
-| `carrier` | carrier name | ready → dispatched → delivered |
+| `factory_delivery` | driver name, vehicle plate, destination (city + address or map link) | ready → dispatched → delivered |
+| `carrier` | carrier name, destination (city + address or map link) | ready → dispatched → delivered |
 | `pickup` | collector name, vehicle plate | ready → delivered (collected at the factory) |
 
 ```

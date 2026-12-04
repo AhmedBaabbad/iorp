@@ -20,8 +20,8 @@ CUSTOMERS_READ = 'commercial:customers:read'
 
 CUSTOMER_FIELDS = ('name', 'name_ar', 'name_en', 'status', 'sector', 'country', 'city', 'city_other', 'phone', 'email',
                    'relationship_stage', 'opportunity_source', 'priority_level', 'sales_owner', 'key_influencer_name', 'notes')
-CONTACT_FIELDS = ('name', 'phone', 'email', 'role', 'active', 'is_default')
-SITE_FIELDS = ('name', 'address', 'country', 'city', 'city_other', 'location_url', 'contact', 'active', 'is_default')
+CONTACT_FIELDS = ('name', 'phone', 'secondary_phone', 'email', 'role', 'notes', 'active', 'is_default')
+SITE_FIELDS = ('name', 'address', 'country', 'city', 'city_other', 'location_url', 'contact', 'notes', 'active', 'is_default')
 INTERACTION_FIELDS = ('interaction_type', 'interaction_date', 'subject', 'summary', 'outcome', 'next_step_hint')
 FOLLOW_UP_FIELDS = ('reason', 'due_date', 'priority', 'status', 'assigned_user', 'notes', 'completed_at')
 QUOTE_FIELDS = ('sample', 'issue_date', 'valid_until', 'currency', 'attention', 'subject', 'notes', 'tax_rate',

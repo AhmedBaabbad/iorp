@@ -8,7 +8,9 @@ import { snapshotPhone } from "../selected-records";
 import type { Option } from "@/features/reference-directory/RecordSelect";
 import { apiClient } from "@/lib/api-client";
 
-import { TransportSelection, DirectorySelect, type TransportValues } from "@/features/reference-directory/DirectorySelect";
+import { TransportSelection, type TransportValues } from "@/features/reference-directory/DirectorySelect";
+import { Tabs } from "@/components/ui/Tabs";
+import { SavedRecordPicker } from "./SavedRecordPicker";
 import { useLocale } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,16 +54,21 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const locale = useLocale();
   const d=useTranslations("directory");
   const [contactChoices,setContactChoices]=useState<Option[]>([]);
+  const [siteRow,setSiteRow]=useState<Option|undefined>();
+  const [contactRow,setContactRow]=useState<Option|undefined>();
+  // The customer's default site and contact are offered only when the user picks the customer, never on loading a note.
+  const applyDefaults = useRef(false);
   const [transport,setTransport]=useState<TransportValues>({});
   const location = useTranslations("common.location");
   const cityName = useListName("city", key => key), countryName = useListName("country");
   const [site,setSite]=useState<string|null>(null);
   const [contact,setContact]=useState<string|null>(null);
+  const siteRef = useRef<string|null>(null), contactRef = useRef<string|null>(null);
+  siteRef.current = site; contactRef.current = contact;
   const [method, setMethod] = useState<DeliveryMethod>("factory_delivery");
   const [date, setDate] = useState(todayIso());
   const [registered, setRegistered] = useState(true);
   const [customerId, setCustomerId] = useState("");
-  const defaultsCustomer = useRef("");
   const contactChanged = useRef(false);
   const siteChanged = useRef(false);
   const [query, setQuery] = useState("");
@@ -79,18 +86,15 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Choosing a saved record fills the shipment's own fields; they stay editable (SHIP-PR1).
   const selectContact = useCallback((id: string | null, row?: Option) => {
-    setContact(id);
-    setH(old=>({...old,consignee_name:row?.name??"",consignee_phone:snapshotPhone(row?.phone),consignee_email:row?.email??""}));
+    setContact(id); setContactRow(id ? row : undefined);
+    if (id && row) setH(old=>({...old,consignee_name:row.name??"",consignee_phone:snapshotPhone(row.phone),consignee_email:row.email??""}));
   }, []);
   const selectSite = useCallback((id: string | null, row?: Option) => {
-    setSite(id);
-    setH(old => ({ ...old,
-      delivery_address: String(row?.address ?? ""),
-      delivery_city: String(row?.city_other || row?.city || ""),
-      delivery_country: String(row?.country ?? ""),
-      location_url: String(row?.location_url ?? ""),
-    }));
+    setSite(id); setSiteRow(id ? row : undefined);
+    if (id && row) setH(old => ({ ...old, delivery_address: String(row.address ?? ""), delivery_city: String(row.city_other || row.city || ""),
+      delivery_country: String(row.country ?? ""), location_url: String(row.location_url ?? "") }));
   }, []);
 
   useEffect(() => {
@@ -98,7 +102,6 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
     let active = true;
     getShipment(shipmentId).then(x => {
       if (!active) return;
-      defaultsCustomer.current=x.customer_id??"";
       setTransport({driver_id:x.driver_id,vehicle_id:x.vehicle_id,carrier_id:x.carrier_id,driver_affiliation:x.driver_affiliation});setSite(x.delivery_site_id??null);setContact(x.customer_contact_id??null);
       setMethod(x.delivery_method); setDate(x.shipment_date); setRegistered(Boolean(x.customer_id)); setCustomerId(x.customer_id ?? "");
       setH(Object.fromEntries(Object.keys(EMPTY_HEADER).map(k => [k, (x[k as keyof Header] as string | null) ?? ""])) as Header);
@@ -134,14 +137,17 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   }, [orderQuery]);
 
   useEffect(() => {
-    if (!registered || !customerId) { defaultsCustomer.current = ""; return; }
-    if (defaultsCustomer.current === customerId) return;
-    defaultsCustomer.current = customerId;
+    if (!registered || !customerId) return;
     let active = true;
     const base = "/shipping/directory/customers/"+customerId;
     Promise.all([apiClient<Option[]>(base+"/contacts"), apiClient<Option[]>(base+"/sites")]).then(([contacts, sites]) => {
       if (!active) return;
       setContactChoices(contacts);
+      // The saved records behind a loaded note: to tell whether its fields were edited for this shipment.
+      setContactRow(old => old ?? contacts.find(row => row.id === contactRef.current));
+      setSiteRow(old => old ?? sites.find(row => row.id === siteRef.current));
+      if (!applyDefaults.current) return;
+      applyDefaults.current = false;
       const defaultContact = contacts.find(row => row.is_default && row.active !== false);
       const defaultSite = sites.find(row => row.is_default && row.active !== false);
       const siteContact = contacts.find(row => row.id === defaultSite?.contact_id && row.active !== false);
@@ -182,134 +188,184 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   }
 
   const input = (field: keyof Header, extra: Record<string, unknown> = {}) => {
-    const {disabled:bound,...props}=extra;
-    return <label className={s.field}>{t("fields."+field)}<input value={h[field]} disabled={busy||locked} readOnly={Boolean(bound)} onChange={event=>set(field,event.target.value)} {...props}/></label>;
+    const {disabled:bound,label,...props}=extra;
+    return <label className={s.field}>{typeof label === "string" ? label : t("fields."+field)}<input value={h[field]} disabled={busy||locked} readOnly={Boolean(bound)} onChange={event=>set(field,event.target.value)} {...props}/></label>;
   };
   const back = shipmentId ? `/shipments/${shipmentId}` : "/shipments";
   const title = editing ? t("editTitle") : t("createTitle");
+  const pickup = method === "pickup";
+  // Edited for this shipment only (the saved record keeps its own values).
+  const contactModified = Boolean(contact && contactRow) && (h.consignee_name !== (contactRow?.name ?? "")
+    || h.consignee_phone !== snapshotPhone(contactRow?.phone) || h.consignee_email !== (contactRow?.email ?? ""));
+  const siteModified = Boolean(site && siteRow) && (h.delivery_address !== String(siteRow?.address ?? "")
+    || h.delivery_city !== String(siteRow?.city_other || siteRow?.city || "") || (h.delivery_country ?? "") !== String(siteRow?.country ?? "")
+    || h.location_url !== String(siteRow?.location_url ?? ""));
+  // A saved site in a city outside the list keeps that name as typed on the site (not a "legacy" list value).
+  const otherCity = Boolean(h.delivery_city && siteRow && String(siteRow.city ?? "").endsWith("_other") && h.delivery_city === siteRow.city_other);
+  const customerMissing = registered ? !customerId : !h.customer_name.trim();
+  const destinationMissing = !pickup && (!h.delivery_city.trim() || !(h.delivery_address.trim() || h.location_url.trim()));
+  const linesMissing = !linesOk || grossBelowNet || Boolean(gross.trim() && !DECIMAL.test(gross.trim()));
+  // A tab that still needs something: required to save (!), or before the note is ready for loading (•).
+  const mark = (text: string, needed: boolean, beforeReady = false) => needed ? `${text} ${beforeReady ? "•" : "!"}` : text;
+
+  const basics = <>
+    <section className={s.panel}>
+      <div className={s.grid}>
+        <label className={s.field}>{t("fields.date")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+        <label className={s.field}>{t("fields.method")}
+          <select value={method} onChange={e => setMethod(e.target.value as DeliveryMethod)}>
+            {DELIVERY_METHODS.map(v => <option key={v} value={v}>{t(`methods.${v}`)}</option>)}
+          </select>
+        </label>
+        {input("customer_reference", { maxLength: 80, dir: "ltr" })}
+      </div>
+      <p className={s.muted} style={{ marginBottom: 0 }}>{t(`methodHints.${method}`)}</p>
+    </section>
+    <section className={s.panel}>
+      <h2 style={{ marginTop: 0 }}>{t("sections.customer")}</h2>
+      <div className={s.actions} role="radiogroup" aria-label={t("sections.customer")} style={{ marginBottom: 12 }}>
+        <label><input type="radio" checked={registered} onChange={() => setRegistered(true)} /> {t("registeredCustomer")}</label>
+        <label><input type="radio" checked={!registered} onChange={() => { setRegistered(false); setCustomerId(""); selectSite(null); selectContact(null); }} /> {t("namedCustomer")}</label>
+      </div>
+      <div className={s.grid}>
+        {registered ? <Combobox label={t("fields.customer")} value={customerId} required onSearch={setQuery}
+            options={customers.map(customer=>({...customer,name:customerDisplayName(customer,locale),detail:customer.customer_code??""}))}
+            onChange={(id, option)=>{
+              if (id === customerId) return;
+              contactChanged.current=false; siteChanged.current=false; applyDefaults.current=true;
+              setCustomerId(id); selectSite(null); selectContact(null);
+              // A new customer: nothing of the previous one stays. Only its country is offered (visibly) for the destination.
+              setH(old=>({...old,customer_name:"",consignee_name:"",consignee_phone:"",consignee_email:"",delivery_address:"",
+                delivery_country:String(option?.country ?? ""),delivery_city:"",location_url:""}));
+            }}/>
+          : input("customer_name", { required: true, maxLength: 255 })}
+      </div>
+      {registered && chosen && (chosen.phone || chosen.email) && <p className={s.muted} style={{ marginBottom: 0 }}>
+        {t("customerContacts", { phone: chosen.phone ?? "—", email: chosen.email ?? "—" })}</p>}
+    </section>
+  </>;
+
+  const recipient = <>
+    <section className={s.panel}>
+      <h2 style={{ marginTop: 0 }}>{t("sections.recipient")}</h2>
+      <div className={s.grid}>
+        {registered && customerId && <SavedRecordPicker kind="contacts" customerId={customerId} value={contact} row={contactRow}
+          modified={contactModified} prefill={{ name: h.consignee_name, phone: h.consignee_phone, email: h.consignee_email }}
+          onSelect={(id, row) => { contactChanged.current = true; selectContact(id, row); }}
+          onUnlink={() => { contactChanged.current = true; selectContact(null); }} onRestore={() => selectContact(contact, contactRow)} />}
+        {input("consignee_name", { maxLength: 255, placeholder: t("recipientPlaceholder") })}
+        {input("consignee_phone", { maxLength: 30, dir: "ltr", inputMode: "tel", placeholder: d("phoneExample") })}
+        {input("consignee_email", { maxLength: 255, dir: "ltr", type: "email" })}
+      </div>
+      <label style={{ display: "block", marginTop: 8 }}><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> {t("fields.notify_consignee")}</label>
+      <p className={s.muted} style={{ marginBottom: 0 }}>{t("notifyHint")}</p>
+    </section>
+    <section className={s.panel}>
+      <h2 style={{ marginTop: 0 }}>{t("sections.destination")}</h2>
+      {pickup ? <p className={s.muted} style={{ margin: 0 }}>{t("pickupNoDestination")}</p> : <>
+        <p className={s.muted} style={{ marginTop: 0 }}>{t("destinationHint")}</p>
+        <div className={s.grid}>
+          {registered && customerId && <SavedRecordPicker kind="sites" customerId={customerId} value={site} row={siteRow} modified={siteModified}
+            prefill={{ name: "", country: h.delivery_country ?? "", city: h.delivery_city, address: h.delivery_address, location_url: h.location_url }}
+            onSelect={(id, row) => {
+              siteChanged.current = true; if ((id || null) === site) return; selectSite(id, row);
+              // The site's own contact, unless a receiver was already chosen.
+              if (!contact && row?.contact_id) { const receiver = contactChoices.find(item => item.id === row.contact_id && item.active !== false); if (receiver) selectContact(receiver.id, receiver); }
+            }}
+            onUnlink={() => { siteChanged.current = true; selectSite(null); }} onRestore={() => selectSite(site, siteRow)} />}
+          <label className={s.field}>{location("country")}<ListSelect list="country" ariaLabel={location("country")} value={h.delivery_country ?? ""}
+            disabled={busy || locked} onChange={key => setH(old => ({ ...old, delivery_country: key, delivery_city: "" }))} /></label>
+          {otherCity ? <label className={s.field}>{t("fields.delivery_city")}
+            <input readOnly value={h.delivery_city} />
+            <button type="button" className={s.button} onClick={() => set("delivery_city", "")}>{t("chooseCity")}</button></label>
+          : <label className={s.field}>{t("fields.delivery_city")}<ListSelect list="city" ariaLabel={t("fields.delivery_city")} value={h.delivery_city}
+            parent={h.delivery_country || null} disabled={busy || locked} onChange={key => set("delivery_city", key)} /></label>}
+          {input("location_url", { maxLength: 500, dir: "ltr", type: "url", placeholder: d("mapExample") })}
+        </div>
+        <label className={s.field}>{t("fields.delivery_address")}<textarea maxLength={1000} value={h.delivery_address} onChange={e => set("delivery_address", e.target.value)} /></label>
+        <MapLink locationUrl={h.location_url} address={h.delivery_address} city={h.delivery_city ? cityName(h.delivery_city) : null}
+          country={h.delivery_country ? countryName(h.delivery_country) : null} />
+        {destinationMissing && <p className={s.muted} style={{ marginBottom: 0 }}>{t("destinationNeeded")}</p>}
+      </>}
+    </section>
+  </>;
+
+  const transportTab = <section className={s.panel}>
+    <TransportSelection value={transport} onChange={setTransport} carrier={method==="carrier"} onRecord={(kind,row)=>setH(old=>({...old,...(kind==="driver"?{driver_name:row?.name??"",driver_phone:snapshotPhone(row?.phone),driver_id_no:row?.identity_no??""}:kind==="vehicle"?{vehicle_plate:row?.plate??"",vehicle_type:row?.vehicle_type??""}:{carrier_name:row?.name??""})}))}/>
+    <div className={s.grid}>
+      {method === "carrier" ? <>
+        {input("carrier_name", { disabled:!!transport.carrier_id, maxLength: 200 })}
+        {input("tracking_no", { maxLength: 80, dir: "ltr" })}
+      </> : <>
+        {input("driver_name", { disabled:!!transport.driver_id, maxLength: 200, ...(pickup ? { label: t("fields.collector_name") } : {}) })}
+        {input("driver_phone", { disabled:!!transport.driver_id, maxLength: 30, dir: "ltr", inputMode: "tel" })}
+        {pickup && input("driver_id_no", { disabled:!!transport.driver_id, maxLength: 40, dir: "ltr" })}
+        {input("vehicle_plate", { disabled:!!transport.vehicle_id, maxLength: 40, placeholder: t("platePlaceholder") })}
+        <label className={s.field}>{t("fields.vehicle_type")}  {/* MD-003: from the organization's vehicle types */}
+          <ListSelect list="vehicle_type" value={h.vehicle_type} disabled={busy || locked || !!transport.vehicle_id} ariaLabel={t("fields.vehicle_type")}
+            onChange={key => set("vehicle_type", key)} /></label>
+      </>}
+    </div>
+    <p className={s.muted} style={{ marginBottom: 0 }}>{transport.driver_id || transport.vehicle_id || transport.carrier_id ? d("transportSavedHint") : d("transportHint")}</p>
+  </section>;
+
+  const linesTab = <>
+    <section className={s.panel} aria-label={t("sections.lines")}>
+      {lines.map((l, i) => <div key={i} data-row="shipment-lines" className={s.panel} style={{ margin: "0 0 10px", padding: 14 }}>
+        <div className={s.actions} style={{ justifyContent: "space-between", marginBottom: 8 }}>
+          <strong>{t("lineNo", { no: String(i + 1) })}</strong>
+          {lines.length > 1 && <button type="button" className={`${s.button} ${s.danger}`} onClick={() => setLines(old => old.filter((_, n) => n !== i))}>{t("removeLine")}</button>}
+        </div>
+        <div className={s.grid}>
+          <label className={s.field} style={{ gridColumn: "1 / -1" }}>{t("lineFields.description")}
+            <input required maxLength={255} value={l.description} onChange={e => setLine(i, "description", e.target.value)} /></label>
+          {(["width_mm", "thickness_mm"] as const).map(field => <label key={field} className={s.field}>{t(`lineFields.${field}`)}
+            <NumericSpecInput value={l[field]} allowsRange={field === "thickness_mm"} onValueChange={text => setLine(i, field, text)} /></label>)}
+          <label className={s.field}>{t("lineFields.quantity")}
+            <input required inputMode="decimal" dir="ltr" value={l.quantity} onChange={e => setLine(i, "quantity", e.target.value)} /></label>
+          <label className={s.field}>{t("lineFields.unit")}
+            <UnitSelect value={l.unit} onChange={v => setLines(old => old.map((row, n) => n === i ? { ...row, unit: v, ...(isWeightUnit(v) ? { unit_net_weight: "" } : {}) } : row))} ariaLabel={t("lineFields.unit")} /></label>
+          {!isWeightUnit(l.unit) && <><label className={s.field}>{t("lineFields.unit_net_weight")}
+            <input required={!unchangedLegacyQuantity(l)} inputMode="decimal" dir="ltr" value={l.unit_net_weight} onChange={e => setLine(i, "unit_net_weight", e.target.value)} /></label>
+          <label className={s.field}>{t("lineFields.weight_unit")}
+            <UnitSelect value={l.weight_unit} onChange={v => setLine(i, "weight_unit", v || "kg")} groups={["weight"]} ariaLabel={t("lineFields.weight_unit")} /></label></>}
+          <div className={s.field}><span>{t("lineFields.net_weight")}</span><output aria-label={t("lineFields.net_weight")}><bdi dir="ltr">{lineNet(l) ? `${lineNet(l)!.value} ${unitLabel(lineNet(l)!.unit)}` : "—"}</bdi></output>
+            {l.id && !isWeightUnit(l.unit) && !l.unit_net_weight.trim() && l.legacy_weight != null && unchangedLegacyQuantity(l) && <small>{t("legacyNetHint")}</small>}</div>
+          <Combobox label={t("lineFields.production_order")} value={l.production_order_id} onSearch={setOrderQuery}
+            options={orders.map(order=>({...order,name:order.number,detail:productName(order.product_type)}))} onChange={id=>setLine(i,"production_order_id",id)}/>
+        </div>
+      </div>)}
+      <div className={s.actions}>
+        <button type="button" className={s.button} onClick={() => { revealLine(); setLines(old => [...old, { ...EMPTY_LINE }]); }}>{t("addLine")}</button>
+        <span className={s.muted}>{t("totalsPreview", { weight: String(netTotal) })}</span>
+      </div>
+      {!linesOk && <p className={s.muted}>{t("linesHint")}</p>}
+    </section>
+    <section className={s.panel} aria-label={t("sections.weights")}>
+      <h2 style={{ marginTop: 0 }}>{t("sections.weights")}</h2>
+      <div className={s.grid}>
+        <label className={s.field}>{t("weights.gross")}<input inputMode="decimal" dir="ltr" value={gross} onChange={e => setGross(e.target.value)} /></label>
+        <label className={s.field}>{t("weights.grossUnit")}<UnitSelect value={grossUnit} onChange={v => setGrossUnit(v || "kg")} groups={["weight"]} ariaLabel={t("weights.grossUnit")} /></label>
+        <div className={s.field}><span>{t("weights.packaging")}</span><output aria-label={t("weights.packaging")}><bdi dir="ltr">{grossTotal === null ? "—" : `${Math.round((grossTotal - netTotal) * 1000) / 1000} ${unitLabel("kg")}`}</bdi></output></div>
+      </div>
+      {grossBelowNet && <p role="alert" className={s.error}>{errors("GROSS_BELOW_NET")}</p>}
+    </section>
+  </>;
 
   return <PageFrame title={title} subtitle={t("formSubtitle")} action={<Link href={back} className={s.button}>{t("back")}</Link>}>
-    {loading ? <p className={s.muted}>{messages("loading.default")}</p> : <form onKeyDownCapture={unsaved.onKeyboardInteraction} onChangeCapture={unsaved.onInteraction} onClickCapture={unsaved.onInteraction} onSubmit={submit} aria-label={title}>{unsaved.confirmation}
+    {loading ? <p className={s.muted}>{messages("loading.default")}</p> : <form noValidate onKeyDownCapture={unsaved.onKeyboardInteraction} onChangeCapture={unsaved.onInteraction} onClickCapture={unsaved.onInteraction} onSubmit={submit} aria-label={title}>{unsaved.confirmation}
       {locked && <p role="status" className={s.error}>{t("lockedHint")}</p>}
       <fieldset disabled={busy || locked} style={{ border: 0, padding: 0, margin: 0 }}>
-        <section className={s.panel}>
-          <h2 style={{ marginTop: 0 }}>{t("sections.basics")}</h2>
-          <div className={s.grid}>
-            <label className={s.field}>{t("fields.date")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
-            <label className={s.field}>{t("fields.method")}
-              <select value={method} onChange={e => setMethod(e.target.value as DeliveryMethod)}>
-                {DELIVERY_METHODS.map(v => <option key={v} value={v}>{t(`methods.${v}`)}</option>)}
-              </select>
-            </label>
-            {input("customer_reference", { maxLength: 80, dir: "ltr" })}
-          </div>
-          <p className={s.muted} style={{ marginBottom: 0 }}>{t(`methodHints.${method}`)}</p>
-        </section>
-
-        <section className={s.panel}>
-          <h2 style={{ marginTop: 0 }}>{t("sections.customer")}</h2>
-          <div className={s.actions} role="radiogroup" aria-label={t("sections.customer")} style={{ marginBottom: 12 }}>
-            <label><input type="radio" checked={registered} onChange={() => setRegistered(true)} /> {t("registeredCustomer")}</label>
-            <label><input type="radio" checked={!registered} onChange={() => { setRegistered(false); setCustomerId("");setSite(null);setContact(null); }} /> {t("namedCustomer")}</label>
-          </div>
-          <div className={s.grid}>
-            {registered ? <>
-              <Combobox label={t("fields.customer")} value={customerId} required onSearch={setQuery}
-                options={customers.map(customer=>({...customer,name:customerDisplayName(customer,locale),detail:customer.customer_code??""}))}
-                onChange={id=>{contactChanged.current=false;siteChanged.current=false;setCustomerId(id);setSite(null);setContact(null);setH(old=>({...old,customer_name:"",consignee_name:"",consignee_phone:"",consignee_email:"",delivery_address:"",delivery_country:"",delivery_city:"",location_url:""}));}}/>
-            </> : input("customer_name", { required: true, maxLength: 255 })}
-          </div>
-          {registered && chosen && (chosen.phone || chosen.email) && <p className={s.muted} style={{ marginBottom: 0 }}>
-            {t("customerContacts", { phone: chosen.phone ?? "—", email: chosen.email ?? "—" })}</p>}
-        </section>
-
-        <section className={s.panel}>
-          <h2 style={{ marginTop: 0 }}>{t("sections.recipient")}</h2>
-          {registered&&customerId&&<>
-            <DirectorySelect manual key={"site-"+customerId} path={"/shipping/directory/customers/"+customerId+"/sites"} value={site} label={d("savedSite")}
-              onChange={(id,row)=>{siteChanged.current=true;if((id||null)===site)return;selectSite(id||null,row);if(!contact&&!contactChanged.current&&row?.contact_id){const receiver=contactChoices.find(item=>item.id===row.contact_id&&item.active!==false);if(receiver)selectContact(receiver.id,receiver);}}}/>
-            <DirectorySelect manual key={"contact-"+customerId} path={"/shipping/directory/customers/"+customerId+"/contacts"} value={contact} label={d("savedContact")}
-              onChange={(id,row)=>{contactChanged.current=true;if((id||null)===contact)return;selectContact(id||null,row);}}/>
-          </>}
-          <div className={s.grid}>
-            {input("consignee_name", { disabled:!!contact, maxLength: 255, placeholder: t("recipientPlaceholder") })}
-            {input("consignee_phone", { disabled:!!contact, maxLength: 30, dir: "ltr", inputMode: "tel", placeholder: d("phoneExample") })}
-            {input("consignee_email", { disabled:!!contact, maxLength: 255, dir: "ltr", type: "email" })}
-            <label className={s.field}>{location("country")}<ListSelect list="country" ariaLabel={location("country")} value={h.delivery_country || chosen?.country || ""}
-              disabled={busy || locked || !!site} onChange={key=>setH(old=>({...old,delivery_country:key,delivery_city:""}))}/></label>
-            <label className={s.field}>{t("fields.delivery_city")}{site?<input readOnly value={h.delivery_city?cityName(h.delivery_city):""}/>:<ListSelect list="city" ariaLabel={t("fields.delivery_city")} value={h.delivery_city}
-              parent={h.delivery_country || chosen?.country || null} disabled={busy || locked || !(h.delivery_country || chosen?.country)} onChange={key => set("delivery_city", key)} />}</label>
-            {input("location_url", { disabled:!!site, maxLength: 500, dir: "ltr", type: "url", placeholder: d("mapExample") })}
-          </div>
-          <label className={s.field}>{t("fields.delivery_address")}<textarea readOnly={!!site} maxLength={1000} value={h.delivery_address} onChange={e => set("delivery_address", e.target.value)} /></label>
-          <MapLink locationUrl={h.location_url} address={h.delivery_address} city={h.delivery_city ? cityName(h.delivery_city) : null} country={(h.delivery_country || customers.find(c=>c.id===customerId)?.country) ? countryName(h.delivery_country || customers.find(c=>c.id===customerId)?.country) : null} />
-          <label style={{ display: "block", marginTop: 8 }}><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> {t("fields.notify_consignee")}</label>
-          <p className={s.muted} style={{ marginBottom: 0 }}>{t("notifyHint")}</p>
-        </section>
-
-        <section className={s.panel}>
-          <h2 style={{ marginTop: 0 }}>{t("sections.transport")}</h2>
-          <TransportSelection value={transport} onChange={setTransport} carrier={method==="carrier"} onRecord={(kind,row)=>setH(old=>({...old,...(kind==="driver"?{driver_name:row?.name??"",driver_phone:snapshotPhone(row?.phone),driver_id_no:row?.identity_no??""}:kind==="vehicle"?{vehicle_plate:row?.plate??"",vehicle_type:row?.vehicle_type??""}:{carrier_name:row?.name??""})}))}/>
-          <div className={s.grid}>
-            {method === "carrier" ? <>
-              {input("carrier_name", { disabled:!!transport.carrier_id, maxLength: 200 })}
-              {input("tracking_no", { maxLength: 80, dir: "ltr" })}
-            </> : <>
-              <label className={s.field}>{method === "pickup" ? t("fields.collector_name") : t("fields.driver_name")}
-                <input readOnly={!!transport.driver_id} value={h.driver_name} maxLength={200} onChange={e => set("driver_name", e.target.value)} /></label>
-              {input("driver_phone", { disabled:!!transport.driver_id, maxLength: 30, dir: "ltr", inputMode: "tel" })}
-              {method === "pickup" && input("driver_id_no", { disabled:!!transport.driver_id, maxLength: 40, dir: "ltr" })}
-              {input("vehicle_plate", { disabled:!!transport.vehicle_id, maxLength: 40, placeholder: t("platePlaceholder") })}
-              <label className={s.field}>{t("fields.vehicle_type")}  {/* MD-003: from the organization's vehicle types */}
-                <ListSelect list="vehicle_type" value={h.vehicle_type} disabled={busy || locked || !!transport.vehicle_id} ariaLabel={t("fields.vehicle_type")}
-                  onChange={key => set("vehicle_type", key)} /></label>
-            </>}
-          </div>
-          <p className={s.muted} style={{ marginBottom: 0 }}>{d("transportHint")}</p>
-        </section>
-
-        <section className={s.panel} aria-label={t("sections.lines")}>
-          <h2 style={{ marginTop: 0 }}>{t("sections.lines")}</h2>
-          {lines.map((l, i) => <div key={i} data-row="shipment-lines" className={s.panel} style={{ margin: "0 0 10px", padding: 14 }}>
-            <div className={s.actions} style={{ justifyContent: "space-between", marginBottom: 8 }}>
-              <strong>{t("lineNo", { no: String(i + 1) })}</strong>
-              {lines.length > 1 && <button type="button" className={`${s.button} ${s.danger}`} onClick={() => setLines(old => old.filter((_, n) => n !== i))}>{t("removeLine")}</button>}
-            </div>
-            <div className={s.grid}>
-              <label className={s.field} style={{ gridColumn: "1 / -1" }}>{t("lineFields.description")}
-                <input required maxLength={255} value={l.description} onChange={e => setLine(i, "description", e.target.value)} /></label>
-              {(["width_mm", "thickness_mm"] as const).map(field => <label key={field} className={s.field}>{t(`lineFields.${field}`)}
-                <NumericSpecInput value={l[field]} allowsRange={field === "thickness_mm"} onValueChange={text => setLine(i, field, text)} /></label>)}
-              <label className={s.field}>{t("lineFields.quantity")}
-                <input required inputMode="decimal" dir="ltr" value={l.quantity} onChange={e => setLine(i, "quantity", e.target.value)} /></label>
-              <label className={s.field}>{t("lineFields.unit")}
-                <UnitSelect value={l.unit} onChange={v => setLines(old => old.map((row, n) => n === i ? { ...row, unit: v, ...(isWeightUnit(v) ? { unit_net_weight: "" } : {}) } : row))} ariaLabel={t("lineFields.unit")} /></label>
-              {!isWeightUnit(l.unit) && <><label className={s.field}>{t("lineFields.unit_net_weight")}
-                <input required={!unchangedLegacyQuantity(l)} inputMode="decimal" dir="ltr" value={l.unit_net_weight} onChange={e => setLine(i, "unit_net_weight", e.target.value)} /></label>
-              <label className={s.field}>{t("lineFields.weight_unit")}
-                <UnitSelect value={l.weight_unit} onChange={v => setLine(i, "weight_unit", v || "kg")} groups={["weight"]} ariaLabel={t("lineFields.weight_unit")} /></label></>}
-              <div className={s.field}><span>{t("lineFields.net_weight")}</span><output aria-label={t("lineFields.net_weight")}><bdi dir="ltr">{lineNet(l) ? `${lineNet(l)!.value} ${unitLabel(lineNet(l)!.unit)}` : "—"}</bdi></output>
-                {l.id && !isWeightUnit(l.unit) && !l.unit_net_weight.trim() && l.legacy_weight != null && unchangedLegacyQuantity(l) && <small>{t("legacyNetHint")}</small>}</div>
-              <Combobox label={t("lineFields.production_order")} value={l.production_order_id} onSearch={setOrderQuery}
-                options={orders.map(order=>({...order,name:order.number,detail:productName(order.product_type)}))} onChange={id=>setLine(i,"production_order_id",id)}/>
-            </div>
-          </div>)}
-          <div className={s.actions}>
-            <button type="button" className={s.button} onClick={() => { revealLine(); setLines(old => [...old, { ...EMPTY_LINE }]); }}>{t("addLine")}</button>
-            <span className={s.muted}>{t("totalsPreview", { weight: String(netTotal) })}</span>
-          </div>
-          <div className={s.grid}>
-            <label className={s.field}>{t("weights.gross")}<input inputMode="decimal" dir="ltr" value={gross} onChange={e => setGross(e.target.value)} /></label>
-            <label className={s.field}>{t("weights.grossUnit")}<UnitSelect value={grossUnit} onChange={v => setGrossUnit(v || "kg")} groups={["weight"]} ariaLabel={t("weights.grossUnit")} /></label>
-            <div className={s.field}><span>{t("weights.packaging")}</span><output aria-label={t("weights.packaging")}><bdi dir="ltr">{grossTotal === null ? "—" : `${Math.round((grossTotal - netTotal) * 1000) / 1000} ${unitLabel("kg")}`}</bdi></output></div>
-          </div>
-          {grossBelowNet && <p role="alert" className={s.error}>{errors("GROSS_BELOW_NET")}</p>}
-          {!linesOk && <p className={s.muted}>{t("linesHint")}</p>}
-        </section>
-
-        <section className={s.panel}>
-          <label className={s.field}>{t("fields.notes")}<textarea maxLength={4000} value={h.notes} onChange={e => set("notes", e.target.value)} /></label>
-        </section>
+        <Tabs label={t("formTabs")} queryKey="section" items={[
+          { id: "basics", label: mark(t("tabs.basics"), customerMissing || !date), content: basics },
+          { id: "recipient", label: mark(t("tabs.recipient"), destinationMissing, true), content: recipient },
+          { id: "transport", label: t("tabs.transport"), content: transportTab },
+          { id: "lines", label: mark(t("tabs.lines"), linesMissing), content: linesTab },
+          { id: "notes", label: t("tabs.notes"), content: <section className={s.panel}>
+            <label className={s.field}>{t("fields.notes")}<textarea maxLength={4000} value={h.notes} onChange={e => set("notes", e.target.value)} /></label>
+          </section> },
+        ]} />
+        <p className={s.muted}>{t("tabMarks")}</p>
       </fieldset>
       {error && <p role="alert" className={s.error}>{error}</p>}
       <div className={s.actions}>

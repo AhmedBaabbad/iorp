@@ -15,9 +15,9 @@
   "empty": "No shipments",
   "emptyHint": "Create a shipment to issue a delivery note.",
   "methodHints": {
-    "factory_delivery": "The factory's driver delivers: his name and the vehicle plate are needed before it is ready.",
+    "factory_delivery": "The factory's driver delivers: the driver's name, the vehicle plate and the destination are needed before it is ready.",
     "pickup": "The customer collects at the factory: the collector's name and vehicle plate are needed; receipt is recorded at the gate.",
-    "carrier": "A carrier delivers: its name is needed, and the waybill number if any."
+    "carrier": "A carrier company delivers: the company and the destination are needed, and the tracking number if any."
   },
   "fields": {
     "status": "Status",
@@ -78,7 +78,8 @@
     "lines": "Items",
     "returns": "Returns",
     "attachments": "Proof of delivery and documents",
-    "weights": "Weights"
+    "weights": "Weights",
+    "destination": "Delivery destination"
   },
   "registeredCustomer": "Registered customer",
   "namedCustomer": "Unregistered customer",
@@ -86,7 +87,7 @@
   "searchCustomerPlaceholder": "Name or code",
   "chooseCustomer": "Choose the customer",
   "noCustomers": "No matching customers",
-  "customerContacts": "Customer contacts: {phone} · {email} — copied to the recipient when its fields are left empty.",
+  "customerContacts": "Customer details for reference: {phone} · {email} — not copied to the shipment.",
   "recipientPlaceholder": "If different from the customer",
   "notifyHint": "Used later to send shipment notifications (WhatsApp, SMS or email). Nothing is sent now.",
   "platePlaceholder": "e.g. ABC 1234",
@@ -505,5 +506,18 @@
       "shipment_return_received": "Received",
       "shipment_return_cancelled": "Cancelled"
     }
-  }
+  },
+  "formTabs": "Delivery note sections",
+  "tabs": {
+    "basics": "Shipment & customer",
+    "recipient": "Recipient & destination",
+    "transport": "Transport",
+    "lines": "Lines & weights",
+    "notes": "Shipment notes"
+  },
+  "tabMarks": "! = needed to save · • = needed before ready",
+  "pickupNoDestination": "Pickup at the factory: there is no delivery destination, the customer collects at the gate.",
+  "destinationHint": "The destination belongs to this shipment and may differ from the customer's address. Choose a saved site or type a new destination; you can save it to the customer's sites.",
+  "destinationNeeded": "Before ready: choose the city, and type the address or add a map link.",
+  "chooseCity": "Choose a city from the list"
 }

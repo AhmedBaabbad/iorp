@@ -32,6 +32,8 @@ PHONES = ("consignee_phone", "driver_phone")
 # What a rescheduled note may change: who carries it, and when (never its customer or its lines).
 TRANSPORT = ("driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "delivery_method", "shipment_date", "driver_name", "driver_phone", "driver_id_no", "vehicle_plate", "vehicle_type",
              "carrier_name", "tracking_no")
+DESTINATION = {"address": "delivery_address", "country": "delivery_country", "city": "delivery_city", "location_url": "location_url"}
+RECIPIENT = {"name": "consignee_name", "phone": "consignee_phone", "email": "consignee_email"}
 LINE_FIELDS = ("description", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "production_order_id")
 
 
@@ -101,7 +103,7 @@ class ShipmentService:
                         delivered_recorded_by_name=names.get(s.delivered_recorded_by_user_id),
                         quantities=[dict(unit=u, quantity=q) for u, q in totals["quantities"].items()], weight_total_kg=totals["weight_kg"],
                         packaging_weight_kg=rules.packaging_weight(s.gross_weight_kg, totals["weight_kg"]),
-                        missing_details=rules.method_gaps(s) if s.status == rules.DRAFT else [],
+                        missing_details=rules.method_gaps(s) + rules.destination_gaps(s) if s.status == rules.DRAFT else [],
                         open_returns=sum(1 for r in returns if r.status in R.OPEN),
                         actions=rules.actions(s.status, s.delivery_method, lambda a: can(P.SHIPMENT_ACTIONS[a]), s.attempt,
                                               self._back_at_factory(returns), any(q > 0 for q in left.values())))
@@ -128,7 +130,7 @@ class ShipmentService:
             shipment.gross_weight_kg = _kg(values["gross_weight"], values.get("gross_weight_unit", "kg"))
         from app.core.interfaces.transport_directory import apply_transport
         values = apply_transport(self.db, self.org, shipment, values)
-        self._delivery_selection(shipment, values)
+        site_cities = self._delivery_selection(shipment, values)
         if values.get("location_url"):
             from app.core.location_fields import https_location
             try:
@@ -142,18 +144,9 @@ class ShipmentService:
                 shipment.customer_id = customer["id"]
                 if not (values.get("customer_name") or "").strip():
                     values["customer_name"] = customer["name"]
-                # A registered customer's contacts fill the recipient's when those are left empty.
-                for field, source in (("consignee_phone", "phone"), ("consignee_email", "email"), ("delivery_city", "city"), ("delivery_country", "country")):
-                    if not values.get(field) and not getattr(shipment, field) and customer[source]:
-                        values[field] = customer[source]
-                        if field == "consignee_phone":
-                            try:  # a stored phone in another format is simply not copied (a typed one is still validated)
-                                rules.normalize_phone(customer[source])
-                            except ShippingError:
-                                values[field] = None
-        # MD-002: the delivery city is one of the organization's cities; the stored one (or the customer's) may stay.
-        if values.get("delivery_city") and not values.get("delivery_site_id", shipment.delivery_site_id) and unknown_list_values(self.db, self.org, "city", [values["delivery_city"]],
-                                                               [shipment.delivery_city, *([customer["city"]] if "customer_id" in values and values["customer_id"] else [])]):
+        # MD-002: the delivery city is one of the organization's cities; the stored one, or a saved site's, may stay.
+        if values.get("delivery_city") and unknown_list_values(self.db, self.org, "city", [values["delivery_city"]],
+                                                               [shipment.delivery_city, *site_cities]):
             raise ShippingError("LIST_VALUE_UNKNOWN", 400, field="delivery_city", value=values["delivery_city"])
         if values.get("customer_name") is not None:
             shipment.customer_name = values["customer_name"].strip()
@@ -191,40 +184,48 @@ class ShipmentService:
             rules.assert_line(line)
             shipment.lines.append(line)
 
-    def _delivery_selection(self, shipment, values):
+    def _delivery_selection(self, shipment, values) -> list:
+        """The recipient and the destination are the shipment's own copy (SHIP-PR1).
+
+        A saved site or contact of the customer fills them when it is chosen, but only the fields not given in the
+        same request: what is typed for this shipment wins and never changes the saved record. A new customer brings
+        its default site and contact (nothing else of the customer is copied: the destination is often elsewhere);
+        an unregistered customer has none, and a pickup has no destination. Returns the cities taken from a site.
+        """
         from app.core.interfaces.customer_delivery import directory
-        contact_explicit='customer_contact_id' in values or (values.get('customer_id',shipment.customer_id)==shipment.customer_id and bool(shipment.customer_contact_id))
-        customer_id=values.get('customer_id',shipment.customer_id)
-        changed=customer_id!=shipment.customer_id
-        if customer_id and changed:
-            for key,kind in (('customer_contact_id','contacts'),('delivery_site_id','sites')):
-                if key not in values:
-                    default=directory().default(self.db,self.org,customer_id,kind)
-                    if default:values[key]=default['id']
-            contact_explicit=contact_explicit or bool(values.get('customer_contact_id'))
-        for key in ('delivery_site_id','customer_contact_id'):
-            if changed and key not in values:values[key]=None
-        for key,kind,mapping in (
-            ('delivery_site_id','sites',{'address':'delivery_address','country':'delivery_country','city':'delivery_city','location_url':'location_url'}),
-            ('customer_contact_id','contacts',{'name':'consignee_name','phone':'consignee_phone','email':'consignee_email'})):
-            selected=values.get(key,getattr(shipment,key,None))
-            if changed and not selected and getattr(shipment,key,None):
+        customer_id = values.get("customer_id", shipment.customer_id)
+        changed = "customer_id" in values and customer_id != shipment.customer_id
+        method = values.get("delivery_method") or shipment.delivery_method
+        if method == rules.PICKUP:
+            values.update(delivery_site_id=None, **{target: None for target in DESTINATION.values()})
+        contact_chosen = "customer_contact_id" in values  # given in this request (even as none): a site does not replace it
+        for key, kind in (("customer_contact_id", "contacts"), ("delivery_site_id", "sites")):
+            if not customer_id:
+                values[key] = None
+            elif changed and key not in values:
+                default = directory().default(self.db, self.org, customer_id, kind)
+                values[key] = default["id"] if default else None
+        cities = []
+        for key, kind, mapping in (("delivery_site_id", "sites", DESTINATION), ("customer_contact_id", "contacts", RECIPIENT)):
+            selected, previous = values.get(key, getattr(shipment, key)), getattr(shipment, key)
+            if selected and (selected != previous or changed):
+                source = directory().resolve(self.db, self.org, customer_id, kind, selected)
+                for field, target in mapping.items():
+                    if target not in values:
+                        values[target] = source[field]
+                        if target == "consignee_phone":
+                            try:  # a saved phone in an old format is simply not copied (a typed one is still checked)
+                                values[target] = rules.normalize_phone(values[target])
+                            except ShippingError:
+                                values[target] = None
+                if kind == "sites":
+                    cities.append(source["city"])
+                    if source.get("contact_id") and not contact_chosen and not values.get("customer_contact_id", shipment.customer_contact_id):
+                        values["customer_contact_id"] = source["contact_id"]
+            elif changed and not selected:
                 for target in mapping.values():
-                    if target not in values or values[target]==getattr(shipment,target):values[target]=None
-            if not selected:continue
-            if selected!=getattr(shipment,key,None) or changed:
-                source=directory().resolve(self.db,self.org,customer_id,kind,selected)
-                values.update({target:source[field] for field,target in mapping.items()})
-                if kind=='contacts':
-                    try:values['consignee_phone']=rules.normalize_phone(values.get('consignee_phone'))
-                    except ShippingError:values['consignee_phone']=None
-                if kind=='sites' and source.get('contact_id') and not contact_explicit and not values.get('customer_contact_id'):
-                    values['customer_contact_id']=source['contact_id']
-            else:
-                values.update({target:getattr(shipment,target) for target in mapping.values()})
-                if kind=='contacts':
-                    try:values['consignee_phone']=rules.normalize_phone(values.get('consignee_phone'))
-                    except ShippingError:values['consignee_phone']=None
+                    values.setdefault(target, None)  # the previous customer's recipient or destination does not stay
+        return cities
 
     def create(self, data) -> Shipment:
         values = data.model_dump(exclude={"lines"},exclude_unset=True)
