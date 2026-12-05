@@ -75,6 +75,9 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
     return_file = as_b("post", f"/shipping/returns/{ret['id']}/attachments", data=dict(kind="photo"), files=dict(file=("r.png", png())))
     return_file = return_file[0] if isinstance(return_file, list) else return_file
     item = as_b("post", "/masterdata/lists/sector", json=dict(name_ar="قطاع ب", name_en="B sector"))
+    vehicle = as_b("post", "/shipping/directory/vehicles", json=dict(name="B truck", plate="B 777"))
+    driver = as_b("post", "/shipping/directory/drivers", json=dict(name="B driver", affiliation="external", identity_no="B-ID-1",
+                                                                  vehicle_ids=[vehicle["id"]]))
     deputy = User(organization_id=d["org_b"].id, full_name="B Deputy", email="deputy-b@example.com",
                   password_hash=hash_password("Test1234!"), status=UserStatus.ACTIVE)
     db.add(deputy); db.commit()
@@ -93,7 +96,7 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         "supplier_id": supplier["id"], "material_id": material["id"], "record_id": contact["id"], "receipt_id": receipt["id"],
         "order_id": order["id"], "shipment_id": shipment["id"], "return_id": ret["id"], "item_id": item["id"],
         "delegation_id": delegation["id"], "member_id": str(d["member_b"].id), "customer_id": str(d["customer_b"].id),
-        "resource_id": order["id"],
+        "resource_id": order["id"], "driver_id": driver["id"], "vehicle_id": vehicle["id"],
     }
     files = {"shipment": (shipment["id"], shipment_file["id"]), "return": (ret["id"], return_file["id"])}
     reads = [f"/procurement/suppliers/{supplier['id']}", f"/procurement/receipts/{receipt['id']}",
@@ -211,6 +214,6 @@ def test_every_swept_module_identifier_route_is_covered():
     """The guard: a new identifier route in these modules must be reachable by the sweep (a known parameter)."""
     known = set(NAMED) | {"attachment_id", "supplier_id", "material_id", "record_id", "receipt_id", "order_id", "shipment_id",
                           "return_id", "item_id", "delegation_id", "member_id", "customer_id", "announcement_id", "resource_id",
-                          "product_id"}
+                          "product_id", "driver_id", "vehicle_id"}
     unknown = sorted({(m, p) for m, p in _routes() for name in re.findall(r"\{(\w+)\}", p) if name not in known})
     assert not unknown, f"Add these routes to the cross-tenant sweep: {unknown}"

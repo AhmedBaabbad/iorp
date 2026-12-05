@@ -71,7 +71,8 @@
       "commercial": "المبيعات",
       "production": "الإنتاج",
       "quality": "الجودة",
-      "procurement": "المشتريات"
+      "procurement": "المشتريات",
+      "shipping": "الشحن"
     }
   },
   "select": {

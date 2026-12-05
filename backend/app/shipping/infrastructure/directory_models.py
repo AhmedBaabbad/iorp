@@ -50,3 +50,13 @@ class Vehicle(DirectoryRecord, Base):
     plate: Mapped[str] = mapped_column(String(40))
     vehicle_type: Mapped[str | None] = mapped_column(String(80))
     carrier_id: Mapped[UUID | None] = mapped_column(ForeignKey('shipping_carriers.id'))
+
+
+class DriverVehicle(Base):
+    """The vehicles a driver drives (SHIP-PR1b); the driver's default vehicle is one of them."""
+    __tablename__ = 'shipping_driver_vehicles'
+    __table_args__ = (Index('ix_shipping_driver_vehicles_org', 'organization_id'), Index('ix_shipping_driver_vehicles_vehicle', 'vehicle_id'))
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey('foundation_organizations.id'))
+    driver_id: Mapped[UUID] = mapped_column(ForeignKey('shipping_drivers.id', ondelete='CASCADE'), primary_key=True)
+    vehicle_id: Mapped[UUID] = mapped_column(ForeignKey('shipping_vehicles.id', ondelete='CASCADE'), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=utc_now)

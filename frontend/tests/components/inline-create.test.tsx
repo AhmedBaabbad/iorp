@@ -59,7 +59,6 @@ it.each(["customer","shipment"])("adds a city inside the %s form without losing 
   if(form==="shipment"){
     fireEvent.click(screen.getByLabelText("Unregistered customer"));
     changeControl(screen.getByLabelText("Customer name"),{target:{value:"Kept customer"}});
-    fireEvent.click(screen.getByRole("tab",{name:/Recipient/}));  // SHIP-PR1: the destination has its own tab
     await findRecordOption("Saudi Arabia");
     changeControl(screen.getByLabelText("Country"),{target:{value:"sa"}});
   }else changeControl(screen.getByLabelText("Name in Arabic"),{target:{value:"Kept customer"}});

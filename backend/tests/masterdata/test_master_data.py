@@ -111,7 +111,7 @@ def test_legacy_product_types_are_mapped_by_each_module(md):
     assert not any(r["value"] == "pp_strap" for r in md.client.get(f"{ROOT}/products/legacy").json())  # now a product
     r = md.client.post(f"{ROOT}/products/legacy/map", json=dict(value="اشرطة تربيط ", product_id=p["id"]))
     assert r.status_code == 200, r.text
-    assert r.json()["changed"] == {"commercial": 1, "production": 1, "quality": 0, "procurement": 0}
+    assert r.json()["changed"] == {"commercial": 1, "production": 1, "quality": 0, "procurement": 0, "shipping": 0}
     assert md.db.scalar(select(ProductionDemandItem.product_type).where(ProductionDemandItem.production_demand_id == demand.id)) == "pp_strap"
     assert code(md.client.post(f"{ROOT}/products/legacy/map", json=dict(value="nothing", product_id=p["id"]))) == "LEGACY_VALUE_NOT_FOUND"
 

@@ -22,7 +22,7 @@ type Row={id:string;name:string;active:boolean;version:number;is_default?:boolea
 export type DirectoryKind="drivers"|"vehicles"|"carriers"|"contacts"|"sites";
 const fields:Record<DirectoryKind,string[]>={drivers:["name","phone","email","identity_no","license_no","license_expiry","vehicle_type","notes"],vehicles:["name","plate","vehicle_type"],carriers:["name","phone"],contacts:["name","role","phone","secondary_phone","email","notes"],sites:["name","address","location_url","notes"]};
 const columns:Record<DirectoryKind,string[]>={
-  drivers:["name","affiliation","phone","identity_no","license_no","license_expiry","default_vehicle_id","carrier_id","status"],
+  drivers:["name","affiliation","phone","identity_no","license_no","license_expiry","vehicles","carrier_id","status"],
   vehicles:["name","plate","vehicle_type","carrier_id","status"],carriers:["name","phone","status"],
   contacts:["name","role","phone","secondary_phone","email","is_default","status"],sites:["name","city","address","contact_name","map","is_default","status"],
 };
@@ -63,13 +63,15 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     return()=>{live=false;window.removeEventListener("shipping-directory:saved",refresh);};
   },[kind]);
   const label=(key:string)=>t(`fields.${key}`);
-  const set=(key:string,value:string|boolean|null)=>setDraft(old=>({...old,[key]:value}));
+  // A driver's vehicle ids travel as an array in the same draft (SHIP-PR1b).
+  const set=(key:string,value:string|string[]|boolean|null)=>setDraft(old=>({...old,[key]:value as string}));
   function edit(row?:Row){
     setIdentityRequired(!row||row.affiliation!=="external"||!!row.identity_no);
     const next:Partial<Row>={active:true,is_default:false};for(const field of fields[kind])next[field]=row?.[field]??"";
     if(row)Object.assign(next,{id:row.id,version:row.version,active:row.active,is_default:row.is_default});
     for(const field of kind==="drivers"?["affiliation","workforce_member_id","carrier_id","default_vehicle_id"]:kind==="vehicles"?["carrier_id"]:kind==="sites"?["country","city","city_other","contact_id"]:[])next[field]=row?.[field]??(field==="affiliation"?"external":null);
     if(kind==="sites"&&!row)next.country="sa";
+    if(kind==="drivers")next.vehicle_ids=((row?.vehicle_ids as unknown as string[]|undefined)??[]) as unknown as string;
     setDraft(next);setError("");setErrorCode("");
   }
   async function save(){
@@ -97,6 +99,9 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     if(key==="is_default")return row.is_default?t("default"):"—";
     if(key==="affiliation")return t(row.affiliation==="internal"?"internal":"external");
     if(key==="vehicle_type")return row.vehicle_type?vehicleType(String(row.vehicle_type)):"—";
+    if(key==="vehicles"){const raw:unknown=row.vehicles,list=Array.isArray(raw)?raw as {id:string;plate?:string;name:string}[]:[];
+      if(list.length)return list.map(v=>`${v.plate??v.name}${v.id===row.default_vehicle_id?" ★":""}`).join("، ");
+      return row.default_vehicle_id?names[String(row.default_vehicle_id)]??"—":"—";}
     if(key==="carrier_id"||key==="default_vehicle_id")return row[key]?names[String(row[key])]??"—":"—";
     if(key==="city")return cityLabel(String(row.city??""),row.city_other as string|null,cityName);
     if(key==="map")return <MapLink locationUrl={row.location_url as string|null} address={row.address as string|null}

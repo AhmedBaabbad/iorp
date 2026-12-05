@@ -70,10 +70,10 @@ def assert_ready(shipment, line_count: int) -> None:
 
 def destination_gaps(shipment) -> list[str]:
     """Where the goods go, before the note is printed for loading (SHIP-PR1): a city, and an address or a map link.
-    A pickup has no destination: the customer collects at the factory."""
-    if shipment.delivery_method == PICKUP:
-        return []
+    A pickup still declares its destination city (for accounts, SHIP-PR1b); its address is the customer's own affair."""
     missing = [] if (shipment.delivery_city or "").strip() else ["delivery_city"]
+    if shipment.delivery_method == PICKUP:
+        return missing
     if not ((shipment.delivery_address or "").strip() or (shipment.location_url or "").strip()):
         missing.append("delivery_address")
     return missing
@@ -231,3 +231,31 @@ def totals(lines) -> dict:
 
 def number(prefix: str, year: int, value: int) -> str:
     return f"{prefix}{year}-{value:04d}"
+
+
+WIDTH_KEYS = ("width_mm", "width")
+THICKNESS_KEYS = ("thickness_mm", "thickness")
+
+
+def dimension_keys(spec, units=None):
+    """The specification keys that hold the width and the thickness in millimetres (SHIP-PR1b): `width_mm`/`thickness_mm`,
+    or `width`/`thickness` when the product's property is in mm (a thickness in microns stays in the specification)."""
+    units = units or {}
+
+    def find(keys):
+        for key in keys:
+            if isinstance(spec, dict) and spec.get(key) not in (None, "") and (key.endswith("_mm") or units.get(key) == "mm"):
+                return key
+        return None
+    return find(WIDTH_KEYS), find(THICKNESS_KEYS)
+
+
+def spec_dimensions(spec, units=None):
+    """(width, thickness, thickness max) in mm read from a product specification; None where absent or not a number,
+    so the printed note and quality's lot values keep their columns."""
+    from app.core.specifications import numeric_bounds
+    width_key, thickness_key = dimension_keys(spec, units)
+    width = numeric_bounds(spec[width_key]) if width_key else None
+    thickness = numeric_bounds(spec[thickness_key]) if thickness_key else None
+    low, high = thickness or (None, None)
+    return (width[0] if width else None), low, (high if high != low else None)

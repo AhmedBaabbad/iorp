@@ -23,6 +23,8 @@ def test_directory_upgrade_downgrade_and_legacy_baseline():
     try:
         Base.metadata.create_all(isolated)
         with isolated.begin() as c,Operations.context(MigrationContext.configure(c)):
+            # The current schema has a driver-vehicle join table added after this migration.
+            Base.metadata.tables['shipping_driver_vehicles'].drop(c)
             # The current model links drivers to default vehicles; remove that new FK before replaying the frozen old schema.
             for fk in sa.inspect(c).get_foreign_keys('shipping_drivers'):
                 if fk['constrained_columns'] == ['default_vehicle_id']:

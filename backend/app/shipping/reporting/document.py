@@ -36,6 +36,30 @@ def _num(value):
     return text
 
 
+def _product_name(line, catalog, lang):
+    """The line's product in the note's language (SHIP-PR1b); a legacy line prints its typed description."""
+    product = catalog.get(line.product_type) if line.product_type else None
+    return product.name(lang) if product else line.description
+
+
+def _other_spec(line, catalog, lang):
+    """The specification beyond width and thickness (which have their own columns), as "Colour: Black · …"."""
+    spec = line.spec_json or {}
+    product = catalog.get(line.product_type) if line.product_type else None
+    props = {p.key: p for p in product.properties} if product else {}
+    columns = rules.dimension_keys(spec, {key: prop.unit for key, prop in props.items()})
+    parts = []
+    for key, value in spec.items():
+        if key in columns or value in (None, ""):
+            continue
+        prop = props.get(key)
+        label = (prop.name_ar if lang == "ar" else prop.name_en) if prop else key
+        if prop and prop.kind == "choice":
+            value = next(((o[1] if lang == "ar" else o[2]) for o in prop.options if o[0] == value), value)
+        parts.append(f"{label}: {format_spec_value(value, prop.unit if prop else None, lang)}")
+    return " · ".join(parts)
+
+
 def build(db, tenant, params, selected) -> ReportData:
     ar = params.lang == "ar"
     tr = lambda a, e: a if ar else e  # noqa: E731
@@ -64,7 +88,9 @@ def build(db, tenant, params, selected) -> ReportData:
     labels = json.loads((Path(__file__).parent / 'locales' / params.lang / 'shipping.json').read_text(encoding='utf-8'))
     unit = lambda code: unit_label(code, params.lang)  # noqa: E731
     weight = lambda value, code: dict(number=_num(value), unit=unit(code)) if value is not None else None  # noqa: E731
-    lines = [dict(no=line.line_no, description=line.description, width=_num(line.width_mm) or "—", thickness=format_spec_value(thickness_value(line.thickness_mm, line.thickness_max_mm)) or "—",
+    from app.core.interfaces.product_catalog import products
+    catalog = products(db, tenant.organization_id, [line.product_type for line in s.lines if line.product_type])
+    lines = [dict(no=line.line_no, description=_product_name(line, catalog, params.lang), spec=_other_spec(line, catalog, params.lang), width=_num(line.width_mm) or "—", thickness=format_spec_value(thickness_value(line.thickness_mm, line.thickness_max_mm)) or "—",
                   quantity=_num(line.quantity), unit=unit(line.unit), weight=weight(line.weight, line.weight_unit),
                   unit_net_weight=weight(line.unit_net_weight, line.weight_unit), batch=line.production_order_no,
                   delivered=_num(line.delivered_quantity) if s.status == rules.PARTIALLY_DELIVERED else None) for line in s.lines]

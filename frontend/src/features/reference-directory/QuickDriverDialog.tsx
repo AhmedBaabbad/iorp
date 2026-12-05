@@ -43,7 +43,7 @@ export function QuickDriverDialog({ onClose, onSelect }: { onClose: () => void; 
   }
   return <RecordDialog title={t("newDriver")} onClose={onClose} onSave={save} error={error} saveLabel={t("saveSelect")}>
     <fieldset disabled={busy} className={s.grid} style={{ border: 0, padding: 0, margin: 0 }}>
-      <DriverFields value={value} onChange={(key, next) => setValue(old => ({ ...old, [key]: next }))} />
+      <DriverFields quick value={value} onChange={(key, next) => setValue(old => ({ ...old, [key]: next }))} />
     </fieldset>
     {existing && <button type="button" className={s.button} disabled={busy} onClick={() => void chooseExisting()}>{t("selectExisting")}</button>}
   </RecordDialog>;

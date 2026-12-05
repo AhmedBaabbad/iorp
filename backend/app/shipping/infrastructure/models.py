@@ -111,6 +111,10 @@ class ShipmentLine(Base):
     shipment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("shipping_shipments.id", ondelete="CASCADE"), nullable=False, index=True)
     line_no: Mapped[int] = mapped_column(Integer, nullable=False)
     description: Mapped[str] = mapped_column(String(255), nullable=False)
+    # SHIP-PR1b: the product (master data key) and its specification; the description is then the product's name as
+    # written when saved, and width/thickness are read from the specification (legacy lines keep their typed text).
+    product_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    spec_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     width_mm: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
     thickness_mm: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
     thickness_max_mm: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)

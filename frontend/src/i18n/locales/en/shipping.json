@@ -16,7 +16,7 @@
   "emptyHint": "Create a shipment to issue a delivery note.",
   "methodHints": {
     "factory_delivery": "The factory's driver delivers: the driver's name, the vehicle plate and the destination are needed before it is ready.",
-    "pickup": "The customer collects at the factory: the collector's name and vehicle plate are needed; receipt is recorded at the gate.",
+    "pickup": "The customer collects at the factory: the collector's name, vehicle plate and destination city are needed; receipt is recorded at the gate.",
     "carrier": "A carrier company delivers: the company and the destination are needed, and the tracking number if any."
   },
   "fields": {
@@ -79,7 +79,9 @@
     "returns": "Returns",
     "attachments": "Proof of delivery and documents",
     "weights": "Weights",
-    "destination": "Delivery destination"
+    "destination": "Delivery destination",
+    "declaredDestination": "Declared destination",
+    "notes": "Shipment notes"
   },
   "registeredCustomer": "Registered customer",
   "namedCustomer": "Unregistered customer",
@@ -107,9 +109,10 @@
     "weight_unit": "Weight unit",
     "production_order": "Production order (batch)",
     "delivered_quantity": "Received",
-    "returned_quantity": "Returned"
+    "returned_quantity": "Returned",
+    "product": "Product",
+    "legacyDescription": "Earlier typed description: “{text}” — choose the product to replace it."
   },
-  "totalsPreview": "Total net weight: {weight} kg",
   "legacyNetHint": "Stored legacy line net weight; retained until a unit net weight is entered.",
   "weights": {
     "net": "Total net weight",
@@ -117,7 +120,7 @@
     "grossUnit": "Gross weight unit",
     "packaging": "Packaging and remainder"
   },
-  "linesHint": "Each item needs a description, a quantity above zero and a unit from the list; width, thickness and weight are numbers.",
+  "linesHint": "Each item needs a product from the list, a quantity above zero, a unit from the list, and numeric unit weights.",
   "save": "Save",
   "create": "Save draft",
   "cancel": "Cancel",
@@ -147,7 +150,6 @@
   },
   "willNotify": "Will be notified",
   "openLocation": "Open location",
-  "totals": "Total: {quantities} · weight {weight}",
   "historyTitle": "Shipment history",
   "events": {
     "created": "Created",
@@ -250,7 +252,9 @@
     "SPEC_RANGE_SHAPE": "A range must contain only its minimum and maximum.",
     "SPEC_RANGE_NUMBER": "Enter a valid number or numeric range (such as 0.55 – 0.60).",
     "SPEC_RANGE_REVERSED": "The minimum must not exceed the maximum.",
-    "RANGE_ONLY_FOR_NUMBER": "Only numeric properties may allow a range."
+    "RANGE_ONLY_FOR_NUMBER": "Only numeric properties may allow a range.",
+    "PRODUCT_UNKNOWN": "The product is not in the product list. Choose one from the list.",
+    "LINE_PRODUCT_REQUIRED": "Every item needs a product from the list."
   },
   "productionOrder": {
     "none": "Not linked",
@@ -507,17 +511,17 @@
       "shipment_return_cancelled": "Cancelled"
     }
   },
-  "formTabs": "Delivery note sections",
-  "tabs": {
-    "basics": "Shipment & customer",
-    "recipient": "Recipient & destination",
-    "transport": "Transport",
-    "lines": "Lines & weights",
-    "notes": "Shipment notes"
-  },
-  "tabMarks": "! = needed to save · • = needed before ready",
-  "pickupNoDestination": "Pickup at the factory: there is no delivery destination, the customer collects at the gate.",
   "destinationHint": "The destination belongs to this shipment and may differ from the customer's address. Choose a saved site or type a new destination; you can save it to the customer's sites.",
   "destinationNeeded": "Before ready: choose the city, and type the address or add a map link.",
-  "chooseCity": "Choose a city from the list"
+  "chooseCity": "Choose a city from the list",
+  "boxNeeds": {
+    "save": "Needed to save",
+    "ready": "Needed before ready"
+  },
+  "boxLegend": "Each box shows what it still needs: “Needed to save” or “Needed before ready”.",
+  "pickupDestinationHint": "Collection at the factory: state where the goods are going (for accounts); the city is needed before ready, the address is optional.",
+  "pickupDestinationNeeded": "Before ready: choose the destination city.",
+  "detailActions": "Shipment actions",
+  "totals": "Total: {quantities} · weight {weight}",
+  "showHistory": "Show history"
 }

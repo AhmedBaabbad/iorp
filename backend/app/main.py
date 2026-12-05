@@ -113,6 +113,7 @@ from app.commercial.application.product_types import HOLDER as commercial_produc
 from app.production.application.product_types import HOLDER as production_product_types
 from app.quality.application.product_types import HOLDER as quality_product_types
 from app.procurement.application.product_types import HOLDER as procurement_product_types
+from app.shipping.application.product_types import HOLDER as shipping_product_types
 register_product_catalog(MasterDataCatalog())
 from app.core.interfaces.complaint_quality import register_complaint_quality
 from app.quality.application.complaint_adapter import refer_complaint
@@ -122,7 +123,8 @@ from app.commercial.application.sales_order_source import CommercialSalesOrderSo
 from app.production.application.sales_demand_usage import ProductionSalesDemandUsage
 from app.production.domain.permissions import DEMANDS_CREATE as _DEMANDS_CREATE
 register_sales_integration(CommercialSalesOrderSource(), ProductionSalesDemandUsage(), _DEMANDS_CREATE)
-for _holder in (commercial_product_types, production_product_types, quality_product_types, procurement_product_types):
+for _holder in (commercial_product_types, production_product_types, quality_product_types, procurement_product_types,
+                shipping_product_types):
     register_product_type_holder(_holder)
 # MD-002: customers, suppliers and shipments declare where they store reference-list values.
 from app.commercial.application.reference_values import HOLDERS as commercial_reference_values

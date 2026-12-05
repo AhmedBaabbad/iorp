@@ -6,14 +6,16 @@ export type ShipmentAction = "edit" | "ready" | "reopen" | "dispatch" | "deliver
 export const SHIPMENT_STATUSES: ShipmentStatus[] = ["draft", "ready", "dispatched", "delivered", "partially_delivered", "returned", "not_delivered", "cancelled"];
 export const DELIVERY_METHODS: DeliveryMethod[] = ["factory_delivery", "pickup", "carrier"];
 
-// What is shipped: description, width and thickness (mm), quantity in a shared unit, per-unit net input,
-// and the production order (batch) it comes from.
+// What is shipped (SHIP-PR1b): a product from master data and its specification (width and thickness are read from it),
+// quantity in a shared unit, per-unit net input, and the production order (batch) it comes from. A legacy line keeps its
+// typed description.
 export type ShipmentLineInput = {
   id?: string;
-  description: string; width_mm: string | null; thickness_mm: string | null; thickness_max_mm?: string | null; quantity: string; unit: string;
+  product_type?: string | null; spec_json?: Record<string, unknown> | null;
+  description?: string | null; width_mm?: string | null; thickness_mm?: string | null; thickness_max_mm?: string | null; quantity: string; unit: string;
   unit_net_weight?: string | null; weight_unit: string; production_order_id?: string | null;
 };
-export type ShipmentLine = ShipmentLineInput & { id: string; weight: string | null; line_no: number; production_order_no: string | null; delivered_quantity: string | null };
+export type ShipmentLine = ShipmentLineInput & { id: string; description: string; weight: string | null; line_no: number; production_order_no: string | null; delivered_quantity: string | null };
 
 export type ShipmentHeader = {
   driver_id?: string|null; vehicle_id?: string|null; carrier_id?: string|null; driver_affiliation?: string|null; customer_contact_id?: string|null; delivery_site_id?: string|null;

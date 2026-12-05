@@ -3,14 +3,51 @@ from fastapi import HTTPException
 from email_validator import validate_email, EmailNotValidError
 from app.core.interfaces.reference_lists import unknown_list_values
 from app.core.interfaces.workforce_directory import directory as workforce
-from app.shipping.infrastructure.directory_models import Driver, Vehicle, Carrier
+from app.shipping.infrastructure.directory_models import Driver, DriverVehicle, Vehicle, Carrier
 
 MODELS = {'drivers': Driver, 'vehicles': Vehicle, 'carriers': Carrier}
 PERSONAL = ('name', 'phone', 'email', 'identity_no')
 
 
-def view(db, org, row, members=None):
+def driver_vehicles(db, org, driver_ids, active_only=False):
+    """{driver id: [its vehicles]} (SHIP-PR1b), the default vehicle first, then by plate."""
+    ids = {i for i in driver_ids if i}
+    result = {i: [] for i in ids}
+    if not ids:
+        return result
+    query = (select(DriverVehicle.driver_id, Vehicle).join(Vehicle, Vehicle.id == DriverVehicle.vehicle_id)
+             .where(DriverVehicle.organization_id == org, Vehicle.organization_id == org, DriverVehicle.driver_id.in_(ids))
+             .order_by(Vehicle.plate, Vehicle.id))
+    if active_only:
+        query = query.where(Vehicle.active.is_(True))
+    for driver_id, vehicle in db.execute(query):
+        result[driver_id].append(dict(id=vehicle.id, name=vehicle.name, plate=vehicle.plate, vehicle_type=vehicle.vehicle_type,
+                                      active=vehicle.active))
+    return result
+
+
+def link_vehicles(db, org, driver, vehicle_ids, replace=True):
+    """The driver's vehicles become `vehicle_ids` (or gain them); each must be an active vehicle of the organization."""
+    wanted = list(dict.fromkeys(v for v in vehicle_ids if v))
+    current = set(db.scalars(select(DriverVehicle.vehicle_id).where(DriverVehicle.organization_id == org, DriverVehicle.driver_id == driver.id)))
+    new = [v for v in wanted if v not in current]
+    if new:
+        found = set(db.scalars(select(Vehicle.id).where(Vehicle.organization_id == org, Vehicle.id.in_(new), Vehicle.active.is_(True))))
+        if len(found) != len(new):
+            raise HTTPException(422, 'TRANSPORT_RECORD_UNAVAILABLE')
+    if replace:
+        for old in current - set(wanted):
+            db.execute(DriverVehicle.__table__.delete().where(DriverVehicle.driver_id == driver.id, DriverVehicle.vehicle_id == old))
+    for vehicle_id in new:
+        db.add(DriverVehicle(organization_id=org, driver_id=driver.id, vehicle_id=vehicle_id))
+
+
+def view(db, org, row, members=None, vehicles=None):
     result = {c.name: getattr(row, c.name) for c in row.__table__.columns}
+    if isinstance(row, Driver):
+        linked = vehicles.get(row.id, []) if vehicles is not None else driver_vehicles(db, org, [row.id]).get(row.id, [])
+        result['vehicle_ids'] = [v['id'] for v in linked]
+        result['vehicles'] = linked
     if isinstance(row, Driver) and row.affiliation == 'internal':
         member = members.get(row.workforce_member_id) if members is not None else workforce().member(db, org, row.workforce_member_id)
         result.update({key: member.get(key) if member else ('—' if key == 'name' else None) for key in PERSONAL})
