@@ -32,7 +32,7 @@ def ship(client, db, test_org, test_user):
     app.dependency_overrides[get_current_user] = lambda: ctx
 
     def body(**over):
-        data = dict(delivery_method="factory_delivery", shipment_date="2026-10-04", customer_id=str(customer.id),
+        data = dict(note_type="other", delivery_method="factory_delivery", shipment_date="2026-10-04", customer_id=str(customer.id),
                     delivery_city="Riyadh", delivery_address="Industrial area, street 12",
                     lines=[dict(description="PP Strap", width_mm="5", thickness_mm="0.35", quantity="120", unit="roll", unit_net_weight="10")])
         data.update(over)

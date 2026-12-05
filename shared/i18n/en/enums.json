@@ -406,7 +406,9 @@
       "reports:quality:checks_summary": "Quality checks summary",
       "reports:quality:rejections_analysis": "Rejections analysis",
       "reports:quality:defects_analysis": "Defects analysis",
-      "reports:quality:corrective_actions": "Corrective actions report"
+      "reports:quality:corrective_actions": "Corrective actions report",
+      "shipping:policies:manage": "Manage shipping policies",
+      "shipping:fulfilment:override": "Override shipping fulfilment"
     },
     "permissionDescription": {
       "foundation:organization:read": "Shows the organization's profile and basic details.",
@@ -652,7 +654,9 @@
       "reports:quality:checks_summary": "Prints a summary of checks for a period.",
       "reports:quality:rejections_analysis": "Prints the analysis of rejections and decisions.",
       "reports:quality:defects_analysis": "Prints the analysis of defects and their frequency.",
-      "reports:quality:corrective_actions": "Prints corrective actions' status and due dates."
+      "reports:quality:corrective_actions": "Prints corrective actions' status and due dates.",
+      "shipping:policies:manage": "Changes sales order requirements, tolerances and quick sales order availability.",
+      "shipping:fulfilment:override": "Authorizes quantities over tolerance and closes or reopens short sales order items."
     },
     "UsersStatus": {
       "active": "Active",

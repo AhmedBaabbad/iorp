@@ -26,6 +26,8 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "shipments": ("read", "create", "update", "dispatch", "deliver", "cancel", "ready", "reopen", "reschedule", "fail", "close"),
     "returns": ("read", "create", "approve", "receive", "cancel", "reject"),
     "settings": ("update",),
+    "policies": ("manage",),
+    "fulfilment": ("override",),
 }
 
 
@@ -41,6 +43,8 @@ ALL: tuple[str, ...] = tuple(code(resource, action) for resource, actions in RES
  SHIPMENTS_CLOSE) = (code("shipments", a) for a in RESOURCES["shipments"])
 RETURNS_READ, RETURNS_CREATE, RETURNS_APPROVE, RETURNS_RECEIVE, RETURNS_CANCEL, RETURNS_REJECT = (code("returns", a) for a in RESOURCES["returns"])
 SETTINGS_UPDATE = code("settings", "update")
+POLICIES_MANAGE = code("policies", "manage")
+FULFILMENT_OVERRIDE = code("fulfilment", "override")
 
 # action offered on a shipment -> the permission it needs.
 SHIPMENT_ACTIONS: dict[str, str] = {
@@ -56,6 +60,8 @@ RETURN_ACTIONS: dict[str, str] = {
 
 # Labels where "<action> <resource>" reads badly; everything else is composed by the catalog.
 LABELS: dict[str, tuple[str, str]] = {
+    POLICIES_MANAGE: ("Manage Shipping Policies", "إدارة سياسات الشحن"),
+    FULFILMENT_OVERRIDE: ("Override Shipping Fulfilment", "تجاوز حدود تنفيذ الشحن"),
     SHIPMENTS_DISPATCH: ("Dispatch Shipments", "إخراج الشحنات من المصنع"),
     SHIPMENTS_DELIVER: ("Record Shipment Delivery", "تسجيل نتيجة تسليم الشحنات"),
     SHIPMENTS_CANCEL: ("Cancel or Close Shipments", "إلغاء الشحنات أو إغلاقها"),

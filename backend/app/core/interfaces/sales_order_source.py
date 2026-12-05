@@ -1,4 +1,6 @@
 """Commercial owns approved snapshots; Production owns demand consumption. No cross-module ORM."""
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -31,6 +33,8 @@ class SalesOrder:
 class SalesOrderSource(Protocol):
     def get(self, db: Session, organization_id: UUID, order_id: UUID, *, lock: bool = False) -> SalesOrder | None: ...
     def list(self, db: Session, organization_id: UUID, customer_id: UUID) -> list[SalesOrder]: ...
+    def list_for_shipping(self, db: Session, organization_id: UUID, customer_id: UUID) -> list[SalesOrder]: ...
+    def for_items(self, db: Session, organization_id: UUID, item_ids: set[UUID]) -> list[SalesOrder]: ...
 
 
 class SalesDemandUsage(Protocol):

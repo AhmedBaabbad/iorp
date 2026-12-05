@@ -406,7 +406,9 @@
       "reports:quality:checks_summary": "ملخص فحوصات الجودة",
       "reports:quality:rejections_analysis": "تحليل الرفض والقرارات",
       "reports:quality:defects_analysis": "تحليل العيوب",
-      "reports:quality:corrective_actions": "تقرير متابعة الإجراءات التصحيحية"
+      "reports:quality:corrective_actions": "تقرير متابعة الإجراءات التصحيحية",
+      "shipping:policies:manage": "إدارة سياسات الشحن",
+      "shipping:fulfilment:override": "تجاوز سماحية تنفيذ الشحن"
     },
     "permissionDescription": {
       "foundation:organization:read": "يعرض ملف المنظمة وبياناتها الأساسية.",
@@ -652,7 +654,9 @@
       "reports:quality:checks_summary": "يطبع ملخص الفحوصات لفترة.",
       "reports:quality:rejections_analysis": "يطبع تحليل المرفوض وقراراته.",
       "reports:quality:defects_analysis": "يطبع تحليل العيوب وتكرارها.",
-      "reports:quality:corrective_actions": "يطبع حالة الإجراءات التصحيحية ومواعيدها."
+      "reports:quality:corrective_actions": "يطبع حالة الإجراءات التصحيحية ومواعيدها.",
+      "shipping:policies:manage": "يعدّل اشتراط أمر البيع وسماحيات الشحن وإتاحة الطلب السريع.",
+      "shipping:fulfilment:override": "يعتمد الكميات الزائدة ويغلق أو يعيد فتح بنود أوامر البيع التي تُنفّذ بنقص."
     },
     "UsersStatus": {
       "active": "نشط",

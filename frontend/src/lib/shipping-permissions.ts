@@ -24,6 +24,8 @@ export const S = {
   RETURNS_CANCEL: code("returns", "cancel"),
   RETURNS_REJECT: code("returns", "reject"),
   SETTINGS_UPDATE: code("settings", "update"),
+  POLICIES_MANAGE: code("policies", "manage"),
+  FULFILMENT_OVERRIDE: code("fulfilment", "override"),
   DIRECTORY_READ: code("directory", "read"),    // the transport directory: drivers, vehicles, carriers
   DIRECTORY_WRITE: code("directory", "write"),
 } as const;

@@ -26,6 +26,8 @@ import { ReturnForm } from "@/features/shipments/components/ReturnForm";
 import { ReturnsList } from "@/features/shipments/components/ReturnsList";
 import { ShipmentDetail } from "@/features/shipments/components/ShipmentDetail";
 import { ShipmentForm } from "@/features/shipments/components/ShipmentForm";
+import { OrderShippingBox } from "@/features/shipments/components/OrderShippingBox";
+import { ShippingPoliciesPage } from "@/features/shipments/components/ShippingPoliciesPage";
 import { formatQuantity } from "@/lib/formatters";
 import { S } from "@/lib/shipping-permissions";
 import { lineNet, grossKg } from "@/features/shipments/weights";
@@ -50,10 +52,80 @@ function shipment(over: Partial<Shipment> = {}): Shipment {
     missing_details: ["driver_name", "vehicle_plate"], created_by_name: "Ahmed", dispatched_by_name: null, delivered_recorded_by_name: null,
     history: [{ action: "created", from_status: null, to_status: "draft", reason: null, actor_name: "Ahmed", at: "2026-10-04T08:00:00Z" }], updated_at: "",
     lines: [{ id: "l1", line_no: 1, description: "PP Strap black", width_mm: "5.000", thickness_mm: "0.350", quantity: "120.000", unit: "roll",
-      weight: "1.200", weight_unit: "ton", production_order_id: null, production_order_no: null, delivered_quantity: null }],
+      weight: "1.200", weight_unit: "ton", production_order_no: null, delivered_quantity: null }],
     attempt: 1, open_returns: 0, close_reason: null, failed_at: null, gate_weight_kg: null, received_weight_kg: null, weight_check: null,
     returns: [], line_returns: {}, attachments: [], ...over };
 }
+
+const shippingPolicy = {require_sales_order: true, over_tolerance_pct: "5", under_tolerance_pct: "5", over_action: "warn", allow_quick_order: true};
+const orderFulfilment = {id: "so", number: "ORD-2026-001", shipments: [{id: "s1", number: "DN-2026-0001", batch: 2}],
+  items: [{id: "order-line", line_no: 1, product_type: "strap", spec_json: null, unit: "kg",
+    ordered: "100.00", shipped: "10.125", planned: "0", remaining: "89.875", status: "open"}]};
+
+describe("shipment sales order fulfilment", () => {
+  it("picks an order item, locks product and unit, and submits an optional tolerance override", async () => {
+    api.apiClient.mockImplementation(async (path: string, options?: {method?: string}) => {
+      if (path.endsWith("/policies")) return shippingPolicy;
+      if (path.includes("/lookups/customers")) return [{id: "c1", customer_code: "C1", name: "Customer"}];
+      if (path.includes("/lookups/sales-orders")) return [orderFulfilment];
+      if (options?.method === "POST" && path === "/shipping/shipments") return shipment();
+      return [];
+    });
+    ui(<ShipmentForm />);
+    fireEvent.focus(screen.getByRole("combobox", {name: "Customer"}));
+    fireEvent.click(await screen.findByRole("option", {name: /Customer/}));
+    fireEvent.click(screen.getByRole("button", {name: "Add from sales order"}));
+    const picker = within(await screen.findByRole("dialog"));
+    fireEvent.focus(picker.getByRole("combobox", {name: "Sales order"}));
+    fireEvent.click(await picker.findByRole("option", {name: "ORD-2026-001"}));
+    fireEvent.click(picker.getByRole("checkbox", {name: /ORD-2026-001/}));
+    fireEvent.click(picker.getByRole("button", {name: "Add selected items"}));
+    expect((screen.getByRole("textbox", {name: "Quantity"}) as HTMLInputElement).value).toBe("89.875");
+    expect((screen.getByRole("textbox", {name: "Product"}) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("combobox", {name: "Unit"}) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Quantity", {exact: true}), {target: {value: "100.001"}});
+    fireEvent.click(await screen.findByRole("checkbox", {name: "Authorize excess quantity"}));
+    fireEvent.change(screen.getByLabelText("Reason", {exact: true}), {target: {value: "Customer approval"}});
+    fireEvent.click(screen.getByRole("button", {name: "Save draft"}));
+    await waitFor(() => expect(sent("/shipping/shipments", "POST")?.lines[0]).toMatchObject({
+      order_item_id: "order-line", quantity: "100.001", unit: "kg", override_reason: "Customer approval",
+    }));
+  });
+
+  it("marks a selected imprecise quick-order item inline and disables creation", async () => {
+    perms.granted.add("commercial:orders:create");
+    perms.granted.add("commercial:orders:confirm");
+    const base = shipment();
+    api.apiClient.mockImplementation(async (path: string) => path.endsWith("/policies") ? shippingPolicy
+      : path.endsWith("/s1") ? shipment({lines: [{...base.lines[0], product_type: "strap", quantity: "1.125", unit: "kg"}]}) : []);
+    ui(<ShipmentForm shipmentId="s1" />);
+    fireEvent.click(await screen.findByRole("button", {name: "Create quick sales order"}));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("checkbox"));
+    expect(dialog.getByRole("alert").textContent).toMatch(/at most two decimal places/);
+    expect((dialog.getByRole("button", {name: "Create quick sales order"}) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("edits shipping policies and shows per-item balances and shipment batches", async () => {
+    api.apiClient.mockImplementation(async (path: string, options?: {method?: string; body?: unknown}) => {
+      if (path.endsWith("/policies")) return options?.body ?? shippingPolicy;
+      if (path.endsWith("/fulfilment")) return orderFulfilment;
+      return [];
+    });
+    ui(<><ShippingPoliciesPage /><OrderShippingBox orderId="so" /></>);
+    fireEvent.change(await screen.findByLabelText("Over tolerance (%)"), {target: {value: "7.25"}});
+    fireEvent.click(screen.getByRole("button", {name: "Save policies"}));
+    await waitFor(() => expect(sent("/shipping/policies", "PUT")).toMatchObject({over_tolerance_pct: "7.25"}));
+    const table = await screen.findByRole("table");
+    const row = within(table).getAllByRole("row")[1];
+    expect(row.textContent).toMatch(/10\.125/);
+    expect(row.textContent).toMatch(/89\.875/);
+    expect(within(row).getByText("Open")).toBeTruthy();
+    expect(screen.getByRole("link", {name: "DN-2026-0001"}).getAttribute("href")).toBe("/shipments/s1");
+    expect(screen.getByText(/Batch 2 of ORD-2026-001/)).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Close short"})).toBeTruthy();
+  });
+});
 
 describe("shipment form", () => {
   it("fills a saved contact's fields and keeps them editable for this shipment; a saved driver stays bound",async()=>{

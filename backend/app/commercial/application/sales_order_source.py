@@ -13,9 +13,20 @@ class CommercialSalesOrderSource:
         return self.snapshot(row) if row else None
 
     def list(self, db, organization_id, customer_id):
+        return self.list_for_shipping(db, organization_id, customer_id, statuses=("confirmed",))
+
+    def list_for_shipping(self, db, organization_id, customer_id, *, statuses=("confirmed", "converted_to_production")):
         return [self.snapshot(row) for row in db.scalars(select(CommercialOrder).where(
             CommercialOrder.organization_id==organization_id,CommercialOrder.customer_id==customer_id,
-            CommercialOrder.status=='confirmed').options(selectinload(CommercialOrder.items)).order_by(CommercialOrder.order_date.desc()).limit(500))]
+            CommercialOrder.status.in_(statuses)).options(selectinload(CommercialOrder.items)).order_by(CommercialOrder.order_date.desc()).limit(500))]
+
+    def for_items(self, db, organization_id, item_ids):
+        from app.commercial.infrastructure.models import CommercialOrderItem
+
+        return [self.snapshot(row) for row in db.scalars(select(CommercialOrder).where(
+            CommercialOrder.organization_id == organization_id,
+            CommercialOrder.items.any(CommercialOrderItem.id.in_(item_ids)),
+        ).options(selectinload(CommercialOrder.items)))]
 
     @staticmethod
     def snapshot(row):

@@ -1073,6 +1073,8 @@
       "sales_order_created": "إنشاء أمر البيع",
       "sales_order_updated": "تعديل أمر البيع",
       "sales_order_confirmed": "اعتماد أمر البيع",
+      "sales_order_shipping_closed_short": "إغلاق بند الشحن مع نقص",
+      "sales_order_shipping_reopened": "إعادة فتح بند الشحن",
       "sales_order_revised": "إعادة إلى مسودة (مراجعة جديدة)",
       "sales_order_cancelled": "إلغاء أمر البيع",
       "sales_order_deleted": "حذف مسودة أمر بيع",

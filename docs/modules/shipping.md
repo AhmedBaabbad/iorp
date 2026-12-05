@@ -14,7 +14,7 @@ lifecycle from preparation to receipt. All data is organization-scoped through `
 - Every table is prefixed `shipping_`. Other modules are referenced by plain UUIDs (`customer_id`), never by foreign keys
   into their tables or imports of their models (ADR-004). Customers and user names are read through the shared metadata
   (`Base.metadata.tables`); a customer's name and contacts are **copied** onto the shipment, so a delivery note keeps what
-  it printed. Production orders are read the same way (`production_orders`) and their number is copied onto the line.
+  it printed. Shipping accesses sales orders through the registered `SalesOrderSource` and `QuickSalesOrder` interfaces.
 - The module imports no business module (commercial, production, quality, foundation, workforce, platform) — enforced by
   `tests/shipping/test_shipments.py` and `tests/test_module_boundaries.py`.
 - Activity logging goes through the core interface (`get_registered_activity_logger`).
@@ -112,8 +112,36 @@ Kept simple on purpose (SHIP-003). Each line has:
   refused (422). Documents print the label in their language.
 - **One full weight** (`weight`) with its own unit — gram, kilogram, ton, pound or ounce (`weight_unit`, default kg).
   There are no packages or per-line notes. No prices: a delivery note is not an invoice.
-- **Production order** (optional, SHIP-004): `production_order_id` from the lookup (not drafts or cancelled orders), its number
-  copied to `production_order_no` and printed under the description — the batch a complaint is traced back to.
+- **Sales order** (PR2): a sale shipment line may link to one confirmed or converted sales order item.
+  Each linked order belongs to the shipment customer. Shipping copies the item's product, specification and unit.
+  The quantity remains editable. The production-order input and lookup were removed. Existing production-order snapshots
+  remain visible on the shipment, delivery note and returns when present, including for legacy return inspection.
+
+### Sales order fulfilment
+
+- A note is `sale`, `replacement` or `other`, with `sale` as the default. Only sale notes can link to or fulfil an order.
+- Drafts may be saved without a link. With `require_sales_order` enabled, every sale line must be linked before the note is ready.
+  The migration marks existing shipments with `predates_order_link`, which exempts those notes from the link requirement.
+- For each order item, planned is the linked quantity in `draft` and `ready` notes. Shipped is the linked quantity in
+  `dispatched`, `delivered`, `partially_delivered`, `returned` and `not_delivered` notes, less return quantities.
+  An `approved` return contributes its requested quantity. A `received` return contributes its actual received quantity.
+  `requested`, `rejected` and `cancelled` returns do not contribute. Cancelled shipments contribute neither planned nor shipped.
+  Remaining is ordered minus shipped. A nonpositive remainder is complete. A positive remainder at or below the
+  under-tolerance threshold is complete within tolerance. Otherwise the item is open unless it was closed short.
+- The batch number ranks an order's shipments that physically left by `dispatched_at`, then by shipment ID for ties.
+  One note can carry several orders and have a different batch number for each. The detail and delivery note show those numbers.
+- Ready and dispatch compare the already shipped quantity plus this shipment's quantity against the exact order quantity multiplied
+  by `1 + over_tolerance_pct / 100`. Eligible pickups are checked again when collected. The sales-order rows are locked while
+  evaluating and moving the shipment. In warn mode every offending line needs a reason from a user with fulfilment override
+  permission. Block mode bars all overrides. The approval, quantity over the limit and reason are recorded and shown in history.
+- The same permission permits closing an open item short with a reason or reopening it. Both actions are audited.
+- Policies are per organization. Defaults are required sales orders, 5% over and under tolerance, warn mode and quick orders enabled.
+  Percentages accept 0–50. The settings page manages policies with `shipping:policies:manage`.
+- The quick-order action on a sale draft requires commercial create and confirm permissions. It creates a confirmed, unpriced
+  commercial order through the commercial interface, records both status steps with the shipment number, and links selected lines
+  atomically. If any selected quantity needs more than two decimal places, the entire quick order is rejected with
+  `QUICK_ORDER_PRECISION` and the affected shipment line numbers. Existing-order links retain three-place shipment quantities
+  and fulfilment uses exact decimal arithmetic.
 - **Delivered quantity** (`delivered_quantity`): what the customer accepted, set at delivery.
 
 Totals: quantities per unit (rolls and kilograms are never added together) and the total weight converted to kilograms.
@@ -168,7 +196,7 @@ kind, reason and responsibility). A note's history includes its returns'. The ev
 
 `shipping.delivery_note` (not listed in the report center), rendered by the reporting core with the company's external
 identity: number, date and method; customer and recipient; transport; items with width, thickness, quantity and weight and the
-totals; the production order under each description; on a partial delivery what was received of each line; the attempt
+totals; sales order and its batch under each linked description, and legacy production order where present; on a partial delivery what was received of each line; the attempt
 when above 1; its returns' numbers; notes; the receipt statement and three signature boxes (warehouse, driver or carrier,
 recipient). Drafts carry "DRAFT", cancelled notes "CANCELLED", closed ones "NOT DELIVERED", with the reason. Arabic by
 default, English on request. Nothing is stored.
@@ -198,6 +226,8 @@ signature boxes (registered by, approved by, received by the warehouse). Rejecte
 | `shipping:returns:receive` | receive returned goods at the factory | admin, shipping, warehouse |
 | `shipping:returns:cancel` | withdraw a customer return before receipt | admin, shipping, commercial |
 | `shipping:settings:update` | prefixes, return window, weight tolerance | admin, shipping |
+| `shipping:policies:manage` | edit shipping policies | assigned explicitly |
+| `shipping:fulfilment:override` | approve excess, close an item short or reopen it | assigned explicitly |
 
 Migration `f6a1b2j1` creates the tables and the shipment grants; `f6a1b2j4` adds the returns, the new columns and
 statuses, and the return grants (recorded, so its downgrade removes exactly them; it refuses while returns, returned notes
@@ -212,7 +242,11 @@ or attachments exist).
 | POST | `/shipments` | shipments:create |
 | GET / PATCH | `/shipments/{id}` | shipments:read / shipments:update (draft) |
 | POST | `/shipments/{id}/ready`, `/reopen` | shipments:update |
-| GET | `/shipments/lookups/production-orders?q=` | shipments:create or update |
+| GET | `/shipments/lookups/sales-orders?customer_id=` | shipments:create or update |
+| GET | `/orders/{order_id}/fulfilment` | shipments:read |
+| POST | `/orders/{order_id}/items/{item_id}/close-short` or `/reopen` | fulfilment:override |
+| GET / PUT | `/policies` | shipment permissions / policies:manage |
+| POST | `/shipments/{shipment_id}/quick-order` | shipment update and commercial order create and confirm |
 | POST | `/shipments/{id}/dispatch` (`gate_weight`, `gate_weight_unit`) | shipments:dispatch |
 | POST | `/shipments/{id}/deliver` (`received_by_name`, `delivery_notes`, `lines[{line_id, delivered_quantity}]`, `refusal_reason`, `refusal_details`, `received_weight`, `received_weight_unit`) | shipments:deliver |
 | POST | `/shipments/{id}/fail` (`reason`, `details`) | shipments:deliver |
@@ -234,8 +268,7 @@ Frontend: `/shipments` (list, settings), `/shipments/{id}` (detail with the outc
 ## Next phases
 
 - A customer claim without a physical return (credit only), and a replacement shipment linked to its return.
-- Links: a shipment from a commercial order (lines pre-filled, ordered vs delivered); the certificate of analysis number on
-  the note and the note number on the certificate; a quality gate before dispatch.
+- Certificate of analysis links in both directions, and a quality gate before dispatch.
 - Finance: credit notes for accepted customer returns.
 - Drivers and vehicles lists, gate pass, shipping report center.
 - Notifications (WhatsApp, SMS, email) reading the event outbox.

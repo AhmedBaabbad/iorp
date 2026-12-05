@@ -1,21 +1,23 @@
 // Shipments and delivery notes (SHIP-001), delivery outcomes and returns (SHIP-004). Quantities and weights are decimal strings.
 export type ShipmentStatus = "draft" | "ready" | "dispatched" | "delivered" | "partially_delivered" | "returned" | "not_delivered" | "cancelled";
 export type DeliveryMethod = "pickup" | "factory_delivery" | "carrier";
+export const NOTE_TYPES = ["sale", "replacement", "other"] as const;
+export type NoteType = (typeof NOTE_TYPES)[number];
 export type ShipmentAction = "edit" | "ready" | "reopen" | "dispatch" | "deliver" | "fail" | "reschedule" | "close" | "cancel" | "return";
 
 export const SHIPMENT_STATUSES: ShipmentStatus[] = ["draft", "ready", "dispatched", "delivered", "partially_delivered", "returned", "not_delivered", "cancelled"];
 export const DELIVERY_METHODS: DeliveryMethod[] = ["factory_delivery", "pickup", "carrier"];
 
 // What is shipped (SHIP-PR1b): a product from master data and its specification (width and thickness are read from it),
-// quantity in a shared unit, per-unit net input, and the production order (batch) it comes from. A legacy line keeps its
-// typed description.
+// quantity in a shared unit and per-unit net input. A sale line can use an order item's product, specification and unit.
 export type ShipmentLineInput = {
   id?: string;
   product_type?: string | null; spec_json?: Record<string, unknown> | null;
   description?: string | null; width_mm?: string | null; thickness_mm?: string | null; thickness_max_mm?: string | null; quantity: string; unit: string;
-  unit_net_weight?: string | null; weight_unit: string; production_order_id?: string | null;
+  unit_net_weight?: string | null; weight_unit: string; order_item_id?: string | null; override_reason?: string | null;
 };
-export type ShipmentLine = ShipmentLineInput & { id: string; description: string; weight: string | null; line_no: number; production_order_no: string | null; delivered_quantity: string | null };
+export type ShipmentLine = ShipmentLineInput & { id: string; description: string; weight: string | null; line_no: number; production_order_no: string | null;
+  order_id?: string | null; order_no?: string | null; order_line_no?: number | null; delivered_quantity: string | null };
 
 export type ShipmentHeader = {
   driver_id?: string|null; vehicle_id?: string|null; carrier_id?: string|null; driver_affiliation?: string|null; customer_contact_id?: string|null; delivery_site_id?: string|null;
@@ -26,7 +28,7 @@ export type ShipmentHeader = {
   carrier_name: string | null; tracking_no: string | null; notes: string | null;
 };
 
-export type ShipmentInput = ShipmentHeader & { gross_weight?: string | null; gross_weight_unit?: string; delivery_method: DeliveryMethod; shipment_date: string; lines: ShipmentLineInput[] };
+export type ShipmentInput = ShipmentHeader & { note_type?: NoteType; gross_weight?: string | null; gross_weight_unit?: string; delivery_method: DeliveryMethod; shipment_date: string; lines: ShipmentLineInput[] };
 
 export type HistoryEntry = { action: string; from_status: string | null; to_status: string; reason: string | null; actor_name: string | null; at: string;
   return_no?: string | null };
@@ -43,6 +45,7 @@ export type ShipmentListItem = {
   driver_name: string | null; vehicle_plate: string | null; carrier_name: string | null; dispatched_at: string | null; delivered_at: string | null;
   quantities: { unit: string; quantity: string }[]; weight_total_kg: string | null; attempt: number; open_returns: number;
   actions: ShipmentAction[]; created_at: string;
+  note_type?: NoteType; predates_order_link?: boolean;
 };
 
 export type Shipment = ShipmentListItem & ShipmentHeader & {
@@ -52,10 +55,16 @@ export type Shipment = ShipmentListItem & ShipmentHeader & {
   attachments: Attachment[]; lines: ShipmentLine[]; missing_details: string[];
   created_by_name: string | null; dispatched_by_name: string | null; delivered_recorded_by_name: string | null;
   history: HistoryEntry[]; updated_at: string;
+  batches?: {order_id: string; order_no: string; batch: number}[];
 };
 
 export type CustomerOption = { country?: string | null; id: string; customer_code: string; name: string; name_ar?: string | null; name_en?: string | null; phone: string | null; email: string | null; city: string | null };
-export type ProductionOrderOption = { id: string; number: string; product_type: string; status: string; planned_quantity: string; unit: string };
+export type FulfilmentItem = { id: string; line_no: number; product_type: string; spec_json: Record<string, unknown> | null; unit: string;
+  ordered: string; planned: string; shipped: string; remaining: string; status: "open" | "complete" | "complete_within_tolerance" | "closed_short";
+  closure_reason?: string | null };
+export type OrderFulfilment = { id: string; number: string; items: FulfilmentItem[];
+  shipments: {id: string; number: string; status: ShipmentStatus; batch: number | null}[] };
+export type ShippingPolicy = { require_sales_order: boolean; over_tolerance_pct: string; under_tolerance_pct: string; over_action: "warn" | "block"; allow_quick_order: boolean };
 
 export type ShippingSettings = { note_prefix: string; return_prefix: string; return_window_days: number; weight_tolerance_pct: string };
 

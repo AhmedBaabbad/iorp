@@ -198,20 +198,19 @@ def test_the_received_weight_is_checked_against_the_gate_weight(ship):
     assert ship.client.get(f"{ROOT}/{s['id']}").json()["weight_check"]["within_tolerance"] is True
 
 
-def test_a_line_names_the_production_order_it_comes_from(ship):
-    orders = Base.metadata.tables["production_orders"]
-    order_id = uuid4()
-    ship.db.execute(orders.insert().values(id=order_id, organization_id=ship.org.id, production_order_number="PO-2026-000014", work_center_id=uuid4(),
-                                           product_type="PP Strap", planned_quantity=500, unit="roll", priority="normal", status="completed",
-                                           planned_start_date=date(2026, 10, 1), planned_end_date=date(2026, 10, 2), created_by_user_id=ship.user.id,
-                                           status_version=1))
+def test_production_order_is_rejected_on_input_and_preserved_on_existing_lines(ship):
+    from app.shipping.infrastructure.models import ShipmentLine
+    from uuid import UUID
+
+    s = ship.create()
+    line = ship.db.get(ShipmentLine, UUID(s["lines"][0]["id"]))
+    line.production_order_no = "PO-2026-000014"
     ship.db.commit()
-    options = ship.client.get(f"{ROOT}/lookups/production-orders", params=dict(q="000014")).json()
-    assert [o["number"] for o in options] == ["PO-2026-000014"]
-    s = ship.create(lines=[dict(description="PP Strap", quantity="10", unit="roll", unit_net_weight="10", production_order_id=str(order_id))])
-    assert s["lines"][0]["production_order_no"] == "PO-2026-000014"
-    r = ship.client.post(ROOT, json=ship.body(lines=[dict(description="x", quantity="1", unit="roll", unit_net_weight="1", production_order_id=str(uuid4()))]))
-    assert r.status_code == 404 and code(r) == "PRODUCTION_ORDER_NOT_FOUND"
+    assert ship.client.get(f"{ROOT}/{s['id']}").json()["lines"][0]["production_order_no"] == "PO-2026-000014"
+    payload = ship.body()
+    payload["lines"][0]["production_order_id"] = str(uuid4())
+    assert ship.client.post(ROOT, json=payload).status_code == 422
+
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """Reads shipping needs from other modules, numbering and the event log (SHIP-001, SHIP-004).
 
-Customers, production orders and user names are read through the shared tables (Base.metadata), never by importing
+Customers and user names are read through the shared tables (Base.metadata), never by importing
 another module's models (ADR-004). What a document prints is copied onto it, so it keeps what it printed.
 """
 from app.core.interfaces.user_directory import directory
@@ -46,32 +46,6 @@ class CustomerReads:
         if text:
             query = query.where((customers.c.name_ar.icontains(text, autoescape=True) | customers.c.name_en.icontains(text, autoescape=True)) | customers.c.customer_code.icontains(text, autoescape=True))
         return [dict(r._mapping) for r in self.db.execute(query.order_by(customers.c.name).limit(limit)).all()]
-
-
-class ProductionOrderReads:
-    """The production orders goods are shipped from (their number is the batch a complaint is traced back to)."""
-    HIDDEN = ("draft", "cancelled")
-
-    def __init__(self, db, organization_id):
-        self.db, self.org = db, organization_id
-
-    def _query(self):
-        orders = _t("production_orders")
-        return orders, select(orders.c.id, orders.c.production_order_number.label("number"), orders.c.product_type, orders.c.status,
-                              orders.c.planned_quantity, orders.c.unit).where(orders.c.organization_id == self.org)
-
-    def numbers(self, ids) -> dict:
-        orders, query = self._query()
-        ids = [i for i in set(ids) if i]
-        return {r.id: r.number for r in self.db.execute(query.where(orders.c.id.in_(ids))).all()} if ids else {}
-
-    def search(self, text: str = "", limit: int = 30) -> list[dict]:
-        orders, query = self._query()
-        query = query.where(orders.c.status.notin_(self.HIDDEN))
-        if text:
-            query = query.where(orders.c.production_order_number.icontains(text, autoescape=True) | orders.c.product_type.icontains(text, autoescape=True))
-        rows = self.db.execute(query.order_by(orders.c.planned_start_date.desc(), orders.c.production_order_number.desc()).limit(limit)).all()
-        return [dict(r._mapping, status=getattr(r.status, "value", r.status)) for r in rows]
 
 
 class QualityReads:

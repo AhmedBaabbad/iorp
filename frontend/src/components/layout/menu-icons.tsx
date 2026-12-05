@@ -84,7 +84,7 @@ export const MENU_ICONS: Record<string, (props: IconProps) => ReactNode> = {
   "/downtime-events": IconPause, "/waste-records": IconTrash,
   "/quality-checks": IconInspect, "/quality-rejections": IconReject, "/quality-returns": IconReturnBox, "/quality-incoming": IconIncoming,
   "/quality-certificates": IconCertificate, "/quality-specifications": IconSpec, "/quality-test-parameters": IconRuler, "/quality-reports": IconReport,
-  "/shipments": IconShipment, "/shipment-returns": IconReturnTruck, "/shipping-directory": IconTransportDirectory,
+  "/shipments": IconShipment, "/shipment-returns": IconReturnTruck, "/shipping/policies": IconSettings, "/shipping-directory": IconTransportDirectory,
   "/suppliers": IconSupplier, "/materials": IconMaterial, "/purchase-orders": IconPurchase, "/goods-receipts": IconReceipt,
   "/master-data/products": IconProduct, "/master-data/lists": IconGlobe, "/master-data/settings": IconSettings,
   "/non-conformance-reports": IconAlert, "/corrective-actions": IconWrench,

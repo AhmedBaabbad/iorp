@@ -1,4 +1,5 @@
 "use client";
+import { OrderShippingBox } from "@/features/shipments/components/OrderShippingBox";
 import { customerDisplayName } from "@/lib/customer-name";
 
 import Link from "next/link";
@@ -185,6 +186,7 @@ export function CommercialOrderDetail() {
         {priced && currency && <p style={{ marginBottom: 0 }}><strong>{t("fields.total")}:</strong> <Money amount={total} currency={currency} /></p>}
       </section>
 
+      <OrderShippingBox orderId={order.id} />
       {order.notes && <section className={s.panel}><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{order.notes}</p></section>}
       </> }, { id: "history", label: h("title"), lazy: true, content: <RecordHistory entityType="sales_order" entityId={order.id} /> }]} />
 
