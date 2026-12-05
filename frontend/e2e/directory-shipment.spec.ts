@@ -40,6 +40,37 @@ async function fixture(page: Page) {
 }
 test.beforeEach(async({page})=>fixture(page));
 
+test("shows the last customer and vehicle outside clipped shipment sections", async ({page, isMobile}) => {
+  const customers = Array.from({length: 24}, (_, i) => ({
+    id: `customer-${i}`, customer_code: `C${i}`, name: `Customer ${i}`,
+  }));
+  const vehicles = Array.from({length: 24}, (_, i) => ({
+    id: `vehicle-${i}`, name: `Truck ${i}`, plate: `ABC ${i}`,
+  }));
+  await page.route("**/lookups/customers?*", route => route.fulfill({json: customers}));
+  await page.route("**/directory/vehicles/options?*", route => route.fulfill({json: vehicles}));
+  await page.goto("/shipments/new");
+
+  const customer = page.getByRole("combobox", {name: "Customer", exact: true});
+  await customer.click();
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(customers.length);
+  await customer.press("ArrowUp");
+  await expect(page.getByRole("option", {name: /Customer 23/})).toBeInViewport();
+  await customer.press("Enter");
+  await expect(customer).toHaveValue("Customer 23");
+
+  const vehicle = page.getByRole("combobox", {name: "Saved vehicle", exact: true});
+  await vehicle.click();
+  const lastVehicle = page.getByRole("option", {name: /Truck 23/});
+  if (isMobile) await lastVehicle.tap();
+  else await lastVehicle.click();
+  await expect(vehicle).toHaveValue("Truck 23");
+  await vehicle.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await vehicle.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+});
+
 test("creates a shipment with immediate saved contact, site and driver fields",async({page})=>{
   await page.goto("/shipments/new");
   await page.getByRole("combobox",{name:"Customer",exact:true}).click();
@@ -72,7 +103,7 @@ test("adds a customer contact and delivery site in record dialogs",async({page})
   await expect(page.getByRole("columnheader",{name:"Role",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Add",exact:true}).click();
   const contact=page.getByRole("dialog");
-  await contact.getByLabel("Name",{exact:true}).fill("New browser contact");
+  await contact.getByRole("textbox",{name:/^Name(?: \*)?$/}).fill("New browser contact");
   await contact.getByLabel("Role",{exact:true}).fill("Warehouse manager");
   await contact.getByRole("button",{name:"Save",exact:true}).click();
   await expect(contact).toBeHidden();
@@ -80,9 +111,15 @@ test("adds a customer contact and delivery site in record dialogs",async({page})
   await page.getByRole("tab",{name:"Delivery sites",exact:true}).click();
   await page.getByRole("button",{name:"Add",exact:true}).click();
   const site=page.getByRole("dialog");
-  await site.getByLabel("Name",{exact:true}).fill("New browser site");
-  await site.getByLabel("Address",{exact:true}).fill("Browser street 20");
-  await site.getByRole("combobox",{name:"Site contact"}).click();
+  await site.getByRole("textbox",{name:/^Name(?: \*)?$/}).fill("New browser site");
+  await site.getByRole("textbox",{name:/^Address(?: \*)?$/}).fill("Browser street 20");
+  const siteContact = site.getByRole("combobox",{name:"Site contact"});
+  await siteContact.click();
+  await expect(site.getByRole("listbox")).toBeVisible();
+  await siteContact.press("Escape");
+  await expect(site).toBeVisible();
+  await expect(site.getByRole("listbox")).toBeHidden();
+  await siteContact.click();
   await site.getByRole("option",{name:/New browser contact/}).click();
   await site.getByRole("button",{name:"Save",exact:true}).click();
   await expect(site).toBeHidden();

@@ -53,6 +53,8 @@ export function Dialog({ title, onClose, busy = false, size = "md", footer, onSu
     const keydown = (event: KeyboardEvent) => {
       if (!isTop()) return;
       if (event.key === "Escape") {
+        if (event.target instanceof HTMLElement &&
+          event.target.matches('[role="combobox"][aria-expanded="true"]')) return;
         event.preventDefault(); event.stopPropagation();
         if (!latest.current.busy) latest.current.onClose();
       } else if (event.key === "Tab") {
