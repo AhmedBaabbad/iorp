@@ -50,6 +50,9 @@
     "delegation.revoked": "إلغاء تفويض اعتماد",
     "announcement.sent": "إرسال إعلان",
     "announcement.withdrawn": "سحب إعلان",
+    "shipping_policy.updated": "تغيير سياسات الشحن",
+    "sales_order_item.closed_short": "إغلاق بند أمر البيع مع نقص",
+    "sales_order_item.reopened": "إعادة فتح بند أمر البيع",
     "activity_log.archived": "تنزيل أرشيف شهر من سجل النشاطات",
     "activity_log.purged": "حذف شهر من سجل النشاطات بعد انتهاء مدة حفظه",
     "directory.create": "إضافة سجل مرجعي (سائق، مركبة، شركة شحن، جهة اتصال، موقع)",
@@ -72,6 +75,8 @@
     "shipping_drivers": "سائق",
     "shipping_vehicles": "مركبة",
     "shipping_carriers": "شركة شحن",
+    "shipping_policy": "سياسة الشحن",
+    "sales_order_item": "بند أمر البيع",
     "commercial_customer_contacts": "جهة اتصال عميل",
     "commercial_customer_sites": "موقع تسليم عميل",
     "procurement_supplier_contacts": "جهة اتصال مورد"

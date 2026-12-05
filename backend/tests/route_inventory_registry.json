@@ -887,6 +887,10 @@
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "GET /api/v1/record-history/{entity_type}/{entity_id}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "tests/test_record_history_and_demand_rework.py::test_history_pagination_scope_permission_and_archive"
+  },
   "GET /api/v1/reports/customers/lookups/{kind}": {
     "category": "dynamic_resource_policy",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -923,6 +927,14 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "GET /api/v1/shipping/orders/{order_id}/fulfilment": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "GET /api/v1/shipping/policies": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "GET /api/v1/shipping/returns": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -951,7 +963,7 @@
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
-  "GET /api/v1/shipping/shipments/lookups/production-orders": {
+  "GET /api/v1/shipping/shipments/lookups/sales-orders": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
@@ -1879,15 +1891,27 @@
     "category": "dynamic_resource_policy",
     "isolation_coverage": "requires_route_specific_evidence"
   },
-  "POST /api/v1/shipping/directory/drivers/{driver_id}/vehicles/{vehicle_id}": {
+  "POST /api/v1/shipping/directory/customers/{customer_id}/{kind}": {
     "category": "tenant_resource_operation",
-    "isolation_coverage": "tests/shipping/test_driver_vehicles.py: another organization's driver or vehicle is not found"
+    "isolation_coverage": "requires_route_specific_evidence"
   },
   "POST /api/v1/shipping/directory/drivers/quick": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "tests/shipping/test_hr_drivers.py: quick permissions and tenant-scoped duplicates/options"
   },
+  "POST /api/v1/shipping/directory/drivers/{driver_id}/vehicles/{vehicle_id}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "tests/shipping/test_driver_vehicles.py: another organization's driver or vehicle is not found"
+  },
   "POST /api/v1/shipping/directory/{kind}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/orders/{order_id}/items/{item_id}/close-short": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/orders/{order_id}/items/{item_id}/reopen": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
@@ -1940,6 +1964,10 @@
     "isolation_coverage": "requires_route_specific_evidence"
   },
   "POST /api/v1/shipping/shipments/{shipment_id}/fail": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/shipments/{shipment_id}/quick-order": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
@@ -2003,12 +2031,8 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
-  "GET /api/v1/record-history/{entity_type}/{entity_id}": {
-    "category": "tenant_resource_operation",
-    "isolation_coverage": "tests/test_record_history_and_demand_rework.py::test_history_pagination_scope_permission_and_archive"
-  },
-  "POST /api/v1/shipping/directory/customers/{customer_id}/{kind}": {
-    "category": "tenant_resource_operation",
+  "PUT /api/v1/shipping/policies": {
+    "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   }
 }

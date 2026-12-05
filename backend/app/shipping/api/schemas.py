@@ -20,6 +20,7 @@ DeliveryReason = Literal["customer_refused", "site_closed", "no_receiver", "wron
 CustomerReason = Literal["quality_defect", "spec_mismatch", "wrong_item", "transit_damage", "excess_quantity", "customer_cancelled", "other"]
 assert set(DeliveryReason.__args__) == set(R.DELIVERY_REASONS) and set(CustomerReason.__args__) == set(R.CUSTOMER_REASONS)
 Quantity = Decimal
+NoteType = Literal["sale", "replacement", "other"]
 
 
 class _Input(BaseModel):
@@ -49,7 +50,8 @@ class LineInput(_Input):
     unit: str = Field(min_length=1, max_length=32)
     unit_net_weight: Quantity | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
     weight_unit: WeightUnit = "kg"
-    production_order_id: UUID | None = None  # the batch the goods come from
+    order_item_id: UUID | None = None
+    override_reason: str | None = Field(default=None, min_length=1, max_length=2000)
 
     @field_validator("unit")
     @classmethod
@@ -61,6 +63,7 @@ class LineInput(_Input):
 
 
 class _Header(_Input):
+    note_type: NoteType = "sale"
     gross_weight: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
     gross_weight_unit: WeightUnit = "kg"
     driver_id: UUID | None = None
@@ -103,11 +106,44 @@ class ShipmentUpdate(_Header):
     lines: list[LineInput] | None = Field(default=None, max_length=100)
 
 
+class ShippingPolicyInput(_Input):
+    require_sales_order: bool = True
+    over_tolerance_pct: Decimal = Field(default=Decimal(5), ge=0, le=50, decimal_places=2)
+    under_tolerance_pct: Decimal = Field(default=Decimal(5), ge=0, le=50, decimal_places=2)
+    over_action: Literal["warn", "block"] = "warn"
+    allow_quick_order: bool = True
+
+
+class ShippingPolicyRead(ShippingPolicyInput):
+    model_config = ConfigDict(from_attributes=True)
+    updated_by_user_id: UUID | None = None
+    updated_at: ISODatetime | None = None
+
+
+class FulfilmentOverridesInput(_Input):
+    overrides: dict[UUID, str] = Field(default_factory=dict, max_length=100)
+
+    @field_validator("overrides")
+    @classmethod
+    def validate_override_reasons(cls, values):
+        if any(not reason.strip() or len(reason) > 2000 for reason in values.values()):
+            raise ValueError("OVERRIDE_REASON_REQUIRED")
+        return {line_id: reason.strip() for line_id, reason in values.items()}
+
+
+class OrderItemCloseInput(_Input):
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class QuickOrderInput(_Input):
+    line_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
 Weight = Field(default=None, ge=0, max_digits=14, decimal_places=3)
 Prefix = Field(default=None, min_length=1, max_length=20, pattern=r"^[A-Za-z0-9_\-/]+$")
 
 
-class DispatchInput(_Input):
+class DispatchInput(FulfilmentOverridesInput):
     gate_weight: Decimal | None = Weight  # the factory weighbridge
     gate_weight_unit: WeightUnit = "kg"
 
@@ -174,15 +210,6 @@ class SettingsRead(BaseModel):
     weight_tolerance_pct: Decimal
 
 
-class ProductionOrderOption(BaseModel):
-    id: UUID
-    number: str
-    product_type: str
-    status: str
-    planned_quantity: Decimal
-    unit: str
-
-
 class CustomerOption(BaseModel):
     country: str | None = None
     id: UUID
@@ -212,6 +239,10 @@ class LineRead(BaseModel):
     weight_unit: str
     production_order_id: UUID | None = None
     production_order_no: str | None = None
+    order_item_id: UUID | None = None
+    order_id: UUID | None = None
+    order_no: str | None = None
+    order_line_no: int | None = None
     delivered_quantity: Decimal | None = None
 
 
@@ -266,6 +297,8 @@ class WeightCheck(BaseModel):
 
 
 class ShipmentListItem(BaseModel):
+    note_type: NoteType = "sale"
+    predates_order_link: bool = False
     gross_weight_kg: Decimal | None = None
     packaging_weight_kg: Decimal | None = None
     driver_affiliation: str | None = None
@@ -293,7 +326,14 @@ class ShipmentListItem(BaseModel):
     created_at: ISODatetime
 
 
+class ShipmentBatch(BaseModel):
+    order_id: UUID
+    order_no: str
+    batch: int
+
+
 class ShipmentRead(ShipmentListItem):
+    batches: list[ShipmentBatch] = Field(default_factory=list)
     delivery_country: str | None = None
     driver_id: UUID | None = None
     vehicle_id: UUID | None = None

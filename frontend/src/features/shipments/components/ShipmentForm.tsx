@@ -1,5 +1,8 @@
 "use client";
 import {useUnsavedFormChanges} from "@/hooks/useUnsavedChangesGuard";
+import { SalesOrderPicker } from "./SalesOrderPicker";
+import { Dialog } from "@/components/ui/Dialog";
+import { usePermission } from "@/features/auth/permission-hooks";
 import { Combobox } from "@/components/ui/Combobox";
 import { SpecEditor } from "@/components/forms/SpecEditor";
 import { normalizeSpecDraft } from "@/lib/spec-rows";
@@ -22,19 +25,23 @@ import { UnitSelect } from "@/components/forms/UnitSelect";
 import { PageFrame } from "@/components/layout/page-frame";
 import { grossKg, isWeightUnit, lineNet, totalNetKg, unchangedLegacyQuantity, type WeightLine } from "../weights";
 import s from "@/features/production-demands/demands.module.css";
-import { createShipment, getShipment, getShippingCustomers, getShippingProductionOrders, updateShipment } from "../api";
+import { createShipment, getShipment, getShippingCustomers, getShippingPolicy, getShippableOrders, quickShipmentOrder, updateShipment } from "../api";
 import { DECIMAL, shippingErrorMessage, todayIso } from "../shipping-errors";
-import { DELIVERY_METHODS, type CustomerOption, type DeliveryMethod, type ProductionOrderOption, type ShipmentHeader, type ShipmentLineInput } from "../types";
+import { DELIVERY_METHODS, NOTE_TYPES, type CustomerOption, type DeliveryMethod, type NoteType, type OrderFulfilment, type FulfilmentItem, type ShippingPolicy, type ShipmentHeader, type ShipmentLineInput } from "../types";
 import { MapLink } from "@/components/MapLink";
 import { ProductSelect, useListName, useProductName, useProducts } from "@/features/masterdata";
 import { ListSelect } from "@/features/masterdata";
 import { useRevealNewRow } from "@/hooks/useRevealNewRow";
 
 // A line as edited (numbers as typed): the product and its specification (JSON text, SHIP-PR1b), quantity and unit,
-// per-unit net and a read-only legacy net, and the production order (batch) it comes from. A legacy line keeps its typed
-// description and dimensions until a product is chosen for it.
-type Line = WeightLine & { id?: string; product_type: string; spec: string; description: string; width_mm: string; thickness_mm: string; production_order_id: string };
-const EMPTY_LINE: Line = { product_type: "", spec: "", description: "", width_mm: "", thickness_mm: "", quantity: "", unit: "roll", unit_net_weight: "", weight_unit: "kg", production_order_id: "" };
+// and per-unit net. A linked item supplies the product, specification and unit. A legacy line can retain its description and weights.
+type Line = WeightLine & { id?: string; product_type: string; spec: string; description: string; width_mm: string; thickness_mm: string; orderItemId?: string | null; orderNo?: string | null; orderLineNo?: number | null; override?: boolean; overrideReason?: string };
+const EMPTY_LINE: Line = { product_type: "", spec: "", description: "", width_mm: "", thickness_mm: "", quantity: "", unit: "roll", unit_net_weight: "", weight_unit: "kg" };
+const quickPrecision = (quantity: string) => /\.\d{2}\d*[1-9]\d*$/.test(quantity.trim());
+function scaledDecimal(value: string, places: number) {
+  const [whole, fraction = ""] = value.trim().split(".");
+  return BigInt(whole + fraction.padEnd(places, "0").slice(0, places));
+}
 const specText = (spec: Record<string, unknown> | null | undefined) => (spec && Object.keys(spec).length ? JSON.stringify(spec) : "");
 type Header = { [K in keyof Omit<ShipmentHeader, "notify_consignee" | "customer_id" | "driver_id" | "vehicle_id" | "carrier_id" | "driver_affiliation" | "customer_contact_id" | "delivery_site_id">]: string };
 const EMPTY_HEADER: Header = { customer_name: "", customer_reference: "", consignee_name: "", consignee_phone: "", consignee_email: "", delivery_address: "",
@@ -47,6 +54,11 @@ const text = (v: string | null) => (v === null ? "" : String(Number(v)));
 // A delivery note: create one, or edit it while it is a draft (shipmentId).
 export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const t = useTranslations("shipping");
+  const f = useTranslations("shipping.fulfilment");
+  const canCreateOrder = usePermission("commercial:orders:create");
+  const canConfirmOrder = usePermission("commercial:orders:confirm");
+  const canUpdateShipment = usePermission("shipping:shipments:update");
+  const canOverride = usePermission("shipping:fulfilment:override");
   const units = useTranslations("common.units.units");
   const unitLabel = (code: string) => units.has(code) ? units(code) : code;
   const errors = useTranslations("shipping.errors");
@@ -84,8 +96,15 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const revealLine = useRevealNewRow(lines.length, "shipment-lines");
   const [gross, setGross] = useState("");
   const [grossUnit, setGrossUnit] = useState("kg");
-  const [orderQuery, setOrderQuery] = useState("");
-  const [orders, setOrders] = useState<ProductionOrderOption[]>([]);
+  const [noteType, setNoteType] = useState<NoteType>("sale");
+  const [orders, setOrders] = useState<OrderFulfilment[]>([]);
+  const [policy, setPolicy] = useState<ShippingPolicy>();
+  const [picker, setPicker] = useState(false);
+  const [quickPicker, setQuickPicker] = useState(false);
+  const [quickLines, setQuickLines] = useState<number[]>([]);
+  const [quickPrecisionLines, setQuickPrecisionLines] = useState<number[]>([]);
+  const quickInvalid = (index: number) => quickPrecision(lines[index].quantity) || quickPrecisionLines.includes(index + 1);
+  const hasLinkedLines = lines.some(line => Boolean(line.orderItemId));
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(editing);
   const [busy, setBusy] = useState(false);
@@ -110,14 +129,13 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
       setTransport({driver_id:x.driver_id,vehicle_id:x.vehicle_id,carrier_id:x.carrier_id,driver_affiliation:x.driver_affiliation});setSite(x.delivery_site_id??null);setContact(x.customer_contact_id??null);
       setMethod(x.delivery_method); setDate(x.shipment_date); setRegistered(Boolean(x.customer_id)); setCustomerId(x.customer_id ?? "");
       setH(Object.fromEntries(Object.keys(EMPTY_HEADER).map(k => [k, (x[k as keyof Header] as string | null) ?? ""])) as Header);
+      setNoteType(x.note_type ?? "sale");
       setNotify(x.notify_consignee); setLocked(!x.actions.includes("edit"));
       setGross(text(x.gross_weight_kg ?? null)); setGrossUnit("kg");
       setLines(x.lines.map(l => ({ id: l.id, product_type: l.product_type ?? "", spec: specText(l.spec_json), description: l.product_type ? "" : l.description, width_mm: text(l.width_mm ?? null), thickness_mm: formatThickness(l.thickness_mm ?? null, l.thickness_max_mm),
         quantity: text(l.quantity), unit: l.unit, unit_net_weight: text(l.unit_net_weight ?? null), weight_unit: l.weight_unit,
         ...(l.unit_net_weight == null ? { legacy_weight: l.weight, legacy_quantity: text(l.quantity), legacy_unit: l.unit, legacy_weight_unit: l.weight_unit } : {}),
-        production_order_id: l.production_order_id ?? "" })));
-      setOrders(x.lines.filter(l => l.production_order_id).map(l => ({ id: l.production_order_id!, number: l.production_order_no ?? "", product_type: "",
-        status: "", planned_quantity: "", unit: "" })));
+        orderItemId: l.order_item_id, orderNo: l.order_no, orderLineNo: l.order_line_no })));
       if (x.customer_id) setCustomers([{ id: x.customer_id, customer_code: "", name: x.customer_name, phone: null, email: null, city: null }]);
     }).catch(e => { if (active) setError(shippingErrorMessage(e, errors)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -132,14 +150,15 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
 
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(() => {
-      getShippingProductionOrders(orderQuery).then(found => {
-        // keep the orders already chosen on a line in the list
-        if (active) setOrders(old => [...found, ...old.filter(o => !found.some(n => n.id === o.id))]);
-      }).catch(() => undefined);
-    }, 200);
-    return () => { active = false; clearTimeout(timer); };
-  }, [orderQuery]);
+    getShippingPolicy().then(row => { if (active) setPolicy(row); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!customerId || !hasLinkedLines) return;
+    let active = true;
+    getShippableOrders(customerId).then(rows => { if (active) setOrders(rows); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [customerId, hasLinkedLines]);
 
   useEffect(() => {
     if (!registered || !customerId) return;
@@ -173,13 +192,13 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const grossBelowNet = grossTotal !== null && grossTotal < netTotal;
   const valid = Boolean(date) && (registered ? Boolean(customerId) : Boolean(h.customer_name.trim())) && linesOk && (!gross.trim() || DECIMAL.test(gross.trim())) && !grossBelowNet;
 
-  const unsaved=useUnsavedFormChanges({h,registered,customerId,site,contact,transport,method,date,notify,lines,gross,grossUnit},!loading);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!valid || busy || locked) return;
+  const unsaved=useUnsavedFormChanges({h,registered,customerId,site,contact,transport,method,date,notify,lines,gross,grossUnit,noteType},!loading);
+  function submit(event: FormEvent) { event.preventDefault(); void save(); }
+  async function save(quick = false) {
+    if (!valid || busy || locked || (quick && quickLines.some(quickInvalid))) return;
     setBusy(true); setError("");
     const header = Object.fromEntries(Object.entries(h).map(([k, v]) => [k, blank(v)])) as unknown as ShipmentHeader;
-    const body = { ...header, ...transport, delivery_site_id:site,customer_contact_id:contact, delivery_method: method, shipment_date: date, notify_consignee: notify, customer_id: registered ? customerId : null,
+    const body = { ...header, ...transport, note_type: noteType, delivery_site_id:site,customer_contact_id:contact, delivery_method: method, shipment_date: date, notify_consignee: notify, customer_id: registered ? customerId : null,
       customer_name: registered ? blank(h.customer_name) : h.customer_name.trim(),
       gross_weight: blank(gross), gross_weight_unit: grossUnit,
       lines: lines.map<ShipmentLineInput>(l => ({
@@ -188,11 +207,22 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
           : { description: l.description.trim(), width_mm: blank(l.width_mm), ...thicknessFields(l.thickness_mm) }),
         ...(l.id ? { id: l.id } : {}), quantity: l.quantity.trim(), unit: l.unit,
         ...(!isWeightUnit(l.unit) ? { unit_net_weight: blank(l.unit_net_weight) } : {}),
-        weight_unit: l.weight_unit, production_order_id: l.production_order_id || null })) };
+        weight_unit: l.weight_unit, order_item_id: l.orderItemId || null, override_reason: l.override ? blank(l.overrideReason ?? '') : null })) };
     try {
       const saved = shipmentId ? await updateShipment(shipmentId, body) : await createShipment(body);
+      if (quick) {
+        try { await quickShipmentOrder(saved.id, quickLines.map(index => saved.lines[index].id)); }
+        catch (error) {
+          unsaved.markSaved();
+          setError(shippingErrorMessage(error, errors));
+          const detail = (error as {details?: {detail?: {code?: string; line_numbers?: number[]}}})?.details?.detail;
+          if (detail?.code === "QUICK_ORDER_PRECISION") setQuickPrecisionLines(detail.line_numbers ?? []);
+          if (!shipmentId) router.replace("/shipments/" + saved.id + "/edit");
+          return;
+        }
+      }
       unsaved.markSaved(); router.push(`/shipments/${saved.id}`);
-    } catch (e) { setError(shippingErrorMessage(e, errors, f => t(`fields.${f}`))); setBusy(false); }
+    } catch (e) { setError(shippingErrorMessage(e, errors, f => t(`fields.${f}`))); } finally { setBusy(false); }
   }
 
   const input = (field: keyof Header, extra: Record<string, unknown> = {}) => {
@@ -220,9 +250,31 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const chooseProduct = (index: number, key: string) => setLines(old => old.map((l, n) => n !== index ? l : { ...l, product_type: key, spec: "",
     unit: l.quantity || l.id ? l.unit : products?.find(p => p.key === key)?.default_unit || l.unit }));
 
+  function addOrderItems(order: OrderFulfilment, items: FulfilmentItem[]) {
+    const picked = items.map(item => ({...EMPTY_LINE, product_type: item.product_type, spec: specText(item.spec_json),
+      unit: item.unit, quantity: String(item.remaining), orderItemId: item.id, orderNo: order.number, orderLineNo: item.line_no}));
+    setOrders(old => [...old.filter(row => row.id !== order.id), order]);
+    revealLine();
+    setLines(old => [...old.filter(line => line.id || line.product_type || line.description || line.quantity), ...picked]);
+    setPicker(false);
+  }
+  function overTolerance(line: Line) {
+    if (!line.orderItemId || !policy) return false;
+    const item = orders.flatMap(order => order.items).find(item => item.id === line.orderItemId);
+    if (!item) return false;
+    const quantity = lines.filter(row => row.orderItemId === item.id && DECIMAL.test(row.quantity.trim()))
+      .reduce((total, row) => total + scaledDecimal(row.quantity, 3), BigInt(0));
+    const hundredPercent = BigInt(10000);
+    return (scaledDecimal(String(item.shipped), 3) + quantity) * hundredPercent >
+      scaledDecimal(String(item.ordered), 3) * (hundredPercent + scaledDecimal(policy.over_tolerance_pct, 2));
+  }
+
   const basicsBox = <FormBox number={1} title={t("sections.basics")} need={need(!date)}>
     <div className={s.grid}>
       <label className={s.field}>{t("fields.date")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+      <Combobox label={f("noteType")} value={noteType} disabled={hasLinkedLines}
+        options={NOTE_TYPES.map(type => ({id: type, name: f(`noteTypes.${type}`)}))}
+        onChange={(_, option) => { if (option) setNoteType(option.id); }} />
       <label className={s.field}>{t("fields.method")}
         <select value={method} onChange={e => setMethod(e.target.value as DeliveryMethod)}>
           {DELIVERY_METHODS.map(v => <option key={v} value={v}>{t(`methods.${v}`)}</option>)}
@@ -236,10 +288,10 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
   const customerBox = <FormBox number={2} title={t("sections.customer")} need={need(customerMissing)}>
     <div className={s.actions} role="radiogroup" aria-label={t("sections.customer")}>
       <label><input type="radio" checked={registered} onChange={() => setRegistered(true)} /> {t("registeredCustomer")}</label>
-      <label><input type="radio" checked={!registered} onChange={() => { setRegistered(false); setCustomerId(""); selectSite(null); selectContact(null); }} /> {t("namedCustomer")}</label>
+      <label><input type="radio" checked={!registered} disabled={hasLinkedLines} onChange={() => { setRegistered(false); setCustomerId(""); selectSite(null); selectContact(null); }} /> {t("namedCustomer")}</label>
     </div>
     <div className={s.grid}>
-      {registered ? <Combobox label={t("fields.customer")} value={customerId} required onSearch={setQuery}
+      {registered ? <Combobox label={t("fields.customer")} value={customerId} required disabled={hasLinkedLines} onSearch={setQuery}
           options={customers.map(customer=>({...customer,name:customerDisplayName(customer,locale),detail:customer.customer_code??""}))}
           onChange={(id, option)=>{
             if (id === customerId) return;
@@ -324,17 +376,25 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
         {!l.product_type && l.description && <p className={`${box.legacy} ${s.muted}`}>{t("lineFields.legacyDescription", { text: l.description })}</p>}
         <div className={s.grid}>
           <label className={s.field}>{t("lineFields.product")}
-            <ProductSelect value={l.product_type} required ariaLabel={t("lineFields.product")} onChange={key => chooseProduct(i, key)} /></label>
-          <Combobox label={t("lineFields.production_order")} value={l.production_order_id} onSearch={setOrderQuery}
-            options={orders.map(order=>({...order,name:order.number,detail:productName(order.product_type)}))}
-            onChange={id=>{ setLine(i,"production_order_id",id); const order=orders.find(o=>o.id===id); if(order?.product_type&&!l.product_type)chooseProduct(i,order.product_type); }}/>
+            <ProductSelect value={l.product_type} disabled={Boolean(l.orderItemId)} required ariaLabel={t("lineFields.product")} onChange={key => chooseProduct(i, key)} /></label>
+          {l.orderNo && <p>{f("orderLine", {order: l.orderNo, line: l.orderLineNo ?? ""})}</p>}
         </div>
-        {l.product_type && <SpecEditor value={l.spec} template={template(l.product_type)} onChange={json => setLine(i, "spec", json)} />}
+        {l.product_type && <SpecEditor value={l.spec} disabled={Boolean(l.orderItemId)} template={template(l.product_type)} onChange={json => setLine(i, "spec", json)} />}
+        {overTolerance(l) && <div>
+          <p role="status">{errors("OVER_TOLERANCE")}</p>
+          {canOverride && policy?.over_action === "warn" && <>
+            <label><input type="checkbox" checked={Boolean(l.override)}
+              onChange={event => setLines(old => old.map((row, index) => index === i ? {...row, override: event.target.checked} : row))} /> {f("override")}</label>
+            {l.override && <label className={s.field}>{f("reason")}<input required maxLength={2000}
+              value={l.overrideReason ?? ""} onChange={event => setLine(i, "overrideReason", event.target.value)} /></label>}
+          </>}
+        </div>}
+        {quickPicker && quickLines.includes(i) && quickInvalid(i) && <p className={s.error}>{errors("QUICK_ORDER_PRECISION")}</p>}
         <div className={s.grid}>
           <label className={s.field}>{t("lineFields.quantity")}
             <input required inputMode="decimal" dir="ltr" value={l.quantity} onChange={e => setLine(i, "quantity", e.target.value)} /></label>
           <label className={s.field}>{t("lineFields.unit")}
-            <UnitSelect value={l.unit} onChange={v => setLines(old => old.map((row, n) => n === i ? { ...row, unit: v, ...(isWeightUnit(v) ? { unit_net_weight: "" } : {}) } : row))} ariaLabel={t("lineFields.unit")} /></label>
+            <UnitSelect value={l.unit} disabled={Boolean(l.orderItemId)} onChange={v => setLines(old => old.map((row, n) => n === i ? { ...row, unit: v, ...(isWeightUnit(v) ? { unit_net_weight: "" } : {}) } : row))} ariaLabel={t("lineFields.unit")} /></label>
           {!isWeightUnit(l.unit) && <><label className={s.field}>{t("lineFields.unit_net_weight")}
             <input required={!unchangedLegacyQuantity(l)} inputMode="decimal" dir="ltr" value={l.unit_net_weight} onChange={e => setLine(i, "unit_net_weight", e.target.value)} /></label>
           <label className={s.field}>{t("lineFields.weight_unit")}
@@ -347,6 +407,24 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
     <div className={s.actions}>
       <button type="button" className={s.button} onClick={() => { revealLine(); setLines(old => [...old, { ...EMPTY_LINE }]); }}>{t("addLine")}</button>
     </div>
+    {noteType === "sale" && <div className={s.actions}>
+      <button type="button" className={s.button} disabled={!customerId} onClick={() => setPicker(true)}>{f("addFromOrder")}</button>
+      {policy?.allow_quick_order && canCreateOrder && canConfirmOrder && canUpdateShipment &&
+        <button type="button" className={s.button} disabled={!customerId || !lines.some(line => !line.orderItemId && line.product_type)}
+          onClick={() => { setQuickLines([]); setQuickPrecisionLines([]); setQuickPicker(true); }}>{f("quickOrder")}</button>}
+    </div>}
+    {picker && <SalesOrderPicker customerId={customerId} onClose={() => setPicker(false)} onPick={addOrderItems} />}
+    {quickPicker && <Dialog title={f("quickOrder")} busy={busy} onClose={() => setQuickPicker(false)} footer={
+      <button type="button" className={s.button} disabled={busy || !valid || !quickLines.length || quickLines.some(quickInvalid)}
+        onClick={() => void save(true)}>{f("quickOrder")}</button>}>
+      {lines.map((line, index) => !line.orderItemId && line.product_type && <div key={index}>
+        <label><input type="checkbox" checked={quickLines.includes(index)}
+          onChange={event => setQuickLines(old => event.target.checked ? [...old, index] : old.filter(value => value !== index))} />
+          {" "}{t("lineNo", {no: String(index + 1)})} · {productName(line.product_type)} · <bdi dir="ltr">{line.quantity}</bdi> {unitLabel(line.unit)}</label>
+        {quickLines.includes(index) && quickInvalid(index) && <p role="alert" className={s.error}>{errors("QUICK_ORDER_PRECISION")}</p>}
+      </div>)}
+      {error && <p role="alert" className={s.error}>{error}</p>}
+    </Dialog>}
     {!linesOk && <p className={s.muted}>{t("linesHint")}</p>}
     <div className={box.totals} aria-label={t("sections.weights")}>
       <div className={box.total}><span className={s.muted}>{t("weights.net")}</span><output aria-label={t("weights.net")}><strong><bdi dir="ltr">{netTotal} {unitLabel("kg")}</bdi></strong></output></div>

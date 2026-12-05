@@ -76,12 +76,14 @@ RESOURCE_NAMES = {
     "suppliers": ("Suppliers", "الموردين"), "materials": ("Materials", "المواد"),
     "receipts": ("Goods Receipts", "استلام المواد"), "purchase_orders": ("Purchase Orders", "أوامر الشراء"),
     "shipments": ("Shipments", "الشحنات"), "returns": ("Returns", "المرتجعات"), "settings": ("Settings", "الإعدادات"),
+    "policies": ("Policies", "السياسات"), "fulfilment": ("Fulfilment", "التنفيذ"),
     "members": ("Employees", "الموظفون"),
     "products": ("Products", "المنتجات"), "lists": ("Reference Lists", "القوائم المرجعية"),
 }
 
 ACTION_NAMES = {
     "manage": ("Manage", "إدارة"),
+    "override": ("Override", "تجاوز"),
     "resolve": ("Resolve", "معالجة"),
     "report": ("Report", "تقارير"),
     'ready': ('Mark Ready', 'تجهيز للإرسال'),

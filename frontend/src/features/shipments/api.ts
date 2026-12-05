@@ -2,8 +2,8 @@ import type {Page} from "@/lib/pagination";
 import {queryString, type PageQuery} from "@/lib/page-response";
 import { apiClient } from "@/lib/api-client";
 import type {
-  Attachment, CustomerOption, DeliveryMethod, DeliveryReason, ProductionOrderOption, ReturnInput, ReturnKind, ReturnListItem, ReturnStatus,
-  Shipment, ShipmentInput, ShipmentListItem, ShipmentReturn, ShipmentStatus, ShippingSettings,
+  Attachment, CustomerOption, DeliveryMethod, DeliveryReason, OrderFulfilment, ReturnInput, ReturnKind, ReturnListItem, ReturnStatus,
+  Shipment, ShipmentInput, ShipmentListItem, ShipmentReturn, ShipmentStatus, ShippingPolicy, ShippingSettings,
 } from "./types";
 
 const PATH = "/shipping/shipments";
@@ -18,15 +18,22 @@ export function getShipments(filters: ShipmentFilters | (ShipmentFilters & PageQ
 export const getShipment = (id: string) => apiClient<Shipment>(`${PATH}/${id}`);
 // Registered customers, with the contacts a delivery note copies.
 export const getShippingCustomers = (search = "") => apiClient<CustomerOption[]>(`${PATH}/lookups/customers?q=${encodeURIComponent(search)}`);
-// Production orders a line may come from (its batch).
-export const getShippingProductionOrders = (search = "") =>
-  apiClient<ProductionOrderOption[]>(`${PATH}/lookups/production-orders?q=${encodeURIComponent(search)}`);
+export const getShippableOrders = (customerId: string) =>
+  apiClient<OrderFulfilment[]>(`${PATH}/lookups/sales-orders?customer_id=${encodeURIComponent(customerId)}`);
+export const getOrderFulfilment = (id: string) => apiClient<OrderFulfilment>(`/shipping/orders/${id}/fulfilment`);
+export const changeItemClosure = (orderId: string, itemId: string, reason?: string) =>
+  apiClient<OrderFulfilment>(`/shipping/orders/${orderId}/items/${itemId}/${reason ? "close-short" : "reopen"}`,
+    {method: "POST", body: reason ? {reason} : undefined});
+export const getShippingPolicy = () => apiClient<ShippingPolicy>("/shipping/policies");
+export const updateShippingPolicy = (body: ShippingPolicy) => apiClient<ShippingPolicy>("/shipping/policies", {method: "PUT", body});
+export const quickShipmentOrder = (id: string, lineIds: string[]) =>
+  apiClient<Shipment>(`${PATH}/${id}/quick-order`, {method: "POST", body: {line_ids: lineIds}});
 export const createShipment = (body: ShipmentInput) => apiClient<Shipment>(PATH, { method: "POST", body });
 export const updateShipment = (id: string, body: Partial<ShipmentInput>) => apiClient<Shipment>(`${PATH}/${id}`, { method: "PATCH", body });
 
 // Lifecycle: ready for loading, back to draft, left the factory, received (in full or in part), not received and coming
 // back, set out again under the same number, closed as not delivered, cancelled before leaving.
-export type DispatchBody = { gate_weight?: string | null; gate_weight_unit?: string };
+export type DispatchBody = { gate_weight?: string | null; gate_weight_unit?: string; overrides?: Record<string, string> };
 export type DeliverBody = {
   received_by_name: string; received_at?: string | null; delivery_notes?: string | null;
   lines?: { line_id: string; delivered_quantity: string }[]; refusal_reason?: DeliveryReason | null; refusal_details?: string | null;
@@ -35,7 +42,7 @@ export type DeliverBody = {
 export type RescheduleBody = Partial<Pick<ShipmentInput, "delivery_method" | "shipment_date" | "driver_name" | "driver_phone" | "driver_id_no"
   | "vehicle_plate" | "vehicle_type" | "carrier_name" | "tracking_no">>;
 const step = <B,>(id: string, name: string, body?: B) => apiClient<Shipment>(`${PATH}/${id}/${name}`, { method: "POST", body });
-export const readyShipment = (id: string) => step(id, "ready");
+export const readyShipment = (id: string, overrides?: Record<string, string>) => step(id, "ready", overrides ? {overrides} : undefined);
 export const reopenShipment = (id: string) => step(id, "reopen");
 export const dispatchShipment = (id: string, body: DispatchBody = {}) => step(id, "dispatch", body);
 export const deliverShipment = (id: string, body: DeliverBody) => step(id, "deliver", body);

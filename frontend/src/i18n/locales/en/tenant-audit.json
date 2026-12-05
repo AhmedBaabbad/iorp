@@ -50,6 +50,9 @@
     "delegation.revoked": "Approval delegation revoked",
     "announcement.sent": "Announcement sent",
     "announcement.withdrawn": "Announcement withdrawn",
+    "shipping_policy.updated": "Shipping policies changed",
+    "sales_order_item.closed_short": "Sales order item closed short",
+    "sales_order_item.reopened": "Sales order item reopened",
     "activity_log.archived": "Activity log month archive downloaded",
     "activity_log.purged": "Activity log month deleted after its retention",
     "directory.create": "Reference record added (driver, vehicle, carrier, contact, site)",
@@ -72,6 +75,8 @@
     "shipping_drivers": "Driver",
     "shipping_vehicles": "Vehicle",
     "shipping_carriers": "Carrier",
+    "shipping_policy": "Shipping policy",
+    "sales_order_item": "Sales order item",
     "commercial_customer_contacts": "Customer contact",
     "commercial_customer_sites": "Customer delivery site",
     "procurement_supplier_contacts": "Supplier contact"

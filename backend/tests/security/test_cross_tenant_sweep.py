@@ -61,6 +61,7 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         supplier_id=supplier["id"], order_date=str(today), currency="SAR", tax_rate=15,
         lines=[dict(material_id=material["id"], quantity="10", unit="kg", unit_price="5")]))
     shipment = as_b("post", "/shipping/shipments", json=dict(
+        note_type="other",
         delivery_method="factory_delivery", shipment_date=str(today), customer_id=str(d["customer_b"].id),
         delivery_city="Riyadh", delivery_address="Industrial area",
         driver_affiliation="external", driver_name="Saleh", vehicle_plate="ABC 1234",
@@ -70,6 +71,15 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
     shipment_file = as_b("post", f"/shipping/shipments/{shipment['id']}/attachments", data=dict(kind="proof_of_delivery"),
                          files=dict(file=("pod.png", png())))[0]
     shipment = as_b("get", f"/shipping/shipments/{shipment['id']}")
+    from app.commercial.domain.enums import CommercialOrderStatus
+    from app.commercial.infrastructure.models import CommercialOrder, CommercialOrderItem
+    from app.core.utils import utc_now
+    sales_order = CommercialOrder(organization_id=d["org_b"].id, customer_id=d["customer_b"].id,
+                                  order_number="B-SALES-ONLY", order_date=utc_now(), created_by_user_id=d["user_b"].id,
+                                  status=CommercialOrderStatus.CONFIRMED,
+                                  items=[CommercialOrderItem(line_no=1, product_type="strap", quantity=10, unit="roll")])
+    db.add(sales_order)
+    db.commit()
     ret = as_b("post", "/shipping/returns", json=dict(shipment_id=shipment["id"], reason="quality_defect",
                                                      lines=[dict(shipment_line_id=shipment["lines"][0]["id"], quantity="1")]))
     return_file = as_b("post", f"/shipping/returns/{ret['id']}/attachments", data=dict(kind="photo"), files=dict(file=("r.png", png())))
@@ -97,11 +107,13 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         "order_id": order["id"], "shipment_id": shipment["id"], "return_id": ret["id"], "item_id": item["id"],
         "delegation_id": delegation["id"], "member_id": str(d["member_b"].id), "customer_id": str(d["customer_b"].id),
         "resource_id": order["id"], "driver_id": driver["id"], "vehicle_id": vehicle["id"],
+        "sales_order_id": str(sales_order.id), "sales_item_id": str(sales_order.items[0].id),
+        "shipment_line_id": shipment["lines"][0]["id"],
     }
     files = {"shipment": (shipment["id"], shipment_file["id"]), "return": (ret["id"], return_file["id"])}
     reads = [f"/procurement/suppliers/{supplier['id']}", f"/procurement/receipts/{receipt['id']}",
              f"/procurement/purchase-orders/{order['id']}", f"/shipping/shipments/{shipment['id']}", f"/shipping/returns/{ret['id']}",
-             f"/procurement/suppliers/{supplier['id']}/contacts"]
+             f"/procurement/suppliers/{supplier['id']}/contacts", f"/shipping/orders/{sales_order.id}/fulfilment"]
     return dict(client=client, db=db, a=d["headers"], b=hb, ids=ids, files=files, reads=reads, d=d, deputy=deputy,
                 names=["B product", "B notice", "B Polymers", "B resin", "B buyer", "B sector", order.get("po_number"), receipt.get("receipt_no"),
                        shipment.get("shipment_no"), ret.get("return_no")])
@@ -121,6 +133,8 @@ def _fill(path, ids, foreign, kind_for):
             return kind_for(path) if name == "kind" else NAMED[name]
         if name == "attachment_id":
             return foreign["attachment"]
+        if "/shipping/orders/" in path:
+            name = {"order_id": "sales_order_id", "item_id": "sales_item_id"}.get(name, name)
         known = ids.get("notification_item_id" if (name == "item_id" and "/notifications/" in path) else name)
         return str(known) if (foreign["real"] and known) else str(uuid.uuid4())
     return re.sub(r"\{(\w+)\}", value, path)
@@ -145,6 +159,8 @@ def test_every_identifier_route_answers_a_foreign_record_as_a_missing_one(world)
         kw = {} if method in ("GET", "DELETE") else {"json": BODY}
         if path.endswith("/attachments") and method == "POST":
             kw = {"data": {"kind": "photo"}, "files": {"file": ("x.png", png())}}
+        if path.endswith("/quick-order"):
+            kw = {"json": {"line_ids": [ids["shipment_line_id"]]}}
         foreign = client.request(method, foreign_url, headers=a, **kw)
         missing = client.request(method, missing_url, headers=a, **kw)
         assert foreign.status_code < 500, (method, path, foreign.status_code, foreign.text[:300])
@@ -195,6 +211,20 @@ def test_a_cannot_use_b_records_inside_its_own_documents(world):
     from app.shipping.infrastructure.models import Shipment
     for model in (PurchaseOrder, GoodsReceipt, Shipment):
         assert db.query(model).filter(model.organization_id == org_a).count() == 0, model.__name__
+
+
+def test_shipping_sales_lookup_and_policy_are_tenant_scoped(world):
+    client, ids = world["client"], world["ids"]
+    lookup = f"{API}/shipping/shipments/lookups/sales-orders"
+    foreign = client.get(lookup, headers=world["a"], params={"customer_id": ids["customer_id"]})
+    missing = client.get(lookup, headers=world["a"], params={"customer_id": str(uuid.uuid4())})
+    assert (foreign.status_code, foreign.json()) == (missing.status_code, missing.json())
+    assert ids["sales_order_id"] not in foreign.text
+    policy = f"{API}/shipping/policies"
+    before = client.get(policy, headers=world["b"]).json()
+    changed = client.put(policy, headers=world["a"], json={"over_tolerance_pct": "17.5"})
+    assert changed.status_code == 200, changed.text
+    assert client.get(policy, headers=world["b"]).json() == before
 
 
 @pytest.mark.parametrize("path", ["/procurement/suppliers", "/procurement/materials", "/procurement/receipts",

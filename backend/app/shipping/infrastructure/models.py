@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 import uuid
 
-from sqlalchemy import CheckConstraint, JSON, Boolean, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, JSON, Boolean, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, false, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,6 +31,44 @@ class ShippingCodeCounter(Base):
     value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class ShippingPolicy(Base):
+    __tablename__ = "shipping_policies"
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_organizations.id"), primary_key=True)
+    require_sales_order: Mapped[bool] = mapped_column(default=True, server_default=true())
+    over_tolerance_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal(5), server_default="5")
+    under_tolerance_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal(5), server_default="5")
+    over_action: Mapped[str] = mapped_column(String(8), default="warn", server_default="warn")
+    allow_quick_order: Mapped[bool] = mapped_column(default=True, server_default=true())
+    updated_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_users.id"))
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime, default=utc_now, onupdate=utc_now)
+
+
+class FulfilmentOverride(Base):
+    __tablename__ = "shipping_fulfilment_overrides"
+    __table_args__ = (Index("ix_shipping_overrides_line", "organization_id", "shipment_line_id"),)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_organizations.id"))
+    shipment_line_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shipping_shipment_lines.id", ondelete="CASCADE"))
+    order_item_id: Mapped[uuid.UUID]
+    quantity_over: Mapped[Decimal] = mapped_column(Numeric(21, 6))
+    reason: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_users.id"))
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=utc_now)
+
+
+class OrderItemClosure(Base):
+    __tablename__ = "shipping_order_item_closures"
+    __table_args__ = (Index("ix_shipping_closures_item", "organization_id", "order_item_id"),)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_organizations.id"))
+    order_item_id: Mapped[uuid.UUID]
+    reason: Mapped[str] = mapped_column(Text)
+    closed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("foundation_users.id"))
+    closed_at: Mapped[datetime] = mapped_column(TZDateTime, default=utc_now)
+    reopened_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("foundation_users.id"))
+    reopened_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+
+
 class ShippingReturnCounter(Base):
     """Per organization and year: the last return number issued. Locked while numbering."""
     __tablename__ = "shipping_return_counters"
@@ -48,6 +86,8 @@ class Shipment(Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_organizations.id"), nullable=False, index=True)
     shipment_no: Mapped[str] = mapped_column(String(40), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    note_type: Mapped[str] = mapped_column(String(16), default="sale", server_default="sale")
+    predates_order_link: Mapped[bool] = mapped_column(default=False, server_default=false())
     delivery_method: Mapped[str] = mapped_column(String(20), nullable=False)
     shipment_date: Mapped[date] = mapped_column(nullable=False, index=True)
     # The customer: a registered one (customer_id) or only named; the name is always kept as printed.
@@ -106,7 +146,9 @@ class ShipmentLine(Base):
     Legacy rows retain their stored weight with unit_net_weight NULL; weighed
     quantity units also have no per-unit net input."""
     __tablename__ = "shipping_shipment_lines"
-    __table_args__ = (UniqueConstraint("shipment_id", "line_no", name="uq_shipping_shipment_lines_no"), CheckConstraint("thickness_max_mm IS NULL OR (thickness_mm IS NOT NULL AND thickness_max_mm >= thickness_mm)", name="ck_shipping_shipment_lines_thickness_range"))
+    __table_args__ = (UniqueConstraint("shipment_id", "line_no", name="uq_shipping_shipment_lines_no"),
+                      CheckConstraint("thickness_max_mm IS NULL OR (thickness_mm IS NOT NULL AND thickness_max_mm >= thickness_mm)", name="ck_shipping_shipment_lines_thickness_range"),
+                      Index("ix_shipping_lines_order_item", "order_item_id"), Index("ix_shipping_lines_order", "order_id"))
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     shipment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("shipping_shipments.id", ondelete="CASCADE"), nullable=False, index=True)
     line_no: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -126,6 +168,9 @@ class ShipmentLine(Base):
     # The production order (batch) the goods come from, for tracing a complaint back; its number is kept as printed.
     production_order_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     production_order_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    order_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    order_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    order_no: Mapped[str | None] = mapped_column(String(64))
     delivered_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)  # what the customer accepted
     shipment: Mapped[Shipment] = relationship(back_populates="lines")
 

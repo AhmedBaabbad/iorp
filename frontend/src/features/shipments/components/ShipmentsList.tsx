@@ -31,6 +31,8 @@ export function ShipmentsList() {
   const unit = (code: string) => (units.has(code) ? units(code) : code);
   const canCreate = usePermission(S.SHIPMENTS_CREATE);
   const canSeeReturns = usePermission(S.RETURNS_READ);
+  const canManagePolicies = usePermission("shipping:policies:manage");
+  const fulfilment = useTranslations("shipping.fulfilment");
   const page=useListPage<ShipmentListItem>(EMPTY);
   const {params,accept}=page;
   const filters=page.filters as Required<ShipmentFilters>;
@@ -47,6 +49,7 @@ export function ShipmentsList() {
 
   return <PageFrame title={t("listTitle")} subtitle={t("subtitle")}
     action={<span className={s.actions}>
+      {canManagePolicies && <Link href="/shipping/policies" className={s.button}>{fulfilment("policies")}</Link>}
       {canSeeReturns && <Link href="/shipment-returns" className={s.button}>{t("actions.returnsList")}</Link>}
       {canCreate && <Link href="/shipments/new" className={`${s.button} ${s.primary}`}>{t("newButton")}</Link>}
     </span>}>

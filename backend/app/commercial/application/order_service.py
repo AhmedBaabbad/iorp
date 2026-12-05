@@ -161,6 +161,8 @@ class OrderService:
         tenant: TenantContext,
         customer_id: UUID,
         data: CommercialOrderCreate,
+        *,
+        shipment_number: str | None = None,
     ) -> CommercialOrder | None:
         customer = self.customers.get_by_id(tenant.organization_id, customer_id)
         if customer is None:
@@ -187,8 +189,13 @@ class OrderService:
         self.orders.add(order)
         self.db.flush()
         status_history.record(self.db, tenant.organization_id, status_history.SALES_ORDER, order.id, "create", None,
-                              order.status, order.revision, tenant.user_id)
+                              order.status, order.revision, tenant.user_id, shipment_number)
         self._created_event(tenant, order)
+        if shipment_number is not None:
+            L.assert_can_confirm(len(order.items), None, order.customer_reference, False, order.currency)
+            order.confirmed_at, order.confirmed_by_user_id = utc_now(), tenant.user_id
+            approvals.record(self.db, tenant, "sales_order", order.id, "confirm", "commercial:orders:confirm", shipment_number)
+            return self._transition(tenant, order, "confirm", CommercialOrderStatus.CONFIRMED, shipment_number, commit=False)
         self._save()
         return self.get_order(tenant, order.id)
 
@@ -322,7 +329,7 @@ class OrderService:
         self._save()
         return self.get_order(tenant, order.id)
 
-    def _transition(self, tenant, order, action, new_status, reason=None):
+    def _transition(self, tenant, order, action, new_status, reason=None, *, commit=True):
         before = order.status
         order.status = new_status
         status_history.record(self.db, tenant.organization_id, status_history.SALES_ORDER, order.id, action, before,
@@ -331,6 +338,9 @@ class OrderService:
         H.event(self.db, tenant, H.SALES_ORDER, order.id, order.order_number, step,
                 {"status": before, "revision": order.revision - (action == "revise")},
                 {"status": new_status, "revision": order.revision}, ("status", "revision"), reason=reason)
+        if not commit:
+            self.db.flush()
+            return order
         self._save()
         return self.get_order(tenant, order.id)
 

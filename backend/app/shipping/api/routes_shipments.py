@@ -9,13 +9,16 @@ from sqlalchemy.orm import Session
 from app.core.pagination import Page, PageParams, optional_page_params, page_of
 from app.core import files
 from app.core.reporting.routes import generate_response
+from app.core.interfaces.quick_sales_order import CREATE_PERMISSION, CONFIRM_PERMISSION
 from app.core.tenancy import TenantContext
 from app.dependencies import (get_current_tenant, get_current_user, get_db, permission_check, require_any_permission,
                               require_permission)
-from app.shipping.api.schemas import (AttachmentRead, CustomerOption, DeliverInput, DispatchInput, FailInput, ProductionOrderOption,
+from app.shipping.api.schemas import (AttachmentRead, CustomerOption, DeliverInput, DispatchInput, FailInput, FulfilmentOverridesInput,
+                                      OrderItemCloseInput, QuickOrderInput, ShippingPolicyInput, ShippingPolicyRead,
                                       ReasonInput, RescheduleInput, SettingsRead, SettingsUpdate, ShipmentCreate, ShipmentListItem,
                                       ShipmentRead, ShipmentUpdate)
 from app.shipping.application.attachment_service import AttachmentService
+from app.shipping.application.fulfilment import Fulfilment
 from app.shipping.application.shipment_service import ShipmentService
 from app.shipping.domain import permissions as P
 from app.shipping.domain.rules import ShippingError
@@ -45,7 +48,8 @@ def send_file(found):
 
 def _read(service, shipment, can, detail=True):
     model = ShipmentRead if detail else ShipmentListItem
-    return model.model_validate({**model.model_validate(shipment).model_dump(), **service.views([shipment], can, detail)[0]})
+    view = service.views([shipment], can, detail)[0]
+    return model.model_validate({**model.model_validate(shipment).model_dump(), **view})
 
 
 def _run(db, tenant, can, action):
@@ -76,19 +80,49 @@ def customer_options(q: str = Query(default="", max_length=60), tenant: TenantCo
     return ShipmentService(db, tenant).customer_options(q)
 
 
-@router.get(f"{PATH}/lookups/production-orders", response_model=list[ProductionOrderOption],
-            dependencies=[Depends(require_any_permission([P.SHIPMENTS_CREATE, P.SHIPMENTS_UPDATE]))])
-def production_order_options(q: str = Query(default="", max_length=60), tenant: TenantContext = Depends(get_current_tenant),
-                             db: Session = Depends(get_db)):
-    """Production orders a line may come from (its batch), newest first; drafts and cancelled ones are left out."""
-    return ShipmentService(db, tenant).production_order_options(q)
+@router.get("/policies", response_model=ShippingPolicyRead, dependencies=[Depends(require_any_permission([
+    P.SHIPMENTS_READ, P.SHIPMENTS_CREATE, P.SHIPMENTS_UPDATE, P.POLICIES_MANAGE,
+]))])
+def shipping_policies(tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    return Fulfilment(db, tenant).policy()
+
+
+@router.put("/policies", response_model=ShippingPolicyRead, dependencies=[Depends(require_permission(P.POLICIES_MANAGE))])
+def update_shipping_policies(payload: ShippingPolicyInput, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    return Fulfilment(db, tenant).update_policy(payload)
+
+
+@router.get(f"{PATH}/lookups/sales-orders", dependencies=[Depends(require_any_permission([P.SHIPMENTS_CREATE, P.SHIPMENTS_UPDATE]))])
+def shipping_order_options(customer_id: UUID, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    service = ShipmentService(db, tenant)
+    def lookup():
+        service.customers.get(customer_id)
+        return service.fulfilment.orders_for_customer(customer_id)
+    return attempt(db, lookup)
+
+
+@router.get("/orders/{order_id}/fulfilment", dependencies=[Depends(require_permission(P.SHIPMENTS_READ))])
+def order_fulfilment(order_id: UUID, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    service = Fulfilment(db, tenant)
+    return attempt(db, lambda: service.view(service.order(order_id)))
+
+
+@router.post("/orders/{order_id}/items/{item_id}/close-short", dependencies=[Depends(require_permission(P.FULFILMENT_OVERRIDE))])
+def close_order_item(order_id: UUID, item_id: UUID, payload: OrderItemCloseInput, tenant: TenantContext = Depends(get_current_tenant),
+                     db: Session = Depends(get_db)):
+    return attempt(db, lambda: Fulfilment(db, tenant).close_item(order_id, item_id, payload.reason))
+
+
+@router.post("/orders/{order_id}/items/{item_id}/reopen", dependencies=[Depends(require_permission(P.FULFILMENT_OVERRIDE))])
+def reopen_order_item(order_id: UUID, item_id: UUID, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    return attempt(db, lambda: Fulfilment(db, tenant).close_item(order_id, item_id))
 
 
 @router.post(PATH, response_model=ShipmentRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission(P.SHIPMENTS_CREATE))])
 def create_shipment(payload: ShipmentCreate, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db),
                     can=Depends(permission_check)):
     """A draft delivery note (numbered DN-YYYY-NNNN) for a registered or a named customer."""
-    return _run(db, tenant, can, lambda s: s.create(payload))
+    return _run(db, tenant, can, lambda s: s.create(payload, can_override=can(P.FULFILMENT_OVERRIDE)))
 
 
 @router.get(f"{PATH}/{{shipment_id}}", response_model=ShipmentRead, dependencies=[Depends(require_permission(P.SHIPMENTS_READ))])
@@ -100,13 +134,23 @@ def get_shipment(shipment_id: UUID, tenant: TenantContext = Depends(get_current_
 def update_shipment(shipment_id: UUID, payload: ShipmentUpdate, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db),
                     can=Depends(permission_check)):
     """A draft only; the lines, when given, replace the current ones."""
-    return _run(db, tenant, can, lambda s: s.update(shipment_id, payload))
+    return _run(db, tenant, can, lambda s: s.update(shipment_id, payload, can_override=can(P.FULFILMENT_OVERRIDE)))
 
 
 @router.post(f"{PATH}/{{shipment_id}}/ready", response_model=ShipmentRead, dependencies=[Depends(require_permission(P.SHIPMENTS_READY))])
-def ready_shipment(shipment_id: UUID, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db), can=Depends(permission_check)):
+def ready_shipment(shipment_id: UUID, payload: FulfilmentOverridesInput | None = None, tenant: TenantContext = Depends(get_current_tenant),
+                   db: Session = Depends(get_db), can=Depends(permission_check)):
     """Complete and ready for loading: needs the customer, at least one line and the delivery method's details."""
-    return _run(db, tenant, can, lambda s: s.ready(shipment_id))
+    return _run(db, tenant, can, lambda s: s.ready(shipment_id, payload.overrides if payload else None, can_override=can(P.FULFILMENT_OVERRIDE)))
+
+
+@router.post(f"{PATH}/{{shipment_id}}/quick-order", response_model=ShipmentRead, dependencies=[
+    Depends(require_permission(P.SHIPMENTS_UPDATE)), Depends(require_permission(CREATE_PERMISSION)),
+    Depends(require_permission(CONFIRM_PERMISSION)),
+])
+def quick_order(shipment_id: UUID, payload: QuickOrderInput, tenant: TenantContext = Depends(get_current_tenant),
+                db: Session = Depends(get_db), can=Depends(permission_check)):
+    return _run(db, tenant, can, lambda s: s.quick_order(shipment_id, payload.line_ids))
 
 
 @router.post(f"{PATH}/{{shipment_id}}/reopen", response_model=ShipmentRead, dependencies=[Depends(require_permission(P.SHIPMENTS_REOPEN))])
@@ -118,7 +162,7 @@ def reopen_shipment(shipment_id: UUID, tenant: TenantContext = Depends(get_curre
 def dispatch_shipment(shipment_id: UUID, payload: DispatchInput | None = None, tenant: TenantContext = Depends(get_current_tenant),
                       db: Session = Depends(get_db), can=Depends(permission_check)):
     """The goods left the factory (factory delivery or carrier), with the gate weighbridge reading when there is one."""
-    return _run(db, tenant, can, lambda s: s.dispatch(shipment_id, payload))
+    return _run(db, tenant, can, lambda s: s.dispatch(shipment_id, payload, can_override=can(P.FULFILMENT_OVERRIDE)))
 
 
 @router.post(f"{PATH}/{{shipment_id}}/deliver", response_model=ShipmentRead, dependencies=[Depends(require_permission(P.SHIPMENTS_DELIVER))])

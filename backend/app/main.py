@@ -119,10 +119,13 @@ from app.core.interfaces.complaint_quality import register_complaint_quality
 from app.quality.application.complaint_adapter import refer_complaint
 register_complaint_quality(refer_complaint)
 from app.core.interfaces.sales_order_source import register_sales_integration
+from app.core.interfaces.quick_sales_order import register_quick_sales_order
+from app.commercial.application.quick_sales_order import CommercialQuickSalesOrder
 from app.commercial.application.sales_order_source import CommercialSalesOrderSource
 from app.production.application.sales_demand_usage import ProductionSalesDemandUsage
 from app.production.domain.permissions import DEMANDS_CREATE as _DEMANDS_CREATE
 register_sales_integration(CommercialSalesOrderSource(), ProductionSalesDemandUsage(), _DEMANDS_CREATE)
+register_quick_sales_order(CommercialQuickSalesOrder())
 for _holder in (commercial_product_types, production_product_types, quality_product_types, procurement_product_types,
                 shipping_product_types):
     register_product_type_holder(_holder)

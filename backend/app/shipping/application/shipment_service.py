@@ -16,16 +16,19 @@ from app.core.pagination import newest_first, paginate
 from app.core.units import to_kilograms
 from app.core.utils import utc_now
 from app.core.interfaces.reference_lists import unknown_list_values
+from app.core.interfaces import quick_sales_order
+from app.core.interfaces.sales_order_source import SalesLine
 from app.shipping.domain import permissions as P
 from app.shipping.domain import returns as R
 from app.shipping.domain import rules
 from app.shipping.domain.rules import ShippingError
 from app.shipping.infrastructure.models import Shipment, ShipmentLine, ShipmentReturn
 from .return_service import ReturnService, available, taken_back
-from .support import (CustomerReads, ProductionOrderReads, attachments, history, log_activity, next_number, record, settings,
+from .fulfilment import Fulfilment
+from .support import (CustomerReads, attachments, history, log_activity, next_number, record, settings,
                       user_names)
 
-HEADER = ("driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "customer_contact_id", "delivery_site_id", "delivery_method", "shipment_date", "customer_reference", "consignee_name", "consignee_email", "notify_consignee",
+HEADER = ("note_type", "driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "customer_contact_id", "delivery_site_id", "delivery_method", "shipment_date", "customer_reference", "consignee_name", "consignee_email", "notify_consignee",
           "delivery_address", "delivery_country", "delivery_city", "location_url", "driver_name", "driver_id_no", "vehicle_plate", "vehicle_type",
           "carrier_name", "tracking_no", "notes")
 PHONES = ("consignee_phone", "driver_phone")
@@ -34,7 +37,7 @@ TRANSPORT = ("driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "del
              "carrier_name", "tracking_no")
 DESTINATION = {"address": "delivery_address", "country": "delivery_country", "city": "delivery_city", "location_url": "location_url"}
 RECIPIENT = {"name": "consignee_name", "phone": "consignee_phone", "email": "consignee_email"}
-LINE_FIELDS = ("description", "product_type", "spec_json", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "production_order_id")
+LINE_FIELDS = ("description", "product_type", "spec_json", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "order_item_id")
 
 
 def _kg(value, unit):
@@ -45,7 +48,7 @@ class ShipmentService:
     def __init__(self, db, tenant):
         self.db, self.tenant, self.org = db, tenant, tenant.organization_id
         self.customers = CustomerReads(db, self.org)
-        self.orders = ProductionOrderReads(db, self.org)
+        self.fulfilment = Fulfilment(db, tenant)
         self.returns = ReturnService(db, tenant)
 
     # ── reads ───────────────────────────────────────────────────────────────────────────────────
@@ -109,7 +112,11 @@ class ShipmentService:
                                               self._back_at_factory(returns), any(q > 0 for q in left.values())))
             if detail:
                 back = taken_back(returns)
-                view.update(history=history(self.db, self.org, shipment_id=s.id), attachments=attachments(self.db, self.org, shipment_id=s.id),
+                sources = self.fulfilment.sources({line.order_item_id for line in s.lines if line.order_item_id})
+                for line in s.lines:
+                    source = sources.get(line.order_item_id)
+                    line.order_line_no = source[1].line_no if source else None
+                view.update(batches=self.fulfilment.batches(s), history=history(self.db, self.org, shipment_id=s.id), attachments=attachments(self.db, self.org, shipment_id=s.id),
                             returns=[dict(id=r.id, return_no=r.return_no, kind=r.kind, status=r.status, reason=r.reason, attempt=r.attempt,
                                           requested_at=r.requested_at) for r in returns],
                             line_returns={str(line.id): dict(returned=back.get(line.id, Decimal("0")), returnable=left.get(line.id, Decimal("0")))
@@ -120,9 +127,6 @@ class ShipmentService:
 
     def customer_options(self, text=""):
         return self.customers.search(text)
-
-    def production_order_options(self, text=""):
-        return self.orders.search(text)
 
     # ── writes ──────────────────────────────────────────────────────────────────────────────────
     def _apply(self, shipment, values: dict, fields=HEADER):
@@ -162,40 +166,70 @@ class ShipmentService:
         else:
             shipment.carrier_name = shipment.tracking_no = shipment.carrier_id = None
 
-    def _write_lines(self, shipment, lines):
-        numbers = self.orders.numbers([data.production_order_id for data in lines])
+    def _write_lines(self, shipment, lines, can_override=False):
         previous = {line.id: line for line in shipment.lines}
+        sources = self.fulfilment.sources({data.order_item_id for data in lines if data.order_item_id})
         calculated = []
         seen = set()
-        for data in lines:
+        for number, data in enumerate(lines, 1):
             if data.id is not None and (data.id not in previous or data.id in seen):
                 raise ShippingError("LINE_NOT_FOUND", 400)
             seen.add(data.id)
+            if data.order_item_id:
+                if shipment.note_type != "sale":
+                    raise ShippingError("NOTE_TYPE_NO_ORDER", 400)
+                if data.order_item_id not in sources:
+                    raise ShippingError("ORDER_ITEM_NOT_FOUND", 404, line=number)
+                order, item = sources[data.order_item_id]
+                self.fulfilment.validate_link(shipment, order)
+                if data.unit != item.unit:
+                    raise ShippingError("LINE_UNIT_MISMATCH", 400, line=number)
+                data.product_type, data.spec_json = item.product_type, item.properties
+                data.width_mm = data.thickness_mm = data.thickness_max_mm = None
             calculated.append(rules.line_weight(data, previous.get(data.id)))
         self._describe_lines(lines, previous.values())
-        shipment.lines.clear()
+        for old in list(shipment.lines):
+            if old.id in seen:
+                # Move retained line numbers out of the way while applying the submitted order.
+                old.line_no = -old.line_no
+            else:
+                shipment.lines.remove(old)
         self.db.flush()
         for number, data in enumerate(lines, 1):
-            line = ShipmentLine(line_no=number, **{f: getattr(data, f) for f in LINE_FIELDS})
+            line = previous.get(data.id)
+            if line is None:
+                line = ShipmentLine()
+                shipment.lines.append(line)
+            line.line_no = number
+            for field in LINE_FIELDS:
+                setattr(line, field, getattr(data, field))
             line.weight, line.weight_unit = calculated[number - 1]
-            if line.production_order_id is not None:
-                if line.production_order_id not in numbers:
-                    raise ShippingError("PRODUCTION_ORDER_NOT_FOUND", 404, line=number)
-                line.production_order_no = numbers[line.production_order_id]
+            if line.order_item_id:
+                order, _ = sources[line.order_item_id]
+                line.order_id, line.order_no = order.id, order.number
+            else:
+                line.order_id = line.order_no = None
             rules.assert_line(line)
-            shipment.lines.append(line)
+        shipment.lines.sort(key=lambda line: line.line_no)
+        if any(data.override_reason for data in lines):
+            if not can_override:
+                raise ShippingError("OVERRIDE_FORBIDDEN", 403)
+            self.db.flush()
+            self.fulfilment.check(shipment, {line.id: data.override_reason for line, data in zip(shipment.lines, lines)},
+                                  can_override=True, enforce=False)
 
     def _describe_lines(self, lines, previous):
         """SHIP-PR1b: a line names a product from master data (its key) and that product's specification; its
         description is then the product's name as written at save time, and width/thickness come from the
         specification. A legacy line without a product keeps its typed description."""
         from app.core.interfaces.product_catalog import ProductSpecificationError, products, unknown_product_types, validate_specification_values
-        unknown = unknown_product_types(self.db, self.org, [d.product_type for d in lines if d.product_type],
+        manual = [data for data in lines if not data.order_item_id]
+        unknown = unknown_product_types(self.db, self.org, [d.product_type for d in manual if d.product_type],
                                         [line.product_type for line in previous if line.product_type])
         if unknown:
             raise ShippingError("PRODUCT_UNKNOWN", 400, value=unknown[0])
         try:
-            validate_specification_values(self.db, self.org, lines, spec_attr="spec_json")
+            validate_specification_values(self.db, self.org, manual, spec_attr="spec_json")
         except ProductSpecificationError as exc:
             raise ShippingError(exc.code, 400, field=exc.property_key) from None
         known = products(self.db, self.org, [d.product_type for d in lines if d.product_type])
@@ -213,7 +247,8 @@ class ShipmentService:
                     data.width_mm, data.thickness_mm, data.thickness_max_mm = width, low, high
             elif not (data.description or "").strip():
                 raise ShippingError("LINE_PRODUCT_REQUIRED", 400, line=number)
-            data.spec_json = data.spec_json or None
+            if not data.order_item_id:
+                data.spec_json = data.spec_json or None
 
     def _delivery_selection(self, shipment, values) -> list:
         """The recipient and the destination are the shipment's own copy (SHIP-PR1).
@@ -256,7 +291,7 @@ class ShipmentService:
                     values.setdefault(target, None)  # the previous customer's recipient or destination does not stay
         return cities
 
-    def create(self, data) -> Shipment:
+    def create(self, data, *, can_override=False) -> Shipment:
         values = data.model_dump(exclude={"lines"},exclude_unset=True)
         if not values.get("customer_id") and not (values.get("customer_name") or "").strip():
             raise ShippingError("CUSTOMER_REQUIRED", 400)
@@ -266,22 +301,29 @@ class ShipmentService:
         self._apply(shipment, values)
         self.db.add(shipment)
         self.db.flush()
-        self._write_lines(shipment, data.lines)
+        self._write_lines(shipment, data.lines, can_override)
         rules.assert_gross(shipment.gross_weight_kg, rules.totals(shipment.lines)["weight_kg"])
         record(self.db, shipment, "shipment.created", None, rules.DRAFT, self.tenant.user_id)
         self.db.commit()
         log_activity(self.db, self.org, self.tenant.user_id, "shipment.created", shipment.id, shipment.shipment_no)
         return self._get(shipment.id)
 
-    def update(self, shipment_id, data) -> Shipment:
+    def update(self, shipment_id, data, *, can_override=False) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
         rules.assert_editable(shipment.status)
         values = data.model_dump(exclude_unset=True, exclude={"lines"})
+        if any(line.order_item_id for line in shipment.lines):
+            if "customer_id" in values and values["customer_id"] != shipment.customer_id:
+                raise ShippingError("ORDER_CUSTOMER_MISMATCH", 400)
+            if values.get("note_type", shipment.note_type) != "sale" and (
+                data.lines is None or any(line.order_item_id for line in data.lines)
+            ):
+                raise ShippingError("NOTE_TYPE_NO_ORDER", 400)
         if "customer_name" in values and not (values["customer_name"] or "").strip() and not (values.get("customer_id") or shipment.customer_id):
             raise ShippingError("CUSTOMER_REQUIRED", 400)
         self._apply(shipment, values)
         if data.lines is not None:
-            self._write_lines(shipment, data.lines)
+            self._write_lines(shipment, data.lines, can_override)
         rules.assert_gross(shipment.gross_weight_kg, rules.totals(shipment.lines)["weight_kg"])
         self.db.commit()
         return self._get(shipment.id)
@@ -294,11 +336,41 @@ class ShipmentService:
         log_activity(self.db, self.org, self.tenant.user_id, event, shipment.id, shipment.shipment_no)
         return self._get(shipment.id)
 
-    def ready(self, shipment_id) -> Shipment:
+    def ready(self, shipment_id, reasons=None, *, can_override=False) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
         rules.assert_ready(shipment, len(shipment.lines))
+        self.fulfilment.check(shipment, reasons, can_override=can_override, require_link=True)
         shipment.ready_at = utc_now()
         return self._move(shipment, rules.READY, "shipment.ready")
+
+    def quick_order(self, shipment_id, line_ids):
+        shipment = self._get(shipment_id, lock=True)
+        rules.assert_editable(shipment.status)
+        if not self.fulfilment.policy().allow_quick_order:
+            raise ShippingError("QUICK_ORDER_DISABLED", 400)
+        if shipment.note_type != "sale":
+            raise ShippingError("NOTE_TYPE_NO_ORDER", 400)
+        if shipment.customer_id is None:
+            raise ShippingError("CUSTOMER_REQUIRED", 400)
+        selected = [line for line in shipment.lines if line.id in line_ids]
+        if len(selected) != len(line_ids) or any(line.order_item_id for line in selected):
+            raise ShippingError("LINE_NOT_FOUND", 400)
+        offending = [line.line_no for line in selected if line.quantity != line.quantity.quantize(Decimal("0.01"))]
+        if offending:
+            raise ShippingError("QUICK_ORDER_PRECISION", 400, line_numbers=offending)
+        if any(not line.product_type for line in selected):
+            raise ShippingError("LINE_PRODUCT_REQUIRED", 400)
+        lines = tuple(SalesLine(line.id, number, line.product_type, line.spec_json, line.quantity, line.unit)
+                      for number, line in enumerate(selected, 1))
+        try:
+            order = quick_sales_order.provider.create(self.db, self.tenant, shipment.customer_id, shipment.shipment_no, lines)
+        except ValueError as exc:
+            raise ShippingError("QUICK_ORDER_INVALID", 400) from exc
+        if order is None:
+            raise ShippingError("CUSTOMER_NOT_FOUND", 404)
+        for line, item in zip(selected, order.lines, strict=True):
+            line.order_item_id, line.order_id, line.order_no = item.id, order.id, order.number
+        return self._move(shipment, shipment.status, "shipment.quick_order", order.number)
 
     def reopen(self, shipment_id) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
@@ -306,9 +378,10 @@ class ShipmentService:
         shipment.ready_at = None
         return self._move(shipment, rules.DRAFT, "shipment.reopened")
 
-    def dispatch(self, shipment_id, data=None) -> Shipment:
+    def dispatch(self, shipment_id, data=None, *, can_override=False) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
         rules.assert_can_dispatch(shipment.status, shipment.delivery_method)
+        self.fulfilment.check(shipment, data.overrides if data else None, can_override=can_override)
         shipment.dispatched_at, shipment.dispatched_by_user_id = utc_now(), self.tenant.user_id
         shipment.gate_weight_kg = _kg(data.gate_weight, data.gate_weight_unit) if data is not None else None
         return self._move(shipment, rules.DISPATCHED, "shipment.dispatched")
@@ -317,6 +390,8 @@ class ShipmentService:
         """Received in full, or in part: the refused part rides back with the driver as a delivery return."""
         shipment = self._get(shipment_id, lock=True)
         rules.assert_can_deliver(shipment.status, shipment.delivery_method, data.received_by_name)
+        if shipment.status == rules.READY:
+            self.fulfilment.check(shipment)
         refused = rules.split_delivery(shipment.lines, {item.line_id: item.delivered_quantity for item in data.lines}, shipment.delivery_method)
         if refused:
             if not data.refusal_reason:

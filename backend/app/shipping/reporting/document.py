@@ -61,6 +61,8 @@ def _other_spec(line, catalog, lang):
 
 
 def build(db, tenant, params, selected) -> ReportData:
+    from app.shipping.application.fulfilment import Fulfilment
+
     ar = params.lang == "ar"
     tr = lambda a, e: a if ar else e  # noqa: E731
     s = db.scalar(select(Shipment).options(selectinload(Shipment.lines)).where(Shipment.id == params.shipment_id,
@@ -90,9 +92,11 @@ def build(db, tenant, params, selected) -> ReportData:
     weight = lambda value, code: dict(number=_num(value), unit=unit(code)) if value is not None else None  # noqa: E731
     from app.core.interfaces.product_catalog import products
     catalog = products(db, tenant.organization_id, [line.product_type for line in s.lines if line.product_type])
+    batches = {row["order_id"]: row["batch"] for row in Fulfilment(db, tenant).batches(s)}
     lines = [dict(no=line.line_no, description=_product_name(line, catalog, params.lang), spec=_other_spec(line, catalog, params.lang), width=_num(line.width_mm) or "—", thickness=format_spec_value(thickness_value(line.thickness_mm, line.thickness_max_mm)) or "—",
                   quantity=_num(line.quantity), unit=unit(line.unit), weight=weight(line.weight, line.weight_unit),
-                  unit_net_weight=weight(line.unit_net_weight, line.weight_unit), batch=line.production_order_no,
+                  unit_net_weight=weight(line.unit_net_weight, line.weight_unit), legacy_production_order=line.production_order_no,
+                  order_no=line.order_no, batch=batches.get(line.order_id),
                   delivered=_num(line.delivered_quantity) if s.status == rules.PARTIALLY_DELIVERED else None) for line in s.lines]
     returns = db.scalars(select(ShipmentReturn.return_no).where(ShipmentReturn.organization_id == tenant.organization_id,
                                                                 ShipmentReturn.shipment_id == s.id).order_by(ShipmentReturn.created_at)).all()

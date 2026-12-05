@@ -1073,6 +1073,8 @@
       "sales_order_created": "Sales order created",
       "sales_order_updated": "Sales order updated",
       "sales_order_confirmed": "Sales order confirmed",
+      "sales_order_shipping_closed_short": "Shipping item closed short",
+      "sales_order_shipping_reopened": "Shipping item reopened",
       "sales_order_revised": "Back to draft (new revision)",
       "sales_order_cancelled": "Sales order cancelled",
       "sales_order_deleted": "Sales order draft deleted",

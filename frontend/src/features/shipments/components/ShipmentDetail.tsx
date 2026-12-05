@@ -13,13 +13,14 @@ import { UnitSelect } from "@/components/forms/UnitSelect";
 import { FormBox, boxStyles as box } from "./FormBox";
 import { PageFrame } from "@/components/layout/page-frame";
 import { usePermission } from "@/features/auth/permission-hooks";
+import { Dialog as OverrideDialog } from "@/components/ui/Dialog";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
 import { S } from "@/lib/shipping-permissions";
 import {
   cancelShipment, closeShipment, deliverShipment, dispatchShipment, downloadDeliveryNote, failShipment, getShipment, readyShipment, reopenShipment,
-  rescheduleShipment, type DeliverBody, type RescheduleBody,
+  rescheduleShipment, type DeliverBody, type DispatchBody, type RescheduleBody,
 } from "../api";
 import { DECIMAL, shippingErrorMessage, todayIso } from "../shipping-errors";
 import { DELIVERY_METHODS, DELIVERY_REASONS, type DeliveryMethod, type DeliveryReason, type Shipment } from "../types";
@@ -34,12 +35,14 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 const LEFT = ["dispatched", "returned", "delivered", "partially_delivered", "not_delivered"];
 type Dialog = "dispatch" | "deliver" | "fail" | "reschedule" | "close" | "cancel";
+type LimitLine = {line_id: string; ordered: string; shipped: string; this_shipment: string; limit: string};
 
 // One delivery note: its parties, transport and lines, the next lifecycle step, what came back, the proof of delivery,
 // the PDF and the history.
 export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const d = useTranslations("directory");
   const t = useTranslations("shipping");
+  const f = useTranslations("shipping.fulfilment");
   const errors = useTranslations("shipping.errors");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
@@ -52,6 +55,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   // Units are codes from the shared catalogue, shown in the screen's language (older free text as written).
   const unit = (code: string) => (units.has(code) ? units(code) : code);
   const canAttach = usePermission(S.SHIPMENTS_DELIVER);
+  const canOverride = usePermission("shipping:fulfilment:override");
   const [x, setX] = useState<Shipment | null>(null);
   const customerName = useCustomerNames([x?.customer_id]);
   const [loading, setLoading] = useState(true);
@@ -59,16 +63,26 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [showHistory, setShowHistory] = useState(false);  // asked for only when opened
+  const [limit, setLimit] = useState<{lines: LimitLine[]; action: "ready" | "dispatch"; body?: DispatchBody}>();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try { setX(await getShipment(shipmentId)); } catch (e) { setError(shippingErrorMessage(e, errors)); } finally { setLoading(false); }
   }, [shipmentId, errors]);
   useEffect(() => { void load(); }, [load]);
 
-  async function run(key: string, action: () => Promise<Shipment | void>) {
+  async function run(key: string, action: () => Promise<Shipment | void>, body?: DispatchBody) {
     setBusy(key); setError("");
-    try { const result = await action(); if (result) setX(result); setDialog(null); }
-    catch (e) { setError(shippingErrorMessage(e, errors, f => t(`fields.${f}`))); } finally { setBusy(null); }
+    try { const result = await action(); if (result) setX(result); setDialog(null); setLimit(undefined); }
+    catch (e) {
+      const detail = (e as {details?: {detail?: {code?: string; lines?: LimitLine[]; override_allowed?: boolean}}})?.details?.detail;
+      if ((key === "ready" || key === "dispatch") && detail?.code === "OVER_TOLERANCE" && detail.lines?.length &&
+          canOverride && detail.override_allowed) {
+        setLimit({lines: detail.lines, action: key, body});
+        setReasons({});
+      }
+      setError(shippingErrorMessage(e, errors, field => t(`fields.${field}`)));
+    } finally { setBusy(null); }
   }
 
   const back = <Link href="/shipments" className={s.button}>{t("backToList")}</Link>;
@@ -106,6 +120,9 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
       <div className={s.actions} style={{ justifyContent: "space-between" }}>
         <span className={s.actions}>
           <ShipmentStatusBadge status={x.status} />
+          <span>{f(`noteTypes.${x.note_type ?? "sale"}`)}</span>
+          {x.predates_order_link && <span className={s.badge}>{f("legacy")}</span>}
+          {x.batches?.map(batch => <span className={s.badge} key={batch.order_id}>{f("batch", {batch: batch.batch, order: batch.order_no})}</span>)}
           {x.attempt > 1 && <span className={`${s.badge} ${s.high}`}>{t("attemptBadge", { n: String(x.attempt) })}</span>}
         </span>
         <span className={s.actions}>
@@ -181,6 +198,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
           <td>{l.line_no}</td>
           <td><strong>{l.product_type ? productName(l.product_type) : l.description}</strong>
             {spec && <div className={s.muted}><bdi>{spec}</bdi></div>}
+            {l.order_no && <div className={s.muted}>{f("orderLine", {order: l.order_no, line: l.order_line_no ?? ""})}</div>}
             {l.production_order_no && <div className={s.muted}>{t("lineFields.production_order")}: <bdi dir="ltr">{l.production_order_no}</bdi></div>}</td>
           <td><bdi>{l.width_mm != null ? String(Number(l.width_mm)) : "—"}</bdi></td>
           <td><bdi dir="ltr">{l.thickness_mm != null ? formatThickness(l.thickness_mm, l.thickness_max_mm) : "—"}</bdi></td>
@@ -222,11 +240,25 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
       <Attachments owner={{ kind: "shipment", id: x.id }} files={x.attachments} kinds={["proof_of_delivery", "document"]} canChange={canAttach}
         onChange={files => setX(old => (old ? { ...old, attachments: files } : old))} />
     </FormBox>}
-    <FormBox title={d("history")}>{showHistory ? <RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
+    <FormBox title={d("history")}>{x.history.filter(event => event.action === "fulfilment_override" || event.action === "quick_order").map((event, index) =>
+      <p key={index}>{event.action === "fulfilment_override" ? f("overrideHistory") : f("quickHistory")} · {event.reason}</p>)}
+      {showHistory ? <RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
       : <div><button type="button" className={s.button} onClick={() => setShowHistory(true)}>{t("showHistory")}</button></div>}</FormBox>
     </div>
     {dialog === "dispatch" && <DispatchDialog transport={x.delivery_method === "carrier" ? (x.carrier_name ?? "") : `${x.driver_name ?? ""} — ${x.vehicle_plate ?? ""}`}
-      busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("dispatch", () => dispatchShipment(x.id, body))} />}
+      busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("dispatch", () => dispatchShipment(x.id, body), body)} />}
+    {limit && <OverrideDialog title={f("override")} busy={busy !== null} onClose={() => setLimit(undefined)} footer={
+      <button type="button" className={s.button} disabled={busy !== null || limit.lines.some(line => !reasons[line.line_id]?.trim())}
+        onClick={() => void run(limit.action, () => limit.action === "ready" ? readyShipment(x.id, reasons)
+          : dispatchShipment(x.id, {...limit.body, overrides: reasons}), limit.body)}>{f("override")}</button>
+    }>
+      {limit.lines.map(line => <label className={s.field} key={line.line_id}>
+        {t("lineNo", {no: String(x.lines.find(row => row.id === line.line_id)?.line_no ?? "")})}
+        <span>{f("toleranceDetails", {ordered: line.ordered, shipped: line.shipped, current: line.this_shipment, limit: line.limit})}</span>
+        {f("reason")}<input maxLength={2000} value={reasons[line.line_id] ?? ""}
+          onChange={event => setReasons(old => ({...old, [line.line_id]: event.target.value}))} />
+      </label>)}
+    </OverrideDialog>}
     {dialog === "deliver" && <DeliverDialog shipment={x} busy={busy !== null} onClose={() => setDialog(null)}
       onConfirm={body => void run("deliver", () => deliverShipment(x.id, body))} />}
     {dialog === "fail" && <FailDialog busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("fail", () => failShipment(x.id, body))} />}
