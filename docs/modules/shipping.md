@@ -42,7 +42,8 @@ Nothing else of the customer is copied: its own phone, email, city and country n
   never changes the saved record (the form shows "edited for this shipment only" with *restore saved*).
 - A new customer brings its **default** site and contact (Commercial marks them); without a default the previous
   customer's recipient and destination are cleared. A site's own contact is used only when no receiver was chosen.
-- An unregistered customer has no saved records. A **pickup** has no destination (the fields are cleared).
+- An unregistered customer has no saved records. A **pickup** keeps a *declared destination* too (SHIP-PR1b): where the
+  goods are going, for accounts. Its city is needed before "ready"; its address is optional.
 - "+ new" in the form saves a contact or site under the customer through `CustomerDelivery.add`
   (`POST /shipping/directory/customers/{customer_id}/{contacts|sites}`, shipment create/update permission): Commercial
   validates it and records it in the customer's history; it is never made the default from there.
@@ -51,9 +52,19 @@ Nothing else of the customer is copied: its own phone, email, city and country n
 **Phones** are stored as `+<country><number>`: a Saudi local number (`05…`, `011…`) gets `+966`, Arabic digits are accepted,
 anything else is refused (`PHONE_INVALID`). A malformed phone on a saved contact is simply not copied.
 
-**The form (SHIP-PR1)** has tabs: shipment & customer, recipient & destination, transport, lines & weights, notes. A tab
-marked `!` still needs something to save, `•` something before "ready". Transport fields from a saved driver, vehicle or
-carrier stay bound to that record (change the record or choose another); every locked value has one look.
+**The form and the detail page (SHIP-PR1b)** are one page of independent, numbered boxes (no tabs): shipment, customer,
+recipient and destination side by side on a wide screen, transport, lines with their weights, notes. A box heading says what
+it still needs: "needed to save" or "needed before ready". Transport fields from a saved driver, vehicle or carrier stay
+bound to that record (change the record or choose another); every locked value has one look. The detail page shows its
+history on request.
+
+**A driver's vehicles (SHIP-PR1b, `shipping_driver_vehicles`)**: a driver (internal or external) drives several vehicles,
+one of them his default (`default_vehicle_id`). Choosing a driver fills the plate and vehicle type at once from his default
+vehicle; with several vehicles the form lists them, and "another vehicle…" opens the whole directory. A vehicle chosen
+that is not his can be linked to him from the shipment (`POST /shipping/directory/drivers/{id}/vehicles/{vehicle_id}`,
+directory write or shipment/receipt create/update). The directory edits the list (`vehicle_ids`); the quick driver dialog
+takes his plate (`vehicle_plate`: an existing plate is linked, a new one is added with the typed vehicle type). Vehicle
+options carry `plate` and `vehicle_type`; driver options carry `vehicles`.
 
 **Delivery methods** (`domain/rules.py`):
 
@@ -61,7 +72,7 @@ carrier stay bound to that record (change the record or choose another); every l
 |--------|----------------------|-----------|
 | `factory_delivery` | driver name, vehicle plate, destination (city + address or map link) | ready → dispatched → delivered |
 | `carrier` | carrier name, destination (city + address or map link) | ready → dispatched → delivered |
-| `pickup` | collector name, vehicle plate | ready → delivered (collected at the factory) |
+| `pickup` | collector name, vehicle plate, destination city | ready → delivered (collected at the factory) |
 
 ```
 draft ─ready→ ready ─dispatch→ dispatched ─deliver(received by)→ delivered
@@ -86,13 +97,21 @@ tolerance (`weight_check`: reference, received, difference in kg and %, within t
 ## Lines (`shipping_shipment_lines`)
 
 Kept simple on purpose (SHIP-003). Each line has:
-- **Description** — free text.
-- **Width** and **thickness** in millimetres (`width_mm`, `thickness_mm`, optional, >= 0).
+- **Product** (SHIP-PR1b): `product_type`, a product key from master data (MD-001; free text only while the organization
+  has no products), and its **specification** `spec_json` from the product's template (number, text or choice per
+  property). Unknown products are refused (`PRODUCT_UNKNOWN`); shipping registers the column as a product-type holder,
+  so master data can map legacy values. The **description** is then the product's name as saved ("Arabic / English"),
+  kept for quality and old readers; the delivery note prints the name in its own language with the rest of the
+  specification under it. A **legacy line** (no product) keeps its typed description; a line needs one or the other
+  (`LINE_PRODUCT_REQUIRED`).
+- **Width** and **thickness** in millimetres (`width_mm`, `thickness_mm`, optional, >= 0): read from the specification
+  (`width_mm`/`thickness_mm`, or `width`/`thickness` when the product's property is in mm; a thickness in microns stays in
+  the specification). A legacy line keeps the values it was typed with.
 - **Quantity** (> 0) and its **unit** — a code from the shared units catalogue (`app/core/units.py`, mirrored by
   `src/lib/units.ts`, labelled in `common.units`): count, packaging, weight, length, area/volume and time. Anything else is
   refused (422). Documents print the label in their language.
 - **One full weight** (`weight`) with its own unit — gram, kilogram, ton, pound or ounce (`weight_unit`, default kg).
-  There is no net/gross split, no packages, specification or per-line notes. No prices: a delivery note is not an invoice.
+  There are no packages or per-line notes. No prices: a delivery note is not an invoice.
 - **Production order** (optional, SHIP-004): `production_order_id` from the lookup (not drafts or cancelled orders), its number
   copied to `production_order_no` and printed under the description — the batch a complaint is traced back to.
 - **Delivered quantity** (`delivered_quantity`): what the customer accepted, set at delivery.

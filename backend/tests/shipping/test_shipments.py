@@ -164,15 +164,19 @@ def test_pickup_is_delivered_at_the_factory_and_carrier_needs_its_name(ship):
     assert go(ship, carrier, "ready").json()["status"] == "ready"
 
 
-def test_a_delivered_note_needs_a_destination_and_a_pickup_has_none(ship):
+def test_a_delivered_note_needs_a_destination_and_a_pickup_declares_its_city(ship):
     s = ship.create(delivery_city=None, delivery_address=None, driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
     assert s["missing_details"] == ["delivery_city", "delivery_address"]
     r = go(ship, s, "ready")
     assert code(r) == "METHOD_DETAILS_REQUIRED" and r.json()["detail"]["fields"] == "delivery_city,delivery_address"
     linked = ship.client.patch(f"{ROOT}/{s['id']}", json=dict(delivery_city="Riyadh", location_url="https://maps.example.test/x"))
     assert linked.json()["missing_details"] == []  # a map link stands for the address
-    pickup = ship.create(delivery_method="pickup", driver_affiliation="external", driver_name="Collector", vehicle_plate="99")
-    assert pickup["delivery_city"] is None and pickup["delivery_address"] is None and pickup["missing_details"] == []
+    # SHIP-PR1b: a pickup keeps its declared destination (for accounts); the city is needed, the address is not.
+    pickup = ship.create(delivery_method="pickup", delivery_address=None, driver_affiliation="external", driver_name="Collector", vehicle_plate="99")
+    assert pickup["delivery_city"] == "Riyadh" and pickup["missing_details"] == []
+    bare = ship.create(delivery_method="pickup", delivery_city=None, delivery_address=None, driver_affiliation="external",
+                       driver_name="Collector", vehicle_plate="99")
+    assert bare["missing_details"] == ["delivery_city"]
 
 
 def test_reopen_and_cancel_with_reason(ship):

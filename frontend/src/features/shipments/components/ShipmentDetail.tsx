@@ -1,7 +1,7 @@
 "use client";
 import {RecordHistory} from "@/components/RecordHistory";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
-import { formatThickness } from "@/lib/spec-value";
+import { formatSpecification, formatThickness } from "@/lib/spec-value";
 
 import { TransportSelection, DriverAffiliation, type TransportValues } from "@/features/reference-directory/DirectorySelect";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { UnitSelect } from "@/components/forms/UnitSelect";
-import { Tabs } from "@/components/ui/Tabs";
+import { FormBox, boxStyles as box } from "./FormBox";
 import { PageFrame } from "@/components/layout/page-frame";
 import { usePermission } from "@/features/auth/permission-hooks";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
@@ -25,7 +25,7 @@ import { DECIMAL, shippingErrorMessage, todayIso } from "../shipping-errors";
 import { DELIVERY_METHODS, DELIVERY_REASONS, type DeliveryMethod, type DeliveryReason, type Shipment } from "../types";
 import { Attachments } from "./Attachments";
 import { ReturnStatusBadge, ShipmentStatusBadge } from "./ShipmentStatusBadge";
-import { ListSelect, useListName } from "@/features/masterdata";
+import { ListSelect, useListName, useProductName, useProducts } from "@/features/masterdata";
 
 import { joinList } from "@/lib/utils";
 function Item({ label, children }: { label: string; children: ReactNode }) {
@@ -48,6 +48,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const cityName = useListName("city");
   const countryName = useListName("country");  // MD-002: the name, not the key
   const vehicleTypeName = useListName("vehicle_type");  // MD-003
+  const productName = useProductName(), products = useProducts();
   // Units are codes from the shared catalogue, shown in the screen's language (older free text as written).
   const unit = (code: string) => (units.has(code) ? units(code) : code);
   const canAttach = usePermission(S.SHIPMENTS_DELIVER);
@@ -57,6 +58,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [showHistory, setShowHistory] = useState(false);  // asked for only when opened
 
   const load = useCallback(async () => {
     try { setX(await getShipment(shipmentId)); } catch (e) { setError(shippingErrorMessage(e, errors)); } finally { setLoading(false); }
@@ -80,6 +82,14 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const atDoor = x.returns.filter(r => r.kind === "delivery" && r.attempt === x.attempt);
   const received = x.status === "delivered" || x.status === "partially_delivered";
   const anyReturned = Object.values(x.line_returns).some(v => Number(v.returned) > 0);
+  // SHIP-PR1b: a product line shows its product in the screen's language and its specification beyond width and
+  // thickness (those have their own columns); a legacy line shows its typed description.
+  const lineSpec = (l: Shipment["lines"][number]) => {
+    const properties = products?.find(p => p.key === l.product_type)?.properties ?? [];
+    const mm = (key: string) => key.endsWith("_mm") || properties.find(p => p.key === key)?.unit === "mm";
+    const own = Object.fromEntries(Object.entries(l.spec_json ?? {}).filter(([key]) => !(["width_mm", "width", "thickness_mm", "thickness"].includes(key) && mm(key))));
+    return formatSpecification(own, { properties, locale, unitLabel: unit });
+  };
   const button = (action: Dialog, text: string, kind = s.primary) => x.actions.includes(action) &&
     <button type="button" className={`${s.button} ${kind}`} disabled={busy !== null} onClick={() => setDialog(action)}>{text}</button>;
 
@@ -91,9 +101,9 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
     {x.status === "not_delivered" && <p role="status" className={s.error}>{t("notDeliveredHint", { reason: x.close_reason ?? "" })}</p>}
     {x.status === "partially_delivered" && atDoor.length > 0 && <p role="status" className={s.muted}>{t("partialHint", { numbers: numbers(atDoor) })}</p>}
     {error && <p role="alert" className={s.error}>{error}</p>}
-    <Tabs label={d("shipmentTabs")} items={[{id:"data",label:d("data"),content:<>
-    <section className={s.panel}>
-      <div className={s.actions} style={{ justifyContent: "space-between", marginBottom: 16 }}>
+    <div className={box.boxes}>
+    <section className={`${s.panel} ${box.toolbar}`} aria-label={t("detailActions")}>
+      <div className={s.actions} style={{ justifyContent: "space-between" }}>
         <span className={s.actions}>
           <ShipmentStatusBadge status={x.status} />
           {x.attempt > 1 && <span className={`${s.badge} ${s.high}`}>{t("attemptBadge", { n: String(x.attempt) })}</span>}
@@ -115,69 +125,80 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
           {button("cancel", t("actions.cancel"), s.danger)}
         </span>
       </div>
-      <dl className={s.grid} style={{ margin: 0 }}>
-        <Item label={label("date")}>{fmt.date(x.shipment_date)}</Item>
-        <Item label={label("customer")}>{customerName(x.customer_id, x.customer_name)}{!x.customer_id && <div className={s.muted}>{t("namedCustomer")}</div>}</Item>
-        <Item label={label("customer_reference")}><bdi>{x.customer_reference ?? "—"}</bdi></Item>
-        <Item label={label("consignee_name")}>{x.consignee_name ?? <><span>—</span><small className={s.muted}> {d("sameCustomer")}</small></>}</Item>
-        <Item label={label("consignee_phone")}><bdi dir="ltr">{x.consignee_phone ?? "—"}</bdi>{x.notify_consignee && <div className={s.muted}>{t("willNotify")}</div>}</Item>
-        <Item label={label("consignee_email")}><bdi dir="ltr">{x.consignee_email ?? "—"}</bdi></Item>
-        <Item label={d("fields.country")}>{x.delivery_country ? countryName(x.delivery_country) : "—"}</Item>
-        <Item label={label("delivery_city")}>{x.delivery_city ? cityName(x.delivery_city) : "—"}</Item>
-        <Item label={label("delivery_address")}>{x.delivery_address ?? "—"}<div><MapLink locationUrl={x.location_url} address={x.delivery_address} city={x.delivery_city ? cityName(x.delivery_city) : null} country={x.delivery_country ? countryName(x.delivery_country) : null} /></div></Item>
-      </dl>
     </section>
-    <section className={s.panel} aria-label={t("sections.transport")}>
-      <h2 style={{ marginTop: 0 }}>{t("sections.transport")}</h2>
-      <dl className={s.grid} style={{ margin: 0 }}>
-        {x.delivery_method === "carrier" ? <>
-          <Item label={label("carrier_name")}>{x.carrier_name ?? "—"}</Item>
-          <Item label={label("tracking_no")}><bdi dir="ltr">{x.tracking_no ?? "—"}</bdi></Item>
-        </> : <>
-          <Item label={pickup ? label("collector_name") : label("driver_name")}>{x.driver_name ? <>{x.driver_name} — <DriverAffiliation value={x.driver_affiliation}/></> : "—"}</Item>
-          <Item label={label("driver_phone")}><bdi dir="ltr">{x.driver_phone ?? "—"}</bdi></Item>
-          {pickup && <Item label={label("driver_id_no")}><bdi dir="ltr">{x.driver_id_no ?? "—"}</bdi></Item>}
-          <Item label={label("vehicle_plate")}><bdi>{x.vehicle_plate ?? "—"}</bdi></Item>
-          <Item label={label("vehicle_type")}>{vehicleTypeName(x.vehicle_type)}</Item>
-        </>}
-        <Item label={label("dispatched_at")}>{x.dispatched_at ? `${fmt.dateTime(x.dispatched_at)} — ${x.dispatched_by_name ?? ""}` : "—"}</Item>
-        <Item label={label("received_by_name")}>{x.received_by_name ? `${x.received_by_name} — ${fmt.dateTime(x.delivered_at!)}` : "—"}</Item>
-      </dl>
-      {x.delivery_notes && <p style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}><span className={s.muted}>{label("delivery_notes")}: </span>{x.delivery_notes}</p>}
-    </section>
-    {x.notes && <section className={s.panel}><h2 style={{ marginTop: 0 }}>{label("notes")}</h2><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{x.notes}</p></section>}
-    </>},{id:"lines",label:d("linesWeights"),content:<>
-    <section className={s.panel} aria-label={t("sections.lines")}>
-      <h2 style={{ marginTop: 0 }}>{t("sections.lines")}</h2>
+    <div className={box.pair}>
+      <FormBox number={1} title={t("sections.basics")}>
+        <dl className={s.grid} style={{ margin: 0 }}>
+          <Item label={label("date")}>{fmt.date(x.shipment_date)}</Item>
+          <Item label={label("method")}>{t(`methods.${x.delivery_method}`)}</Item>
+          <Item label={label("customer")}>{customerName(x.customer_id, x.customer_name)}{!x.customer_id && <div className={s.muted}>{t("namedCustomer")}</div>}</Item>
+          <Item label={label("customer_reference")}><bdi>{x.customer_reference ?? "—"}</bdi></Item>
+        </dl>
+      </FormBox>
+      <FormBox number={2} title={t("sections.recipient")}>
+        <dl className={s.grid} style={{ margin: 0 }}>
+          <Item label={label("consignee_name")}>{x.consignee_name ?? <><span>—</span><small className={s.muted}> {d("sameCustomer")}</small></>}</Item>
+          <Item label={label("consignee_phone")}><bdi dir="ltr">{x.consignee_phone ?? "—"}</bdi>{x.notify_consignee && <div className={s.muted}>{t("willNotify")}</div>}</Item>
+          <Item label={label("consignee_email")}><bdi dir="ltr">{x.consignee_email ?? "—"}</bdi></Item>
+        </dl>
+      </FormBox>
+    </div>
+    <div className={box.pair}>
+      <FormBox number={3} title={t(pickup ? "sections.declaredDestination" : "sections.destination")}>
+        <dl className={s.grid} style={{ margin: 0 }}>
+          <Item label={d("fields.country")}>{x.delivery_country ? countryName(x.delivery_country) : "—"}</Item>
+          <Item label={label("delivery_city")}>{x.delivery_city ? cityName(x.delivery_city) : "—"}</Item>
+          <Item label={label("delivery_address")}>{x.delivery_address ?? "—"}<div><MapLink locationUrl={x.location_url} address={x.delivery_address} city={x.delivery_city ? cityName(x.delivery_city) : null} country={x.delivery_country ? countryName(x.delivery_country) : null} /></div></Item>
+        </dl>
+      </FormBox>
+      <FormBox number={4} title={t("sections.transport")}>
+        <dl className={s.grid} style={{ margin: 0 }}>
+          {x.delivery_method === "carrier" ? <>
+            <Item label={label("carrier_name")}>{x.carrier_name ?? "—"}</Item>
+            <Item label={label("tracking_no")}><bdi dir="ltr">{x.tracking_no ?? "—"}</bdi></Item>
+          </> : <>
+            <Item label={pickup ? label("collector_name") : label("driver_name")}>{x.driver_name ? <>{x.driver_name} — <DriverAffiliation value={x.driver_affiliation}/></> : "—"}</Item>
+            <Item label={label("driver_phone")}><bdi dir="ltr">{x.driver_phone ?? "—"}</bdi></Item>
+            {pickup && <Item label={label("driver_id_no")}><bdi dir="ltr">{x.driver_id_no ?? "—"}</bdi></Item>}
+            <Item label={label("vehicle_plate")}><bdi>{x.vehicle_plate ?? "—"}</bdi></Item>
+            <Item label={label("vehicle_type")}>{vehicleTypeName(x.vehicle_type)}</Item>
+          </>}
+          <Item label={label("dispatched_at")}>{x.dispatched_at ? `${fmt.dateTime(x.dispatched_at)} — ${x.dispatched_by_name ?? ""}` : "—"}</Item>
+          <Item label={label("received_by_name")}>{x.received_by_name ? `${x.received_by_name} — ${fmt.dateTime(x.delivered_at!)}` : "—"}</Item>
+        </dl>
+        {x.delivery_notes && <p style={{ whiteSpace: "pre-wrap" }}><span className={s.muted}>{label("delivery_notes")}: </span>{x.delivery_notes}</p>}
+      </FormBox>
+    </div>
+    <FormBox number={5} title={t("sections.lines")}>
       <div className={s.tableWrap}><table className={s.table}>
         <thead><tr>
-          <th>#</th>{["description", "width_mm", "thickness_mm", "quantity"].map(c => <th key={c}>{t(`lineFields.${c}`)}</th>)}
+          <th>#</th><th>{t("lineFields.product")}</th>{["width_mm", "thickness_mm", "quantity"].map(c => <th key={c}>{t(`lineFields.${c}`)}</th>)}
           {received && <th>{t("lineFields.delivered_quantity")}</th>}
           {anyReturned && <th>{t("lineFields.returned_quantity")}</th>}
           <th>{t("lineFields.unit_net_weight")}</th><th>{t("lineFields.net_weight")}</th>
         </tr></thead>
-        <tbody>{x.lines.map(l => <tr key={l.id}>
+        <tbody>{x.lines.map(l => { const spec = lineSpec(l); return <tr key={l.id}>
           <td>{l.line_no}</td>
-          <td>{l.description}{l.production_order_no && <div className={s.muted}>{t("lineFields.production_order")}: <bdi dir="ltr">{l.production_order_no}</bdi></div>}</td>
-          <td><bdi>{l.width_mm !== null ? String(Number(l.width_mm)) : "—"}</bdi></td>
-          <td><bdi dir="ltr">{l.thickness_mm !== null ? formatThickness(l.thickness_mm, l.thickness_max_mm) : "—"}</bdi></td>
+          <td><strong>{l.product_type ? productName(l.product_type) : l.description}</strong>
+            {spec && <div className={s.muted}><bdi>{spec}</bdi></div>}
+            {l.production_order_no && <div className={s.muted}>{t("lineFields.production_order")}: <bdi dir="ltr">{l.production_order_no}</bdi></div>}</td>
+          <td><bdi>{l.width_mm != null ? String(Number(l.width_mm)) : "—"}</bdi></td>
+          <td><bdi dir="ltr">{l.thickness_mm != null ? formatThickness(l.thickness_mm, l.thickness_max_mm) : "—"}</bdi></td>
           <td><bdi>{fmt.quantity(l.quantity, unit(l.unit))}</bdi></td>
           {received && <td><bdi>{l.delivered_quantity !== null ? fmt.quantity(l.delivered_quantity, unit(l.unit)) : "—"}</bdi></td>}
           {anyReturned && <td><bdi>{fmt.quantity(x.line_returns[l.id]?.returned ?? "0", unit(l.unit))}</bdi></td>}
           <td><bdi dir="ltr">{l.unit_net_weight != null ? fmt.quantity(l.unit_net_weight, unit(l.weight_unit)) : "—"}</bdi></td>
           <td><bdi dir="ltr">{l.weight != null ? fmt.quantity(l.weight, unit(l.weight_unit)) : "—"}</bdi></td>
-        </tr>)}</tbody>
+        </tr>; })}</tbody>
       </table></div>
-      <p className={s.muted} style={{ marginBottom: 0 }}>{t("totals", { quantities: x.quantities.map(q => fmt.quantity(q.quantity, unit(q.unit))).join(" · ") || "—",
-        weight: kg(x.weight_total_kg) })}</p>
-      <dl className={s.grid}>
-        <Item label={t("weights.net")}><bdi dir="ltr">{kg(x.weight_total_kg)}</bdi></Item>
-        <Item label={t("weights.gross")}><bdi dir="ltr">{kg(x.gross_weight_kg ?? null)}</bdi></Item>
-        <Item label={t("weights.packaging")}><bdi dir="ltr">{kg(x.packaging_weight_kg ?? null)}</bdi></Item>
-      </dl>
-    </section>
-    {(x.gate_weight_kg || x.received_weight_kg || x.gross_weight_kg) && <section className={s.panel} aria-label={t("weightCheck.title")}>
-      <h2 style={{ marginTop: 0 }}>{t("weightCheck.title")}</h2>
+      <div className={box.totals}>
+        <div className={box.total}><span className={s.muted}>{t("lineFields.quantity")}</span><strong><bdi>{x.quantities.map(q => fmt.quantity(q.quantity, unit(q.unit))).join(" · ") || "—"}</bdi></strong></div>
+        <div className={box.total}><span className={s.muted}>{t("weights.net")}</span><strong><bdi dir="ltr">{kg(x.weight_total_kg)}</bdi></strong></div>
+        <div className={box.total}><span className={s.muted}>{t("weights.gross")}</span><strong><bdi dir="ltr">{kg(x.gross_weight_kg ?? null)}</bdi></strong></div>
+        <div className={box.total}><span className={s.muted}>{t("weights.packaging")}</span><strong><bdi dir="ltr">{kg(x.packaging_weight_kg ?? null)}</bdi></strong></div>
+      </div>
+    </FormBox>
+    {(x.gate_weight_kg || x.received_weight_kg || x.gross_weight_kg) && <FormBox title={t("weightCheck.title")}>
       <p className={s.muted}>{t(x.gate_weight_kg != null ? "weightCheck.gateReference" : x.gross_weight_kg != null ? "weightCheck.grossReference" : "weightCheck.noReference")}</p>
       <dl className={s.grid} style={{ margin: 0 }}>
         <Item label={label("gate_weight")}><bdi>{kg(x.gate_weight_kg)}</bdi></Item>
@@ -189,22 +210,21 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
               {t(x.weight_check.within_tolerance ? "weightCheck.within" : "weightCheck.outside", { tolerance: String(Number(x.weight_check.tolerance_pct)) })}</div></Item>
         </>}
       </dl>
-    </section>}
-    {x.returns.length > 0 && <section className={s.panel} aria-label={t("sections.returns")}>
-      <h2 style={{ marginTop: 0 }}>{t("sections.returns")}</h2>
+    </FormBox>}
+    {x.notes && <FormBox title={t("sections.notes")}><p style={{ whiteSpace: "pre-wrap" }}>{x.notes}</p></FormBox>}
+    {x.returns.length > 0 && <FormBox title={t("sections.returns")}>
       <ul style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 6 }}>{x.returns.map(r => <li key={r.id}>
         <Link href={`/shipment-returns/${r.id}`}><bdi>{r.return_no}</bdi></Link> — {t(`returns.kinds.${r.kind}`)} · {t(`returns.reasons.${r.reason}`)}
         {r.kind === "delivery" && x.attempt > 1 && <span className={s.muted}> · {t("attemptBadge", { n: String(r.attempt) })}</span>} <ReturnStatusBadge status={r.status} />
       </li>)}</ul>
-    </section>}
-    </>},{id:"documents",label:d("documents"),content:<>
-    {LEFT.includes(x.status) && <section className={s.panel} aria-label={t("sections.attachments")}>
-      <h2 style={{ marginTop: 0 }}>{t("sections.attachments")}</h2>
+    </FormBox>}
+    {LEFT.includes(x.status) && <FormBox title={t("sections.attachments")}>
       <Attachments owner={{ kind: "shipment", id: x.id }} files={x.attachments} kinds={["proof_of_delivery", "document"]} canChange={canAttach}
         onChange={files => setX(old => (old ? { ...old, attachments: files } : old))} />
-    </section>}
-    </>},{id:"history",label:d("history"),lazy:true,content:<><RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
-    </>}]} />
+    </FormBox>}
+    <FormBox title={d("history")}>{showHistory ? <RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
+      : <div><button type="button" className={s.button} onClick={() => setShowHistory(true)}>{t("showHistory")}</button></div>}</FormBox>
+    </div>
     {dialog === "dispatch" && <DispatchDialog transport={x.delivery_method === "carrier" ? (x.carrier_name ?? "") : `${x.driver_name ?? ""} — ${x.vehicle_plate ?? ""}`}
       busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("dispatch", () => dispatchShipment(x.id, body))} />}
     {dialog === "deliver" && <DeliverDialog shipment={x} busy={busy !== null} onClose={() => setDialog(null)}

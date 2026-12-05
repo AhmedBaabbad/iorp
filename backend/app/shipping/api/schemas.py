@@ -28,7 +28,10 @@ class _Input(BaseModel):
 
 class LineInput(_Input):
     id: UUID | None = None  # identifies an existing draft line; never trusted as a new row ID
-    description: str = Field(min_length=1, max_length=255)
+    # SHIP-PR1b: the product (master data key) and its specification; a line without one keeps a typed description.
+    product_type: str | None = Field(default=None, max_length=120)
+    spec_json: dict | None = None
+    description: str | None = Field(default=None, max_length=255)
     width_mm: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=3)
     thickness_mm: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=3)
     thickness_max_mm: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=3)
@@ -197,6 +200,8 @@ class LineRead(BaseModel):
     id: UUID
     line_no: int
     description: str
+    product_type: str | None = None
+    spec_json: dict | None = None
     width_mm: Decimal | None
     thickness_mm: Decimal | None
     thickness_max_mm: Decimal | None = None

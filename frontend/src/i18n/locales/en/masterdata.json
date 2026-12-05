@@ -71,7 +71,8 @@
       "commercial": "Sales",
       "production": "Production",
       "quality": "Quality",
-      "procurement": "Procurement"
+      "procurement": "Procurement",
+      "shipping": "Shipping"
     }
   },
   "select": {

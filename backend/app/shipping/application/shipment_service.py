@@ -34,7 +34,7 @@ TRANSPORT = ("driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "del
              "carrier_name", "tracking_no")
 DESTINATION = {"address": "delivery_address", "country": "delivery_country", "city": "delivery_city", "location_url": "location_url"}
 RECIPIENT = {"name": "consignee_name", "phone": "consignee_phone", "email": "consignee_email"}
-LINE_FIELDS = ("description", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "production_order_id")
+LINE_FIELDS = ("description", "product_type", "spec_json", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "production_order_id")
 
 
 def _kg(value, unit):
@@ -172,6 +172,7 @@ class ShipmentService:
                 raise ShippingError("LINE_NOT_FOUND", 400)
             seen.add(data.id)
             calculated.append(rules.line_weight(data, previous.get(data.id)))
+        self._describe_lines(lines, previous.values())
         shipment.lines.clear()
         self.db.flush()
         for number, data in enumerate(lines, 1):
@@ -184,20 +185,48 @@ class ShipmentService:
             rules.assert_line(line)
             shipment.lines.append(line)
 
+    def _describe_lines(self, lines, previous):
+        """SHIP-PR1b: a line names a product from master data (its key) and that product's specification; its
+        description is then the product's name as written at save time, and width/thickness come from the
+        specification. A legacy line without a product keeps its typed description."""
+        from app.core.interfaces.product_catalog import ProductSpecificationError, products, unknown_product_types, validate_specification_values
+        unknown = unknown_product_types(self.db, self.org, [d.product_type for d in lines if d.product_type],
+                                        [line.product_type for line in previous if line.product_type])
+        if unknown:
+            raise ShippingError("PRODUCT_UNKNOWN", 400, value=unknown[0])
+        try:
+            validate_specification_values(self.db, self.org, lines, spec_attr="spec_json")
+        except ProductSpecificationError as exc:
+            raise ShippingError(exc.code, 400, field=exc.property_key) from None
+        known = products(self.db, self.org, [d.product_type for d in lines if d.product_type])
+        for number, data in enumerate(lines, 1):
+            if data.product_type:
+                product = known.get(data.product_type)
+                if product is None:  # an organization without a catalogue writes the product as text
+                    data.description = data.product_type
+                else:
+                    name = product.name_ar if product.name_ar == product.name_en else f"{product.name_ar} / {product.name_en}"
+                    data.description = name[:255]
+                units = {p.key: p.unit for p in product.properties} if product else {}
+                width, low, high = rules.spec_dimensions(data.spec_json or {}, units)
+                if width is not None or low is not None:
+                    data.width_mm, data.thickness_mm, data.thickness_max_mm = width, low, high
+            elif not (data.description or "").strip():
+                raise ShippingError("LINE_PRODUCT_REQUIRED", 400, line=number)
+            data.spec_json = data.spec_json or None
+
     def _delivery_selection(self, shipment, values) -> list:
         """The recipient and the destination are the shipment's own copy (SHIP-PR1).
 
         A saved site or contact of the customer fills them when it is chosen, but only the fields not given in the
         same request: what is typed for this shipment wins and never changes the saved record. A new customer brings
         its default site and contact (nothing else of the customer is copied: the destination is often elsewhere);
-        an unregistered customer has none, and a pickup has no destination. Returns the cities taken from a site.
+        an unregistered customer has none. A pickup keeps its declared destination too (SHIP-PR1b). Returns the cities
+        taken from a site.
         """
         from app.core.interfaces.customer_delivery import directory
         customer_id = values.get("customer_id", shipment.customer_id)
         changed = "customer_id" in values and customer_id != shipment.customer_id
-        method = values.get("delivery_method") or shipment.delivery_method
-        if method == rules.PICKUP:
-            values.update(delivery_site_id=None, **{target: None for target in DESTINATION.values()})
         contact_chosen = "customer_contact_id" in values  # given in this request (even as none): a site does not replace it
         for key, kind in (("customer_contact_id", "contacts"), ("delivery_site_id", "sites")):
             if not customer_id:
