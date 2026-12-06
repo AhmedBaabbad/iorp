@@ -40,6 +40,7 @@ class PropertyInput(_Input):
     unit: str | None = Field(default=None, max_length=32)
     required: bool = False
     allows_range: bool = False
+    is_unit_weight: bool = False
     options: list[OptionInput] | None = Field(default=None, max_length=rules.MAX_OPTIONS)
 
     @field_validator("unit")
@@ -95,6 +96,7 @@ class PropertyRead(BaseModel):
     kind: str
     unit: str | None
     allows_range: bool = False
+    is_unit_weight: bool = False
     required: bool
     options: list[OptionRead] | None
 

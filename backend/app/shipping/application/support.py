@@ -109,7 +109,7 @@ def next_return_number(db, organization_id) -> str:
 
 def record(db, shipment, event_type, from_status, to_status, actor_id, reason=None, shipment_return=None):
     """History and outbox in one row: what happened, and what a notification would need (nothing is sent here)."""
-    payload = dict(shipment_no=shipment.shipment_no, status=shipment.status, attempt=shipment.attempt, delivery_method=shipment.delivery_method,
+    payload = dict(shipment_no=shipment.shipment_no, status=shipment.status, attempt=shipment.attempt, delivery_method=rules.effective_method(shipment),
                    customer_name=shipment.customer_name, consignee_name=shipment.consignee_name, consignee_phone=shipment.consignee_phone,
                    consignee_email=shipment.consignee_email, notify=shipment.notify_consignee)
     if shipment_return is not None:

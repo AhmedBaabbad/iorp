@@ -14,18 +14,24 @@ from app.core.tenancy import TenantContext
 from app.dependencies import (get_current_tenant, get_current_user, get_db, permission_check, require_any_permission,
                               require_permission)
 from app.shipping.api.schemas import (AttachmentRead, CustomerOption, DeliverInput, DispatchInput, FailInput, FulfilmentOverridesInput,
-                                      OrderItemCloseInput, QuickOrderInput, ShippingPolicyInput, ShippingPolicyRead,
+                                      Method, OrderItemCloseInput, QuickOrderInput, ShippingPolicyInput, ShippingPolicyRead,
                                       ReasonInput, RescheduleInput, SettingsRead, SettingsUpdate, ShipmentCreate, ShipmentListItem,
                                       ShipmentRead, ShipmentUpdate)
 from app.shipping.application.attachment_service import AttachmentService
 from app.shipping.application.fulfilment import Fulfilment
 from app.shipping.application.shipment_service import ShipmentService
+from app.shipping.api.schemas import SplitBatchesInput
 from app.shipping.domain import permissions as P
 from app.shipping.domain.rules import ShippingError
 
 router = APIRouter(tags=["shipping"])
 PATH = "/shipments"
 STATUSES = "^(draft|ready|dispatched|delivered|partially_delivered|returned|not_delivered|cancelled)$"
+
+
+@router.post("/orders/{order_id}/split-batches", status_code=201, dependencies=[Depends(require_permission(P.SHIPMENTS_CREATE))])
+def split_batches(order_id: UUID, payload: SplitBatchesInput, tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db)):
+    return attempt(db, lambda: ShipmentService(db, tenant).split_batches(order_id, payload))
 
 
 def _error(exc: ShippingError):
@@ -63,7 +69,7 @@ def _run(db, tenant, can, action):
 
 @router.get(PATH, response_model=Page[ShipmentListItem] | list[ShipmentListItem], dependencies=[Depends(require_permission(P.SHIPMENTS_READ))])
 def list_shipments(status_filter: str | None = Query(default=None, alias="status", pattern=STATUSES),
-                   method: str | None = Query(default=None, pattern="^(pickup|factory_delivery|carrier)$"), customer_id: UUID | None = None,
+                   method: Method | None = None, customer_id: UUID | None = None,
                    date_from: date | None = None, date_to: date | None = None, search: str | None = Query(default=None, max_length=60),
                    page: PageParams | None = Depends(optional_page_params), tenant: TenantContext = Depends(get_current_tenant), db: Session = Depends(get_db), can=Depends(permission_check)):
     service = ShipmentService(db, tenant)

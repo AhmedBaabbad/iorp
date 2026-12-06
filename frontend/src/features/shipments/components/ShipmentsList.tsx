@@ -23,6 +23,8 @@ const EMPTY: Required<ShipmentFilters> = { status: "", method: "", date_from: ""
 // "الشحنات": delivery notes, from preparation to receipt by the customer.
 export function ShipmentsList() {
   const t = useTranslations("shipping");
+  const trips = useTranslations("shipping.trips");
+  const canReadTrip = usePermission(S.TRIPS_READ);
   const errors = useTranslations("shipping.errors");
   const common = useTranslations("common");
   const messages = useTranslations("messages");
@@ -77,7 +79,7 @@ export function ShipmentsList() {
     {!error && rows?.length === 0 && <section className={s.panel}><h2 style={{ marginTop: 0 }}>{t("empty")}</h2><p className={s.muted} style={{ margin: 0 }}>{t("emptyHint")}</p></section>}
     {!error && rows && rows.length > 0 && <section className={s.panel}>
       <div className={s.tableWrap}><table className={s.table} aria-label={t("listTitle")}>
-        <thead><tr>{["number", "date", "customer", "method", "transport", "quantity", "status"].map(c => <th key={c}>{t(`fields.${c}`)}</th>)}</tr></thead>
+        <thead><tr>{["number", "date", "customer", "method", "transport", "quantity", "status"].map(c => <th key={c}>{t(`fields.${c}`)}</th>)}<th>{trips("trip")}</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}>
           <td><Link href={`/shipments/${r.id}`}><bdi>{r.shipment_no}</bdi></Link></td>
           <td>{fmt.date(r.shipment_date)}</td>
@@ -89,6 +91,7 @@ export function ShipmentsList() {
           <td><ShipmentStatusBadge status={r.status} />
             {r.attempt > 1 && <div className={s.muted}>{t("attemptBadge", { n: String(r.attempt) })}</div>}
             {r.open_returns > 0 && <div className={s.muted}>{t("openReturnsHint", { count: String(r.open_returns) })}</div>}</td>
+          <td>{r.trip ? (canReadTrip ? <Link href={`/shipping/trips/${r.trip.id}`}>{r.trip.number}</Link> : r.trip.number) : trips("noTrip")}</td>
         </tr>)}</tbody>
       </table></div>
     </section>}

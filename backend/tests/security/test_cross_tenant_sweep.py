@@ -66,7 +66,7 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         delivery_city="Riyadh", delivery_address="Industrial area",
         driver_affiliation="external", driver_name="Saleh", vehicle_plate="ABC 1234",
         lines=[dict(description="PP Strap", width_mm="5", thickness_mm="0.35", quantity="100", unit="roll", unit_net_weight="10")]))
-    for step, payload in (("ready", None), ("dispatch", None), ("deliver", {"received_by_name": "Khalid"})):
+    for step, payload in (("ready", None), ("dispatch", {"mode": "factory_delivery", "transport": {"driver_name": "Saleh", "vehicle_plate": "ABC 1234", "driver_affiliation": "external"}}), ("deliver", {"received_by_name": "Khalid"})):
         as_b("post", f"/shipping/shipments/{shipment['id']}/{step}", json=payload)
     shipment_file = as_b("post", f"/shipping/shipments/{shipment['id']}/attachments", data=dict(kind="proof_of_delivery"),
                          files=dict(file=("pod.png", png())))[0]
@@ -109,11 +109,13 @@ def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
         "resource_id": order["id"], "driver_id": driver["id"], "vehicle_id": vehicle["id"],
         "sales_order_id": str(sales_order.id), "sales_item_id": str(sales_order.items[0].id),
         "shipment_line_id": shipment["lines"][0]["id"],
+        "trip_id": shipment["trip"]["id"],
     }
     files = {"shipment": (shipment["id"], shipment_file["id"]), "return": (ret["id"], return_file["id"])}
     reads = [f"/procurement/suppliers/{supplier['id']}", f"/procurement/receipts/{receipt['id']}",
              f"/procurement/purchase-orders/{order['id']}", f"/shipping/shipments/{shipment['id']}", f"/shipping/returns/{ret['id']}",
-             f"/procurement/suppliers/{supplier['id']}/contacts", f"/shipping/orders/{sales_order.id}/fulfilment"]
+             f"/procurement/suppliers/{supplier['id']}/contacts", f"/shipping/orders/{sales_order.id}/fulfilment",
+             f"/shipping/trips/{shipment['trip']['id']}"]
     return dict(client=client, db=db, a=d["headers"], b=hb, ids=ids, files=files, reads=reads, d=d, deputy=deputy,
                 names=["B product", "B notice", "B Polymers", "B resin", "B buyer", "B sector", order.get("po_number"), receipt.get("receipt_no"),
                        shipment.get("shipment_no"), ret.get("return_no")])
@@ -161,6 +163,14 @@ def test_every_identifier_route_answers_a_foreign_record_as_a_missing_one(world)
             kw = {"data": {"kind": "photo"}, "files": {"file": ("x.png", png())}}
         if path.endswith("/quick-order"):
             kw = {"json": {"line_ids": [ids["shipment_line_id"]]}}
+        if "/shipping/trips/{trip_id}" in path and method in ("PATCH", "PUT", "POST"):
+            body = ({"shipment_ids": [ids["shipment_id"]]} if path.endswith("/notes") else
+                    {"stop_ids": []} if path.endswith("/stops") else {"reason": BODY["reason"]} if path.endswith("/cancel") else {})
+            kw = {"json": body}
+        if path.endswith("/split-batches"):
+            kw = {"json": {"batches": [{"date": BODY["shipment_date"], "lines": [
+                {"order_item_id": ids["sales_item_id"], "quantity": "1"},
+            ]}] * 2}}
         foreign = client.request(method, foreign_url, headers=a, **kw)
         missing = client.request(method, missing_url, headers=a, **kw)
         assert foreign.status_code < 500, (method, path, foreign.status_code, foreign.text[:300])
@@ -193,6 +203,7 @@ def test_a_cannot_use_b_records_inside_its_own_documents(world):
         ("/procurement/receipts", dict(supplier_id=ids["supplier_id"], receipt_date=today, lines=[dict(description="x", quantity="1", unit="kg")])),
         ("/shipping/shipments", dict(delivery_method="factory_delivery", shipment_date=today, customer_id=ids["customer_id"],
                                      lines=[dict(description="x", width_mm="5", thickness_mm="0.35", quantity="1", unit="roll", unit_net_weight="1")])),
+        ("/shipping/trips", dict(mode="customer_pickup", trip_date=today, shipment_id=ids["shipment_id"])),
         ("/shipping/returns", dict(shipment_id=ids["shipment_id"], reason="quality_defect", lines=[])),
         ("/delegations", dict(delegator_user_id=str(world["d"]["user_a"].id), delegate_user_id=str(world["deputy"].id),
                               permission_code="procurement:purchase_orders:approve", effective_from=today,
@@ -228,7 +239,7 @@ def test_shipping_sales_lookup_and_policy_are_tenant_scoped(world):
 
 
 @pytest.mark.parametrize("path", ["/procurement/suppliers", "/procurement/materials", "/procurement/receipts",
-                                  "/procurement/purchase-orders", "/shipping/shipments", "/shipping/returns",
+                                  "/procurement/purchase-orders", "/shipping/shipments", "/shipping/returns", "/shipping/trips",
                                   "/masterdata/lists", "/delegations", "/workforce-members"])
 def test_lists_and_searches_never_show_b_records(world, path):
     client, d = world["client"], world["d"]
@@ -244,6 +255,6 @@ def test_every_swept_module_identifier_route_is_covered():
     """The guard: a new identifier route in these modules must be reachable by the sweep (a known parameter)."""
     known = set(NAMED) | {"attachment_id", "supplier_id", "material_id", "record_id", "receipt_id", "order_id", "shipment_id",
                           "return_id", "item_id", "delegation_id", "member_id", "customer_id", "announcement_id", "resource_id",
-                          "product_id", "driver_id", "vehicle_id"}
+                          "product_id", "driver_id", "vehicle_id", "trip_id"}
     unknown = sorted({(m, p) for m, p in _routes() for name in re.findall(r"\{(\w+)\}", p) if name not in known})
     assert not unknown, f"Add these routes to the cross-tenant sweep: {unknown}"

@@ -4,5 +4,6 @@
   "net_weight": "صافي البند",
   "net_total": "الصافي الكلي",
   "gross_weight": "الوزن الإجمالي",
-  "packaging_weight": "التغليف والبقية"
+  "packaging_weight": "التغليف",
+  "other_weight": "أوزان أخرى"
 }

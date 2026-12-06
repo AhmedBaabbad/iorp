@@ -31,7 +31,7 @@ def validate_worker_identity(db, org, worker_id, identity):
         _provider.validate_worker_identity(db, org, worker_id, identity)
 
 
-def apply_transport(db, org, record, values):
+def apply_transport(db, org, record, values, *, require_driver_affiliation=True):
     """Copy only on a new selection; unrelated edits never refresh saved historical data."""
     maps={'driver':{'name':'driver_name','phone':'driver_phone','identity_no':'driver_id_no','email':'driver_email','affiliation':'driver_affiliation'},
           'vehicle':{'plate':'vehicle_plate','vehicle_type':'vehicle_type'},'carrier':{'name':'carrier_name'}}
@@ -61,7 +61,7 @@ def apply_transport(db, org, record, values):
     name=result.get('driver_name',getattr(record,'driver_name',None))
     affiliation=result.get('driver_affiliation',getattr(record,'driver_affiliation',None))
     changed=name!=getattr(record,'driver_name',None) or 'driver_affiliation' in result
-    if name and changed and affiliation not in ('internal','external'):
+    if require_driver_affiliation and name and changed and affiliation not in ('internal','external'):
         # An untouched legacy row may remain unspecified; new/replaced drivers cannot.
         legacy_unchanged=(name==getattr(record,'driver_name',None) and not getattr(record,'driver_affiliation',None))
         if not legacy_unchanged:

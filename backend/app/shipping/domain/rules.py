@@ -34,7 +34,13 @@ STATUSES = (DRAFT, READY, DISPATCHED, DELIVERED, PARTIALLY_DELIVERED, RETURNED, 
 FINAL = frozenset({DELIVERED, PARTIALLY_DELIVERED, NOT_DELIVERED, CANCELLED})
 RECEIVED = frozenset({DELIVERED, PARTIALLY_DELIVERED})  # the customer holds (some of) the goods
 PICKUP, FACTORY_DELIVERY, CARRIER = "pickup", "factory_delivery", "carrier"
-METHODS = (PICKUP, FACTORY_DELIVERY, CARRIER)
+CUSTOMER_PICKUP = "customer_pickup"
+METHODS = (PICKUP, FACTORY_DELIVERY, CARRIER, CUSTOMER_PICKUP)
+
+
+def effective_method(note):
+    trip = note.current_trip if getattr(note, "trip_id", None) else None
+    return trip.mode if trip is not None else note.delivery_method
 DEFAULT_PREFIX = "DN-"
 ZERO = Decimal("0")
 
@@ -63,16 +69,13 @@ def assert_ready(shipment, line_count: int) -> None:
         raise ShippingError("CUSTOMER_REQUIRED", 400)
     if line_count == 0:
         raise ShippingError("LINES_REQUIRED", 400)
-    missing = method_gaps(shipment) + destination_gaps(shipment)
-    if missing:
-        raise ShippingError("METHOD_DETAILS_REQUIRED", 400, fields=",".join(missing))
 
 
 def destination_gaps(shipment) -> list[str]:
     """Where the goods go, before the note is printed for loading (SHIP-PR1): a city, and an address or a map link.
     A pickup still declares its destination city (for accounts, SHIP-PR1b); its address is the customer's own affair."""
     missing = [] if (shipment.delivery_city or "").strip() else ["delivery_city"]
-    if shipment.delivery_method == PICKUP:
+    if effective_method(shipment) in (PICKUP, CUSTOMER_PICKUP):
         return missing
     if not ((shipment.delivery_address or "").strip() or (shipment.location_url or "").strip()):
         missing.append("delivery_address")
@@ -81,8 +84,8 @@ def destination_gaps(shipment) -> list[str]:
 
 def method_gaps(shipment) -> list[str]:
     """The method's own details still empty (who carries the goods, and how)."""
-    needed = {PICKUP: ("driver_name", "vehicle_plate"), FACTORY_DELIVERY: ("driver_name", "vehicle_plate"),
-              CARRIER: ("carrier_name",)}[shipment.delivery_method]
+    needed = {PICKUP: ("driver_name", "vehicle_plate"), CUSTOMER_PICKUP: ("driver_name", "vehicle_plate"), FACTORY_DELIVERY: ("driver_name", "vehicle_plate"),
+              CARRIER: ("carrier_name",)}.get(effective_method(shipment), ())
     return [field for field in needed if not (getattr(shipment, field) or "").strip()]
 
 
@@ -135,7 +138,7 @@ def split_delivery(lines, accepted: dict, method) -> list[tuple[object, Decimal]
         taken_total += taken
         if taken < line.quantity:
             refused.append((line, line.quantity - taken))
-    if refused and method == PICKUP:
+    if refused and method in (PICKUP, CUSTOMER_PICKUP):
         raise ShippingError("PARTIAL_NOT_FOR_PICKUP", 400)  # what is not collected never left: edit the note
     if taken_total == ZERO:
         raise ShippingError("NOTHING_DELIVERED", 400)  # record a failed delivery instead
@@ -206,8 +209,8 @@ def line_weight(data, previous=None):
     if data.unit in WEIGHT_UNITS:
         return to_kilograms(data.quantity, data.unit).quantize(Decimal("0.001")), "kg"
     if data.unit_net_weight is None:
-        raise ShippingError("UNIT_NET_WEIGHT_REQUIRED", 400)
-    return (data.quantity * data.unit_net_weight).quantize(Decimal("0.001")), data.weight_unit
+        return None, "kg"
+    return to_kilograms(data.quantity * data.unit_net_weight, data.weight_unit).quantize(Decimal("0.001")), "kg"
 
 
 def packaging_weight(gross_kg, net_kg):

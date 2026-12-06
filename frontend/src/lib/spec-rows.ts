@@ -34,7 +34,7 @@ export function rowsToSpec(rows: Row[]): string {
 
 /** A property of a product's specification template (master data): the value a line stores under `key`. */
 export type SpecTemplateProperty = {
-  key: string; name_ar: string; name_en: string; kind: "number" | "text" | "choice"; unit: string | null; required: boolean; allows_range?: boolean;
+  key: string; name_ar: string; name_en: string; kind: "number" | "text" | "choice"; unit: string | null; required: boolean; is_unit_weight?: boolean; allows_range?: boolean;
   options: { value: string; label_ar: string; label_en: string }[] | null;
 };
 

@@ -7,9 +7,9 @@ a shipment event (history and notification outbox) and the activity log.
 """
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.core.pagination import newest_first, paginate
@@ -18,23 +18,21 @@ from app.core.utils import utc_now
 from app.core.interfaces.reference_lists import unknown_list_values
 from app.core.interfaces import quick_sales_order
 from app.core.interfaces.sales_order_source import SalesLine
+from app.core.interfaces.product_catalog import products
 from app.shipping.domain import permissions as P
 from app.shipping.domain import returns as R
 from app.shipping.domain import rules
 from app.shipping.domain.rules import ShippingError
-from app.shipping.infrastructure.models import Shipment, ShipmentLine, ShipmentReturn
+from app.shipping.infrastructure.models import Shipment, ShipmentLine, ShipmentReturn, Trip
 from .return_service import ReturnService, available, taken_back
 from .fulfilment import Fulfilment
+from .trip_service import TRANSPORT_FIELDS, TripService
 from .support import (CustomerReads, attachments, history, log_activity, next_number, record, settings,
                       user_names)
 
-HEADER = ("note_type", "driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "customer_contact_id", "delivery_site_id", "delivery_method", "shipment_date", "customer_reference", "consignee_name", "consignee_email", "notify_consignee",
-          "delivery_address", "delivery_country", "delivery_city", "location_url", "driver_name", "driver_id_no", "vehicle_plate", "vehicle_type",
-          "carrier_name", "tracking_no", "notes")
-PHONES = ("consignee_phone", "driver_phone")
-# What a rescheduled note may change: who carries it, and when (never its customer or its lines).
-TRANSPORT = ("driver_id", "vehicle_id", "carrier_id", "driver_affiliation", "delivery_method", "shipment_date", "driver_name", "driver_phone", "driver_id_no", "vehicle_plate", "vehicle_type",
-             "carrier_name", "tracking_no")
+HEADER = ("note_type", "customer_contact_id", "delivery_site_id", "shipment_date", "customer_reference",
+          "consignee_name", "consignee_email", "notify_consignee", "delivery_address", "delivery_country",
+          "delivery_city", "location_url", "notes")
 DESTINATION = {"address": "delivery_address", "country": "delivery_country", "city": "delivery_city", "location_url": "location_url"}
 RECIPIENT = {"name": "consignee_name", "phone": "consignee_phone", "email": "consignee_email"}
 LINE_FIELDS = ("description", "product_type", "spec_json", "width_mm", "thickness_mm", "thickness_max_mm", "quantity", "unit", "unit_net_weight", "weight_unit", "order_item_id")
@@ -42,6 +40,10 @@ LINE_FIELDS = ("description", "product_type", "spec_json", "width_mm", "thicknes
 
 def _kg(value, unit):
     return to_kilograms(value, unit).quantize(Decimal("0.001")) if value is not None else None
+
+
+def _unit_kg(value, unit):
+    return to_kilograms(value, unit).quantize(Decimal("0.000001"))
 
 
 class ShipmentService:
@@ -64,7 +66,8 @@ class ShipmentService:
 
     def list(self, status=None, method=None, customer_id=None, date_from=None, date_to=None, search=None, limit=500, *, page=None):
         query = select(Shipment).options(selectinload(Shipment.lines)).where(Shipment.organization_id == self.org)
-        for column, value in ((Shipment.status, status), (Shipment.delivery_method, method), (Shipment.customer_id, customer_id)):
+        effective = func.coalesce(select(Trip.mode).where(Trip.id == Shipment.trip_id).scalar_subquery(), Shipment.delivery_method)
+        for column, value in ((Shipment.status, status), (effective, method), (Shipment.customer_id, customer_id)):
             if value:
                 query = query.where(column == value)
         if date_from:
@@ -97,19 +100,26 @@ class ShipmentService:
     def views(self, shipments, can, detail=False) -> list[dict]:
         names = user_names(self.db, self.org, [u for s in shipments for u in (s.created_by_user_id, s.dispatched_by_user_id, s.delivered_recorded_by_user_id)])
         returns_by = self._returns_of(shipments)
+        trips = TripService(self.db, self.tenant).summaries(shipments)
         tolerance = settings(self.db, self.org).weight_tolerance_pct if detail else None
         out = []
         for s in shipments:
             totals, returns = rules.totals(s.lines), returns_by[s.id]
             left = available(s, returns)
-            view = dict(created_by_name=names.get(s.created_by_user_id), dispatched_by_name=names.get(s.dispatched_by_user_id),
+            view = dict(delivery_method=rules.effective_method(s), other_weight_kg=s.other_weight_kg, trip=trips.get(s.id), created_by_name=names.get(s.created_by_user_id), dispatched_by_name=names.get(s.dispatched_by_user_id),
                         delivered_recorded_by_name=names.get(s.delivered_recorded_by_user_id),
                         quantities=[dict(unit=u, quantity=q) for u, q in totals["quantities"].items()], weight_total_kg=totals["weight_kg"],
-                        packaging_weight_kg=rules.packaging_weight(s.gross_weight_kg, totals["weight_kg"]),
-                        missing_details=rules.method_gaps(s) + rules.destination_gaps(s) if s.status == rules.DRAFT else [],
+                        packaging_weight_kg=s.packaging_weight_kg,
+                        missing_details=[],
                         open_returns=sum(1 for r in returns if r.status in R.OPEN),
-                        actions=rules.actions(s.status, s.delivery_method, lambda a: can(P.SHIPMENT_ACTIONS[a]), s.attempt,
+                        actions=rules.actions(s.status, rules.effective_method(s), lambda a: can(P.SHIPMENT_ACTIONS[a]), s.attempt,
                                               self._back_at_factory(returns), any(q > 0 for q in left.values())))
+            if s.status == rules.READY and not s.trip_id and can(P.TRIPS_MANAGE):
+                view["actions"].append("create_trip")
+            if s.status == rules.READY:
+                view["actions"] = [action for action in view["actions"] if action != "dispatch"]
+            if s.trip_id and s.status == rules.READY:
+                view["actions"] = [action for action in view["actions"] if action not in {"dispatch", "reopen", "cancel", "close"}]
             if detail:
                 back = taken_back(returns)
                 sources = self.fulfilment.sources({line.order_item_id for line in s.lines if line.order_item_id})
@@ -129,11 +139,10 @@ class ShipmentService:
         return self.customers.search(text)
 
     # ── writes ──────────────────────────────────────────────────────────────────────────────────
-    def _apply(self, shipment, values: dict, fields=HEADER):
-        if "gross_weight" in values:
-            shipment.gross_weight_kg = _kg(values["gross_weight"], values.get("gross_weight_unit", "kg"))
-        from app.core.interfaces.transport_directory import apply_transport
-        values = apply_transport(self.db, self.org, shipment, values)
+    def _apply(self, shipment, values: dict):
+        for name in ("packaging_weight", "other_weight"):
+            if name in values:
+                setattr(shipment, name + "_kg", _kg(values[name], values.get(name + "_unit", "kg")))
         site_cities = self._delivery_selection(shipment, values)
         if values.get("location_url"):
             from app.core.location_fields import https_location
@@ -154,24 +163,20 @@ class ShipmentService:
             raise ShippingError("LIST_VALUE_UNKNOWN", 400, field="delivery_city", value=values["delivery_city"])
         if values.get("customer_name") is not None:
             shipment.customer_name = values["customer_name"].strip()
-        for field in fields:
-            if field in values and field not in PHONES and not (field in ("notify_consignee", "delivery_method", "shipment_date") and values[field] is None):
+        for field in HEADER:
+            if field in values and not (field in ("notify_consignee", "shipment_date") and values[field] is None):
                 setattr(shipment, field, values[field])
-        for field in PHONES:
-            if field in values:
-                setattr(shipment, field, rules.normalize_phone(values[field]))
-        if shipment.delivery_method == rules.CARRIER:
-            shipment.driver_name = shipment.driver_phone = shipment.driver_id_no = None
-            shipment.driver_id = shipment.driver_affiliation = None
-        else:
-            shipment.carrier_name = shipment.tracking_no = shipment.carrier_id = None
+        if "consignee_phone" in values:
+            shipment.consignee_phone = rules.normalize_phone(values["consignee_phone"])
 
     def _write_lines(self, shipment, lines, can_override=False):
         previous = {line.id: line for line in shipment.lines}
         sources = self.fulfilment.sources({data.order_item_id for data in lines if data.order_item_id})
+        catalogue = products(self.db, self.org, {item.product_type for _, item in sources.values() if item.product_type})
         calculated = []
         seen = set()
         for number, data in enumerate(lines, 1):
+            automatic = None
             if data.id is not None and (data.id not in previous or data.id in seen):
                 raise ShippingError("LINE_NOT_FOUND", 400)
             seen.add(data.id)
@@ -186,7 +191,16 @@ class ShipmentService:
                     raise ShippingError("LINE_UNIT_MISMATCH", 400, line=number)
                 data.product_type, data.spec_json = item.product_type, item.properties
                 data.width_mm = data.thickness_mm = data.thickness_max_mm = None
-            calculated.append(rules.line_weight(data, previous.get(data.id)))
+                automatic = self._order_unit_weight(data, catalogue.get(item.product_type))
+            if automatic is not None:
+                data.unit_net_weight, data.weight_unit = automatic, "kg"
+            prior = previous.get(data.id)
+            if prior and prior.unit_weight_from_order and automatic is None:
+                data.unit_net_weight = None
+            if data.unit not in rules.WEIGHT_UNITS and data.unit_net_weight is not None:
+                data.unit_net_weight = _unit_kg(data.unit_net_weight, data.weight_unit)
+                data.weight_unit = "kg"
+            calculated.append((*rules.line_weight(data, prior), automatic is not None))
         self._describe_lines(lines, previous.values())
         for old in list(shipment.lines):
             if old.id in seen:
@@ -203,7 +217,7 @@ class ShipmentService:
             line.line_no = number
             for field in LINE_FIELDS:
                 setattr(line, field, getattr(data, field))
-            line.weight, line.weight_unit = calculated[number - 1]
+            line.weight, line.weight_unit, line.unit_weight_from_order = calculated[number - 1]
             if line.order_item_id:
                 order, _ = sources[line.order_item_id]
                 line.order_id, line.order_no = order.id, order.number
@@ -217,6 +231,20 @@ class ShipmentService:
             self.db.flush()
             self.fulfilment.check(shipment, {line.id: data.override_reason for line, data in zip(shipment.lines, lines)},
                                   can_override=True, enforce=False)
+
+    @staticmethod
+    def _order_unit_weight(data, product):
+        if data.unit in rules.WEIGHT_UNITS or not product:
+            return None
+        property = next((prop for prop in product.properties if prop.is_unit_weight), None)
+        value = (data.spec_json or {}).get(property.key) if property else None
+        try:
+            weight = Decimal(str(value))
+        except InvalidOperation:
+            return None
+        if not weight.is_finite() or weight < 0:
+            return None
+        return _unit_kg(weight, "ton" if property.unit == "t" else property.unit)
 
     def _describe_lines(self, lines, previous):
         """SHIP-PR1b: a line names a product from master data (its key) and that product's specification; its
@@ -296,13 +324,13 @@ class ShipmentService:
         if not values.get("customer_id") and not (values.get("customer_name") or "").strip():
             raise ShippingError("CUSTOMER_REQUIRED", 400)
         shipment = Shipment(organization_id=self.org, shipment_no=next_number(self.db, self.org), status=rules.DRAFT, attempt=1,
-                            delivery_method=data.delivery_method, shipment_date=data.shipment_date, customer_name="",
+                            shipment_date=data.shipment_date, customer_name="",
                             created_by_user_id=self.tenant.user_id)
         self._apply(shipment, values)
         self.db.add(shipment)
         self.db.flush()
         self._write_lines(shipment, data.lines, can_override)
-        rules.assert_gross(shipment.gross_weight_kg, rules.totals(shipment.lines)["weight_kg"])
+        self._compute_gross(shipment)
         record(self.db, shipment, "shipment.created", None, rules.DRAFT, self.tenant.user_id)
         self.db.commit()
         log_activity(self.db, self.org, self.tenant.user_id, "shipment.created", shipment.id, shipment.shipment_no)
@@ -324,21 +352,62 @@ class ShipmentService:
         self._apply(shipment, values)
         if data.lines is not None:
             self._write_lines(shipment, data.lines, can_override)
-        rules.assert_gross(shipment.gross_weight_kg, rules.totals(shipment.lines)["weight_kg"])
+        self._compute_gross(shipment)
         self.db.commit()
         return self._get(shipment.id)
+
+    @staticmethod
+    def _compute_gross(shipment):
+        if rules.effective_method(shipment) is None:
+            net = rules.totals(shipment.lines)["weight_kg"]
+            shipment.gross_weight_kg = (net or Decimal(0)) + (shipment.packaging_weight_kg or Decimal(0)) + (shipment.other_weight_kg or Decimal(0))
 
     def _move(self, shipment, to_status, event, reason=None, before=None):
         before = before or shipment.status
         shipment.status = to_status
         record(self.db, shipment, event, before, to_status, self.tenant.user_id, reason)
+        if before == rules.DISPATCHED and shipment.trip_id:
+            trips = TripService(self.db, self.tenant)
+            self.db.flush()
+            trips.complete(trips.get(shipment.trip_id, lock=True), automatic=True)
         self.db.commit()
         log_activity(self.db, self.org, self.tenant.user_id, event, shipment.id, shipment.shipment_no)
         return self._get(shipment.id)
 
+    def split_batches(self, order_id, plan):
+        from app.core.interfaces.customer_delivery import directory
+        from app.shipping.api.schemas import LineInput
+
+        order = self.fulfilment.order(order_id, lock=True)
+        customer_name = directory().customer_name(self.db, self.org, order.customer_id)
+        if customer_name is None:
+            raise ShippingError("CUSTOMER_NOT_FOUND", 404)
+        open_ids = {item["id"] for item in self.fulfilment.view(order)["items"] if item["status"] == "open"}
+        units = {item.id: item.unit for item in order.lines}
+        shipments = []
+        for batch in plan.batches:
+            ids = [line.order_item_id for line in batch.lines]
+            if len(set(ids)) != len(ids) or not set(ids) <= open_ids:
+                raise ShippingError("ORDER_ITEM_NOT_OPEN", 400)
+            shipment = Shipment(organization_id=self.org, shipment_no=next_number(self.db, self.org),
+                                status=rules.DRAFT, note_type="sale",
+                                shipment_date=batch.date, customer_id=order.customer_id, customer_name=customer_name,
+                                created_by_user_id=self.tenant.user_id)
+            self.db.add(shipment)
+            self.db.flush()
+            self._write_lines(shipment, [LineInput(order_item_id=line.order_item_id, quantity=line.quantity,
+                                                  unit=units[line.order_item_id]) for line in batch.lines])
+            self._compute_gross(shipment)
+            record(self.db, shipment, "shipment.created", None, rules.DRAFT, self.tenant.user_id)
+            shipments.append(dict(id=shipment.id, number=shipment.shipment_no))
+        self.db.commit()
+        return shipments
+
     def ready(self, shipment_id, reasons=None, *, can_override=False) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
         rules.assert_ready(shipment, len(shipment.lines))
+        if any(line.weight is None and line.unit not in rules.WEIGHT_UNITS for line in shipment.lines):
+            raise ShippingError("UNIT_NET_WEIGHT_REQUIRED", 400)
         self.fulfilment.check(shipment, reasons, can_override=can_override, require_link=True)
         shipment.ready_at = utc_now()
         return self._move(shipment, rules.READY, "shipment.ready")
@@ -368,31 +437,56 @@ class ShipmentService:
             raise ShippingError("QUICK_ORDER_INVALID", 400) from exc
         if order is None:
             raise ShippingError("CUSTOMER_NOT_FOUND", 404)
+        catalogue = products(self.db, self.org, {line.product_type for line in selected if line.product_type})
         for line, item in zip(selected, order.lines, strict=True):
             line.order_item_id, line.order_id, line.order_no = item.id, order.id, order.number
+            unit_weight = self._order_unit_weight(line, catalogue.get(line.product_type))
+            if unit_weight is not None:
+                line.unit_net_weight = unit_weight
+                line.weight_unit = "kg"
+                line.weight = (line.quantity * unit_weight).quantize(Decimal("0.001"))
+                line.unit_weight_from_order = True
+        self._compute_gross(shipment)
         return self._move(shipment, shipment.status, "shipment.quick_order", order.number)
 
     def reopen(self, shipment_id) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
+        if shipment.trip_id:
+            raise ShippingError("NOTE_IN_TRIP", 400)
         rules.assert_can_reopen(shipment.status, shipment.attempt)
         shipment.ready_at = None
         return self._move(shipment, rules.DRAFT, "shipment.reopened")
 
     def dispatch(self, shipment_id, data=None, *, can_override=False) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
-        rules.assert_can_dispatch(shipment.status, shipment.delivery_method)
-        self.fulfilment.check(shipment, data.overrides if data else None, can_override=can_override)
-        shipment.dispatched_at, shipment.dispatched_by_user_id = utc_now(), self.tenant.user_id
-        shipment.gate_weight_kg = _kg(data.gate_weight, data.gate_weight_unit) if data is not None else None
-        return self._move(shipment, rules.DISPATCHED, "shipment.dispatched")
+        if shipment.trip_id:
+            raise ShippingError("NOTE_IN_TRIP", 400)
+        stored_method = rules.effective_method(shipment)
+        mode = data.mode if data and data.mode else stored_method
+        rules.assert_can_dispatch(shipment.status, mode)
+        if not mode:
+            raise ShippingError("TRIP_REQUIRED", 400)
+        supplied = data.transport if data else None
+        transport = supplied.model_dump(exclude_unset=True) if supplied else {key: getattr(shipment, key) for key in TRANSPORT_FIELDS}
+        legacy = stored_method is not None and supplied is None
+        trips = TripService(self.db, self.tenant)
+        trip = trips.create(mode, shipment.shipment_date, transport, auto=legacy)
+        trips.add(trip, [shipment.id])
+        gate_weight = _kg(data.gate_weight, data.gate_weight_unit) if data else None
+        trips.depart(trip, gate_weight, data.overrides if data else None, can_override=can_override, auto=legacy,
+                     received_by=data.received_by_name if data else None)
+        self.db.commit()
+        log_activity(self.db, self.org, self.tenant.user_id, "shipment.dispatched", shipment.id, shipment.shipment_no)
+        return self._get(shipment.id)
 
     def deliver(self, shipment_id, data) -> Shipment:
         """Received in full, or in part: the refused part rides back with the driver as a delivery return."""
         shipment = self._get(shipment_id, lock=True)
-        rules.assert_can_deliver(shipment.status, shipment.delivery_method, data.received_by_name)
+        method = rules.effective_method(shipment)
+        rules.assert_can_deliver(shipment.status, method if not shipment.trip_id else rules.FACTORY_DELIVERY, data.received_by_name)
         if shipment.status == rules.READY:
             self.fulfilment.check(shipment)
-        refused = rules.split_delivery(shipment.lines, {item.line_id: item.delivered_quantity for item in data.lines}, shipment.delivery_method)
+        refused = rules.split_delivery(shipment.lines, {item.line_id: item.delivered_quantity for item in data.lines}, method)
         if refused:
             if not data.refusal_reason:
                 raise ShippingError("REFUSAL_REASON_REQUIRED", 400)
@@ -404,7 +498,7 @@ class ShipmentService:
         shipment.received_by_name, shipment.delivery_notes = data.received_by_name.strip(), data.delivery_notes
         shipment.received_weight_kg = _kg(data.received_weight, data.received_weight_unit)
         shipment.delivered_recorded_by_user_id = self.tenant.user_id
-        if shipment.delivery_method == rules.PICKUP:
+        if method == rules.PICKUP:
             shipment.dispatched_at = shipment.delivered_at  # collected at the gate: it left when it was received
         return self._move(shipment, rules.PARTIALLY_DELIVERED if refused else rules.DELIVERED,
                           "shipment.partially_delivered" if refused else "shipment.delivered")
@@ -422,11 +516,11 @@ class ShipmentService:
         """The same note sets out again (attempt n + 1), possibly with another driver, vehicle, carrier or date."""
         shipment = self._get(shipment_id, lock=True)
         rules.assert_can_reschedule(shipment.status, self._back_at_factory(self.returns.for_shipment(shipment.id)))
-        self._apply(shipment, data.model_dump(exclude_unset=True), TRANSPORT)
-        missing = rules.method_gaps(shipment)
-        if missing:
-            raise ShippingError("METHOD_DETAILS_REQUIRED", 400, fields=",".join(missing))
+        if data.shipment_date is not None:
+            shipment.shipment_date = data.shipment_date
         shipment.attempt += 1
+        shipment.current_trip = None
+        shipment.trip_id = None
         shipment.ready_at, shipment.dispatched_at, shipment.dispatched_by_user_id, shipment.gate_weight_kg = utc_now(), None, None, None
         return self._move(shipment, rules.READY, "shipment.rescheduled")
 
@@ -434,12 +528,16 @@ class ShipmentService:
         """Not delivered after all: the goods stay at the factory, the note is closed."""
         shipment = self._get(shipment_id, lock=True)
         rules.assert_can_close(shipment.status, shipment.attempt, self._back_at_factory(self.returns.for_shipment(shipment.id)), reason)
+        if shipment.trip_id and shipment.status == rules.READY:
+            raise ShippingError("NOTE_IN_TRIP", 400)  # still loaded on a planned trip: remove it from the trip first
         shipment.close_reason = reason.strip()
         return self._move(shipment, rules.NOT_DELIVERED, "shipment.closed", shipment.close_reason)
 
     def cancel(self, shipment_id, reason) -> Shipment:
         shipment = self._get(shipment_id, lock=True)
         rules.assert_can_cancel(shipment.status, reason, shipment.attempt)
+        if shipment.trip_id:
+            raise ShippingError("NOTE_IN_TRIP", 400)
         shipment.cancel_reason = reason.strip()
         return self._move(shipment, rules.CANCELLED, "shipment.cancelled", reason.strip())
 

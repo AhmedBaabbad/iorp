@@ -35,6 +35,6 @@ def _steps(db, tenant, shipment_id=None, return_id=None):
     out = []
     for e in db.scalars(query):
         group, step = e.event_type.split('.', 1)
-        out.append(dict(at=e.occurred_at, label=f"shipping.events.{step if group == 'shipment' else f'return_{step}'}",
+        out.append(dict(at=e.occurred_at, label=f"shipping.events.{step if group == 'shipment' else f'{group}_{step}'}",
                         values={'number': (e.payload or {}).get('return_no') or ''}, actor_id=e.actor_user_id, reason=e.reason))
     return out

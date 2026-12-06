@@ -39,8 +39,7 @@ export type DeliverBody = {
   lines?: { line_id: string; delivered_quantity: string }[]; refusal_reason?: DeliveryReason | null; refusal_details?: string | null;
   received_weight?: string | null; received_weight_unit?: string;
 };
-export type RescheduleBody = Partial<Pick<ShipmentInput, "delivery_method" | "shipment_date" | "driver_name" | "driver_phone" | "driver_id_no"
-  | "vehicle_plate" | "vehicle_type" | "carrier_name" | "tracking_no">>;
+export type RescheduleBody = {shipment_date: string};
 const step = <B,>(id: string, name: string, body?: B) => apiClient<Shipment>(`${PATH}/${id}/${name}`, { method: "POST", body });
 export const readyShipment = (id: string, overrides?: Record<string, string>) => step(id, "ready", overrides ? {overrides} : undefined);
 export const reopenShipment = (id: string) => step(id, "reopen");
@@ -98,4 +97,5 @@ async function save(path: string, fallback: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export const downloadDeliveryNote = (id: string, lang: "ar" | "en") => save(`${PATH}/${id}/document.pdf?lang=${lang}`, `delivery-note-${lang}.pdf`);
+export const downloadTripManifest = (id: string, lang: "ar" | "en") => save(`/shipping/trips/${id}/manifest.pdf?lang=${lang}`, `trip-manifest-${lang}.pdf`);
 export const downloadReturnNote = (id: string, lang: "ar" | "en") => save(`${RETURNS}/${id}/document.pdf?lang=${lang}`, `return-note-${lang}.pdf`);

@@ -408,7 +408,11 @@
       "reports:quality:defects_analysis": "تحليل العيوب",
       "reports:quality:corrective_actions": "تقرير متابعة الإجراءات التصحيحية",
       "shipping:policies:manage": "إدارة سياسات الشحن",
-      "shipping:fulfilment:override": "تجاوز سماحية تنفيذ الشحن"
+      "shipping:fulfilment:override": "تجاوز سماحية تنفيذ الشحن",
+      "shipping:trips:read": "عرض الرحلات",
+      "shipping:trips:manage": "إدارة الرحلات",
+      "shipping:trips:dispatch": "إرسال الرحلات",
+      "shipping:trips:complete": "إكمال الرحلات"
     },
     "permissionDescription": {
       "foundation:organization:read": "يعرض ملف المنظمة وبياناتها الأساسية.",
@@ -656,7 +660,11 @@
       "reports:quality:defects_analysis": "يطبع تحليل العيوب وتكرارها.",
       "reports:quality:corrective_actions": "يطبع حالة الإجراءات التصحيحية ومواعيدها.",
       "shipping:policies:manage": "يعدّل اشتراط أمر البيع وسماحيات الشحن وإتاحة الطلب السريع.",
-      "shipping:fulfilment:override": "يعتمد الكميات الزائدة ويغلق أو يعيد فتح بنود أوامر البيع التي تُنفّذ بنقص."
+      "shipping:fulfilment:override": "يعتمد الكميات الزائدة ويغلق أو يعيد فتح بنود أوامر البيع التي تُنفّذ بنقص.",
+      "shipping:trips:read": "يعرض الرحلات ومحطات التسليم وبيانات التحميل.",
+      "shipping:trips:manage": "ينشئ الرحلات ويعدّل المحطات والإشعارات ويلغي الرحلات.",
+      "shipping:trips:dispatch": "يسجّل مغادرة الرحلة وإرسال إشعاراتها.",
+      "shipping:trips:complete": "يكمل الرحلة بعد تسجيل نتائج التسليم."
     },
     "UsersStatus": {
       "active": "نشط",
@@ -1274,7 +1282,8 @@
     "deliveryMethod": {
       "factory_delivery": "توصيل بسيارة المصنع",
       "pickup": "استلام من المصنع",
-      "carrier": "شركة شحن"
+      "carrier": "شركة شحن",
+      "customer_pickup": "استلام العميل"
     },
     "AttachmentsKinds": {
       "proof_of_delivery": "إشعار التسليم الموقّع",
@@ -1350,6 +1359,12 @@
       "rejected": "مرفوض",
       "requested": "قيد الاعتماد",
       "returned": "رُدّت للمصنع"
+    },
+    "tripStatus": {
+      "planning": "جاهزة للنقل",
+      "departed": "خرجت من المصنع",
+      "completed": "تم التسليم",
+      "cancelled": "ملغاة"
     }
   }
 }

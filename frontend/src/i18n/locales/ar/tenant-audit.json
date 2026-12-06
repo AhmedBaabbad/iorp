@@ -62,7 +62,15 @@
     "user.email_change_requested": "طلب تغيير بريد الدخول",
     "user.email_changed": "تغيير بريد الدخول",
     "user.auto_lock_cleared": "إزالة القفل التلقائي",
-    "user.deleted_permanently": "حذف مستخدم نهائيًا"
+    "user.deleted_permanently": "حذف مستخدم نهائيًا",
+    "shipping_trip.created": "إنشاء الرحلة",
+    "shipping_trip.updated": "تعديل النقل",
+    "shipping_trip.notes_added": "إضافة إشعارات",
+    "shipping_trip.notes_removed": "إزالة إشعار",
+    "shipping_trip.reordered": "إعادة ترتيب المحطات",
+    "shipping_trip.departed": "مغادرة الرحلة",
+    "shipping_trip.completed": "إكمال الرحلة",
+    "shipping_trip.cancelled": "إلغاء الرحلة"
   },
   "entities": {
     "user": "مستخدم",
@@ -79,6 +87,7 @@
     "sales_order_item": "بند أمر البيع",
     "commercial_customer_contacts": "جهة اتصال عميل",
     "commercial_customer_sites": "موقع تسليم عميل",
-    "procurement_supplier_contacts": "جهة اتصال مورد"
+    "procurement_supplier_contacts": "جهة اتصال مورد",
+    "shipping_trip": "الرحلة"
   }
 }

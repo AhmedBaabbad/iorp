@@ -22,7 +22,7 @@ from app.shipping.infrastructure.models import Shipment, ShipmentReturn
 
 KEY = "shipping.delivery_note"
 METHODS = {rules.PICKUP: ("استلام من المصنع", "Collection at the factory"), rules.FACTORY_DELIVERY: ("توصيل بسيارة المصنع", "Factory delivery"),
-           rules.CARRIER: ("شركة شحن", "Carrier")}
+           rules.CARRIER: ("شركة شحن", "Carrier"), rules.CUSTOMER_PICKUP: ("استلام العميل", "Customer pickup")}
 
 
 class DeliveryNoteParams(CommonParams):
@@ -62,6 +62,7 @@ def _other_spec(line, catalog, lang):
 
 def build(db, tenant, params, selected) -> ReportData:
     from app.shipping.application.fulfilment import Fulfilment
+    from app.shipping.application.trip_service import TripService
 
     ar = params.lang == "ar"
     tr = lambda a, e: a if ar else e  # noqa: E731
@@ -76,38 +77,42 @@ def build(db, tenant, params, selected) -> ReportData:
     party = [(tr("العميل", "Customer"), s.customer_name), (tr("مرجع العميل / أمر الشراء", "Customer reference / PO"), s.customer_reference or "—"),
              (tr("المستلم", "Recipient"), s.consignee_name or s.customer_name), (tr("جوال المستلم", "Recipient phone"), s.consignee_phone or "—"),
              (tr("المدينة", "City"), list_names(db, tenant.organization_id, "city", [s.delivery_city], params.lang).get(s.delivery_city) or "—"), (tr("عنوان التسليم", "Delivery address"), s.delivery_address or "—")]
-    if s.delivery_method == rules.CARRIER:
-        transport = [(tr("شركة الشحن", "Carrier"), s.carrier_name or "—"), (tr("رقم البوليصة / التتبع", "Waybill / tracking no."), s.tracking_no or "—")]
+    method = rules.effective_method(s)
+    transport_row = s.current_trip if s.current_trip and s.current_trip.status == "planning" else s
+    if method == rules.CARRIER:
+        transport = [(tr("شركة الشحن", "Carrier"), transport_row.carrier_name or "—"), (tr("رقم البوليصة / التتبع", "Waybill / tracking no."), transport_row.tracking_no or "—")]
     else:
-        who = tr("المستلم من المصنع", "Collected by") if s.delivery_method == rules.PICKUP else tr("السائق", "Driver")
-        transport = [(who, s.driver_name or "—"), (tr("الجوال", "Phone"), s.driver_phone or "—"),
-                     (tr("رقم اللوحة", "Vehicle plate"), s.vehicle_plate or "—"), (tr("نوع المركبة", "Vehicle type"), list_names(db, tenant.organization_id, "vehicle_type", [s.vehicle_type], params.lang).get(s.vehicle_type) or "—")]
-        if s.delivery_method == rules.PICKUP:
-            transport.append((tr("رقم الهوية / الإقامة", "ID / Iqama no."), s.driver_id_no or "—"))
+        who = tr("المستلم من المصنع", "Collected by") if method in (rules.PICKUP, rules.CUSTOMER_PICKUP) else tr("السائق", "Driver")
+        transport = [(who, transport_row.driver_name or "—"), (tr("الجوال", "Phone"), transport_row.driver_phone or "—"),
+                     (tr("رقم اللوحة", "Vehicle plate"), transport_row.vehicle_plate or "—"), (tr("نوع المركبة", "Vehicle type"), list_names(db, tenant.organization_id, "vehicle_type", [s.vehicle_type], params.lang).get(s.vehicle_type) or "—")]
+        if method in (rules.PICKUP, rules.CUSTOMER_PICKUP):
+            transport.append((tr("رقم الهوية / الإقامة", "ID / Iqama no."), transport_row.driver_id_no or "—"))
         transport.append((tr("صفة السائق", "Driver affiliation"), tr("داخلي", "Internal") if s.driver_affiliation=="internal" else tr("خارجي", "External") if s.driver_affiliation=="external" else tr("غير محدد — سجل قديم", "Unclassified — legacy record")))
-    transport.append((tr("وقت الخروج", "Dispatched"), moment(s.dispatched_at) or "—"))
+    transport.append((tr("وقت الخروج", "Left the factory"), moment(s.dispatched_at) or "—"))
     totals = rules.totals(s.lines)
     labels = json.loads((Path(__file__).parent / 'locales' / params.lang / 'shipping.json').read_text(encoding='utf-8'))
     unit = lambda code: unit_label(code, params.lang)  # noqa: E731
     weight = lambda value, code: dict(number=_num(value), unit=unit(code)) if value is not None else None  # noqa: E731
     from app.core.interfaces.product_catalog import products
     catalog = products(db, tenant.organization_id, [line.product_type for line in s.lines if line.product_type])
-    batches = {row["order_id"]: row["batch"] for row in Fulfilment(db, tenant).batches(s)}
+    batches = {row["order_id"]: row for row in Fulfilment(db, tenant).batches(s)}
+    trip = TripService(db, tenant).summaries([s]).get(s.id)
     lines = [dict(no=line.line_no, description=_product_name(line, catalog, params.lang), spec=_other_spec(line, catalog, params.lang), width=_num(line.width_mm) or "—", thickness=format_spec_value(thickness_value(line.thickness_mm, line.thickness_max_mm)) or "—",
                   quantity=_num(line.quantity), unit=unit(line.unit), weight=weight(line.weight, line.weight_unit),
                   unit_net_weight=weight(line.unit_net_weight, line.weight_unit), legacy_production_order=line.production_order_no,
-                  order_no=line.order_no, batch=batches.get(line.order_id),
+                  order_no=line.order_no, batch=batches.get(line.order_id, {}).get("batch"),
+                  batch_total=batches.get(line.order_id, {}).get("total"),
                   delivered=_num(line.delivered_quantity) if s.status == rules.PARTIALLY_DELIVERED else None) for line in s.lines]
     returns = db.scalars(select(ShipmentReturn.return_no).where(ShipmentReturn.organization_id == tenant.organization_id,
                                                                 ShipmentReturn.shipment_id == s.id).order_by(ShipmentReturn.created_at)).all()
     document = dict(
-        number=s.shipment_no, date=s.shipment_date.strftime("%d / %m / %Y"), method=METHODS[s.delivery_method][0 if ar else 1],
-        party=party, transport=transport, lines=lines, notes=s.notes, status=s.status,
+        number=s.shipment_no, date=s.shipment_date.strftime("%d / %m / %Y"), method=METHODS.get(method, ("", ""))[0 if ar else 1],
+        party=party, transport=transport, lines=lines, notes=s.notes, status=s.status, trip=trip,
         quantities=" · ".join(f"{_num(q)} {unit(u)}" for u, q in totals["quantities"].items()),
         weight=weight(totals["weight_kg"], "kg"),
         labels=labels, gross_weight=weight(s.gross_weight_kg, 'kg') if s.gross_weight_kg is not None else None,
-        packaging_weight=weight(rules.packaging_weight(s.gross_weight_kg, totals['weight_kg']), 'kg'),
-        prepared_by=names.get(s.created_by_user_id) or "", driver=s.driver_name if s.delivery_method != rules.CARRIER else s.carrier_name,
+        packaging_weight=weight(s.packaging_weight_kg, 'kg'), other_weight=weight(s.other_weight_kg, 'kg'),
+        prepared_by=names.get(s.created_by_user_id) or "", driver=s.driver_name if method != rules.CARRIER else s.carrier_name,
         received_by=s.received_by_name, received_at=moment(s.delivered_at), cancel_reason=s.cancel_reason, close_reason=s.close_reason,
         attempt=s.attempt, returns=" · ".join(returns))
     return ReportData(sections=[], orientation="portrait", subject=s.shipment_no, document=document)

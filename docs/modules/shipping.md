@@ -20,18 +20,18 @@ lifecycle from preparation to receipt. All data is organization-scoped through `
 - Activity logging goes through the core interface (`get_registered_activity_logger`).
 - Uploaded files are saved by the core storage (`app/core/storage.py`, `save_attachment`): images and PDFs recognised by
   their content, 10 MB at most, under the organization's folder. Generated documents are never stored.
-- Composition root (`app/main.py`): the two routers at `/api/v1/shipping` and the two document registrations.
+- Composition root (`app/main.py`) registers the shipping routers and report definitions, including trips and their manifest.
 
 ## Shipment (`shipping_shipments`)
 
 | Group | Fields |
 |-------|--------|
-| Identity | `shipment_no` (`<prefix>YYYY-NNNN`, locked counter per year), `status`, `delivery_method`, `shipment_date` |
+| Identity | `shipment_no` (`<prefix>YYYY-NNNN`, locked counter per year), `status`, `shipment_date`, `trip_id`; `delivery_method` stores only the legacy method |
 | Customer | `customer_id` (registered, optional), `customer_name` (always required, copied), `customer_reference` (PO) |
 | Recipient | `consignee_name`, `consignee_phone` (international form), `consignee_email`, `notify_consignee`, address, city, location link |
-| Transport | `driver_name`, `driver_phone`, `driver_id_no`, `vehicle_plate`, `vehicle_type` — or `carrier_name`, `tracking_no` |
+| Transport snapshot | `driver_name`, `driver_phone`, `driver_id_no`, `vehicle_plate`, `vehicle_type` — or `carrier_name`, `tracking_no` |
 | Lifecycle | `attempt`, `ready_at`, `dispatched_at/by`, `delivered_at`, `received_by_name`, `delivery_notes`, `failed_at`, `cancel_reason`, `close_reason` |
-| Weights | `gate_weight_kg` (factory weighbridge, at dispatch), `received_weight_kg` (customer's, at delivery) |
+| Weights | `packaging_weight_kg`, `other_weight_kg`, computed `gross_weight_kg`, `received_weight_kg` and legacy `gate_weight_kg` |
 
 **Customer:** a registered customer, or an unregistered one named by hand. A customer is always named (`CUSTOMER_REQUIRED`).
 Nothing else of the customer is copied: its own phone, email, city and country never fill the shipment (SHIP-PR1).
@@ -42,8 +42,7 @@ Nothing else of the customer is copied: its own phone, email, city and country n
   never changes the saved record (the form shows "edited for this shipment only" with *restore saved*).
 - A new customer brings its **default** site and contact (Commercial marks them); without a default the previous
   customer's recipient and destination are cleared. A site's own contact is used only when no receiver was chosen.
-- An unregistered customer has no saved records. A **pickup** keeps a *declared destination* too (SHIP-PR1b): where the
-  goods are going, for accounts. Its city is needed before "ready"; its address is optional.
+- An unregistered customer has no saved records. A pickup note may still record its destination for accounts.
 - "+ new" in the form saves a contact or site under the customer through `CustomerDelivery.add`
   (`POST /shipping/directory/customers/{customer_id}/{contacts|sites}`, shipment create/update permission): Commercial
   validates it and records it in the customer's history; it is never made the default from there.
@@ -53,35 +52,27 @@ Nothing else of the customer is copied: its own phone, email, city and country n
 anything else is refused (`PHONE_INVALID`). A malformed phone on a saved contact is simply not copied.
 
 **The form and the detail page (SHIP-PR1b)** are one page of independent, numbered boxes (no tabs): shipment, customer,
-recipient and destination side by side on a wide screen, transport, lines with their weights, notes. A box heading says what
-it still needs: "needed to save" or "needed before ready". Transport fields from a saved driver, vehicle or carrier stay
-bound to that record (change the record or choose another); every locked value has one look. The detail page shows its
-history on request.
+recipient and destination side by side on a wide screen, lines with their weights, and notes. The detail page shows the
+trip and read-only transport, with history on request. Trip transport fields from a saved record stay bound to that record.
 
 **A driver's vehicles (SHIP-PR1b, `shipping_driver_vehicles`)**: a driver (internal or external) drives several vehicles,
 one of them his default (`default_vehicle_id`). Choosing a driver fills the plate and vehicle type at once from his default
-vehicle; with several vehicles the form lists them, and "another vehicle…" opens the whole directory. A vehicle chosen
-that is not his can be linked to him from the shipment (`POST /shipping/directory/drivers/{id}/vehicles/{vehicle_id}`,
+vehicle; with several vehicles the trip dialog lists them, and "another vehicle…" opens the whole directory. A vehicle chosen
+that is not his can be linked to him from the trip (`POST /shipping/directory/drivers/{id}/vehicles/{vehicle_id}`,
 directory write or shipment/receipt create/update). The directory edits the list (`vehicle_ids`); the quick driver dialog
 takes his plate (`vehicle_plate`: an existing plate is linked, a new one is added with the typed vehicle type). Vehicle
 options carry `plate` and `vehicle_type`; driver options carry `vehicles`.
 
-**Delivery methods** (`domain/rules.py`):
-
-| Method | Needed before "ready" | Lifecycle |
-|--------|----------------------|-----------|
-| `factory_delivery` | driver name, vehicle plate, destination (city + address or map link) | ready → dispatched → delivered |
-| `carrier` | carrier name, destination (city + address or map link) | ready → dispatched → delivered |
-| `pickup` | collector name, vehicle plate, destination city | ready → delivered (collected at the factory) |
+The shipment uses its trip's transport mode. See [Truck trips and delivery batches](#truck-trips-and-delivery-batches) for mode requirements.
 
 ```
-draft ─ready→ ready ─dispatch→ dispatched ─deliver(received by)→ delivered
+draft ─ready→ ready ─trip departure→ dispatched ─deliver(received by)→ delivered
                                            ─deliver(part refused)→ partially_delivered   + delivery return
                                            ─fail(reason)→ returned                        + delivery return (whole load)
-                                 returned ─reschedule→ ready  (same number, attempt + 1, transport may change)
+                                 returned ─reschedule→ ready  (same number, attempt + 1, new trip)
                                  returned ─close(reason)→ not_delivered
               ready ─reopen→ draft                   (first attempt only)
-              ready ─deliver→ delivered              (pickup)
+              ready ─pickup trip departure→ dispatched → delivered
 draft / ready ─cancel(reason)→ cancelled             (first attempt only)
 ```
 
@@ -91,7 +82,7 @@ Only a draft is edited. Once the goods have left, the note's lines are frozen: a
 factory (`RETURN_NOT_RECEIVED`). A pickup is never received in part (`PARTIAL_NOT_FOR_PICKUP`). Delivered, partially
 delivered, not delivered and cancelled are final.
 
-**Weights:** the received weight is checked against the gate weight (else the lines' total) with the organization's
+**Weights:** the received weight is checked against the note's gross or its legacy gate weight with the organization's
 tolerance (`weight_check`: reference, received, difference in kg and %, within tolerance or not).
 
 ## Lines (`shipping_shipment_lines`)
@@ -110,8 +101,8 @@ Kept simple on purpose (SHIP-003). Each line has:
 - **Quantity** (> 0) and its **unit** — a code from the shared units catalogue (`app/core/units.py`, mirrored by
   `src/lib/units.ts`, labelled in `common.units`): count, packaging, weight, length, area/volume and time. Anything else is
   refused (422). Documents print the label in their language.
-- **One full weight** (`weight`) with its own unit — gram, kilogram, ton, pound or ounce (`weight_unit`, default kg).
-  There are no packages or per-line notes. No prices: a delivery note is not an invoice.
+- **Line net weight** (`weight`) is computed in kg for new writes. Legacy line weights keep their recorded unit.
+  A sales-order unit-weight property can supply the unit weight, as described in the trip weights section.
 - **Sales order** (PR2): a sale shipment line may link to one confirmed or converted sales order item.
   Each linked order belongs to the shipment customer. Shipping copies the item's product, specification and unit.
   The quantity remains editable. The production-order input and lookup were removed. Existing production-order snapshots
@@ -247,10 +238,10 @@ or attachments exist).
 | POST | `/orders/{order_id}/items/{item_id}/close-short` or `/reopen` | fulfilment:override |
 | GET / PUT | `/policies` | shipment permissions / policies:manage |
 | POST | `/shipments/{shipment_id}/quick-order` | shipment update and commercial order create and confirm |
-| POST | `/shipments/{id}/dispatch` (`gate_weight`, `gate_weight_unit`) | shipments:dispatch |
+| POST | `/shipments/{id}/dispatch` (`mode`, `transport`, `gate_weight`, `gate_weight_unit`) | shipments:dispatch |
 | POST | `/shipments/{id}/deliver` (`received_by_name`, `delivery_notes`, `lines[{line_id, delivered_quantity}]`, `refusal_reason`, `refusal_details`, `received_weight`, `received_weight_unit`) | shipments:deliver |
 | POST | `/shipments/{id}/fail` (`reason`, `details`) | shipments:deliver |
-| POST | `/shipments/{id}/reschedule` (transport and date, optional) | shipments:update |
+| POST | `/shipments/{id}/reschedule` (shipment date, optional) | shipments:update |
 | POST | `/shipments/{id}/close`, `/cancel` (`reason`) | shipments:cancel |
 | GET | `/shipments/{id}/document.pdf?lang=ar|en` | shipments:read |
 | POST / GET / DELETE | `/shipments/{id}/attachments[/{attachment_id}]` (multipart `file`, `kind`) | shipments:deliver / read / deliver |
@@ -264,6 +255,68 @@ or attachments exist).
 
 Frontend: `/shipments` (list, settings), `/shipments/{id}` (detail with the outcome dialogs, weights, returns, attachments),
 `/shipment-returns` (list), `/shipment-returns/new?shipment=<id>` (customer return), `/shipment-returns/{id}` (detail).
+
+## Truck trips and delivery batches
+
+A batch is one delivery note for one customer. A trip is one truck departure that carries one or more ready notes.
+A stop groups notes for the same customer at the same destination, and its position is the delivery order.
+An order can have notes on several trips. A shared trip has at least two distinct registered customer IDs or
+normalized names for unregistered customers. The trip list, detail and order summaries compute this from the stops.
+
+New notes have no delivery method or transport of their own. Choose **Create a trip for this note** on a ready
+note or add the note to an existing planning trip. Any ready, unassigned note can join any trip mode. While the
+note has a trip, its method is the trip's mode. Older notes without a trip retain their stored method and
+transport, including the previous collection and delivery flows.
+
+| Trip mode | Transport and departure |
+|-----------|-------------------------|
+| Factory delivery | Provide the factory driver and vehicle plate. Each note must have a delivery address or map link at departure. |
+| Carrier | Provide the carrier and tracking number. Each note must have a delivery address or map link at departure. |
+| Customer pickup | Provide the collector's driver name and vehicle plate. Phone and identification are optional. The recipient defaults to the driver. Departure delivers all notes and completes the trip in one transaction. |
+
+| Record | Status code | English | العربية |
+|--------|-------------|---------|---------|
+| Note | `ready` | Ready for loading | جاهزة للتحميل |
+| Note | `dispatched` | Left the factory | خرجت من المصنع |
+| Trip | `planning` | Ready for transport | جاهزة للنقل |
+| Trip | `departed` | Left the factory | خرجت من المصنع |
+| Trip | `completed` | Delivered | تم التسليم |
+| Trip | `cancelled` | Cancelled | ملغاة |
+
+A planner can change the date and transport, add or remove ready notes, and reorder stops. Cancelling a
+planning trip frees its notes. One note can be assigned to one non-cancelled trip per delivery attempt.
+Departure copies transport onto the notes as a snapshot, checks the quantity tolerance across the load,
+and records a common departure time. For factory and carrier trips, recording the last delivery outcome
+completes the trip. Partial delivery, return, and closure without delivery on a current attempt show
+**With exceptions**. A returned note needs a new trip for the next attempt.
+
+The dispatch endpoint remains available for integrations. It creates and departs a one-note trip using
+the legacy note's transport or an explicitly supplied trip mode and transport. The application uses
+planning trips and leaves departure to the trip page.
+
+**Weights.** Weighed quantities convert directly to kilograms. For a linked count-based line, configure a single
+numeric product property as **Weight of one unit** in grams, kilograms, or tonnes. A scalar value on the sales
+order item supplies the unit's net weight. When the order has no usable value, enter the unit weight before
+marking the note ready. The line net is the quantity times that unit weight. The note gross is its net
+plus optional packaging and other weight. Blank additions count as zero. Existing notes retain their stored
+gross. Enter the gate weight on the trip in kilograms or tonnes. The weight check compares it with the
+sum of the notes' gross weights, using a note's net where its historic gross is empty.
+
+The batch numerator is the PR2 rank among dispatched notes for that order. Draft and ready notes show as planned.
+The denominator counts the order's distinct linked non-cancelled notes. The order summary counts distinct trips
+and the subset that serve more than one customer. A shipment view exposes its trip and its stop position without
+listing the other customers.
+
+From a sales order with open items, **Split into batches** previews dates and quantities before creating linked sale
+drafts. The preview allocates each item's remaining quantity in thousandths and puts the remainder on the last batch.
+Quantity-based drafts that require unit net weights can have those entered before being marked ready.
+
+The trip manifest renders in Arabic or English, with transport, destinations, recipients, notes, batch positions,
+product specifications, quantities, weights and receiver signatures. Loading order reverses delivery order.
+
+The trip permissions are `shipping:trips:read`, `shipping:trips:manage`, `shipping:trips:dispatch` and
+`shipping:trips:complete`. A manifest requires trip read permission. Splitting an order requires shipment create
+permission. The trip page uses the existing shipment permissions for individual delivery outcomes.
 
 ## Next phases
 

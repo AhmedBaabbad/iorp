@@ -76,6 +76,7 @@ RESOURCE_NAMES = {
     "suppliers": ("Suppliers", "الموردين"), "materials": ("Materials", "المواد"),
     "receipts": ("Goods Receipts", "استلام المواد"), "purchase_orders": ("Purchase Orders", "أوامر الشراء"),
     "shipments": ("Shipments", "الشحنات"), "returns": ("Returns", "المرتجعات"), "settings": ("Settings", "الإعدادات"),
+    "trips": ("Trips", "الرحلات"),
     "policies": ("Policies", "السياسات"), "fulfilment": ("Fulfilment", "التنفيذ"),
     "members": ("Employees", "الموظفون"),
     "products": ("Products", "المنتجات"), "lists": ("Reference Lists", "القوائم المرجعية"),

@@ -45,6 +45,8 @@ def assert_template(properties) -> None:
     """Keys unique and well-formed; a choice has options with unique values and both labels; a number may carry a unit."""
     if len(properties) > MAX_PROPERTIES:
         raise MasterDataError("TOO_MANY_PROPERTIES", 400, limit=MAX_PROPERTIES)
+    if sum(bool(getattr(prop, 'is_unit_weight', False)) for prop in properties) > 1:
+        raise MasterDataError('PRODUCT_UNIT_WEIGHT_DUPLICATE', 400)
     seen = set()
     for number, prop in enumerate(properties, 1):
         assert_key(prop.key, "PROPERTY_KEY_INVALID")
@@ -63,6 +65,8 @@ def assert_template(properties) -> None:
             raise MasterDataError("OPTIONS_ONLY_FOR_CHOICE", 400, key=prop.key)
         if getattr(prop, "allows_range", False) and prop.kind != "number":
             raise MasterDataError("RANGE_ONLY_FOR_NUMBER", 400, key=prop.key)
+        if getattr(prop, "is_unit_weight", False) and (prop.kind != "number" or prop.unit not in {"g", "kg", "t", "ton"}):
+            raise MasterDataError("PRODUCT_UNIT_WEIGHT_INVALID", 400, key=prop.key)
         if prop.unit and prop.kind != "number":
             raise MasterDataError("UNIT_ONLY_FOR_NUMBER", 400, key=prop.key)
 

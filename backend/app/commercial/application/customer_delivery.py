@@ -6,6 +6,11 @@ from app.core.location_fields import city_text
 
 
 class CustomerDeliveryProvider:
+    def customer_name(self, db, org, customer_id):
+        from app.commercial.infrastructure.models import Customer
+
+        return db.scalar(select(Customer.name).where(Customer.organization_id == org, Customer.id == customer_id))
+
     def query(self,org,customer_id,kind):
         if kind not in ('contacts','sites'):raise HTTPException(404,'DIRECTORY_UNKNOWN')
         m=CustomerContact if kind=='contacts' else CustomerSite

@@ -89,7 +89,8 @@ describe("products", () => {
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(
       o?.method === "POST" ? { value: "اشرطة تربيط ", key: "pp_strap", changed: { commercial: 2, production: 1 } }
         : path === "/masterdata/products/legacy" ? [{ value: "اشرطة تربيط ", uses: { commercial: 2, production: 1 }, total: 3, suggested_key: "" }]
-          : [strap]));
+          : path.startsWith("/masterdata/products?") ? {items: [strap], page: 1, page_size: 50, total: 1, pages: 1}
+            : [strap]));
     ui(<ProductsList />, "ar");
     const panel = await screen.findByRole("region", { name: "أنواع منتجات كُتبت قبل القائمة" });
     expect(within(panel).getByText("المبيعات: 2 · الإنتاج: 1")).toBeTruthy();

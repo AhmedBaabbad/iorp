@@ -102,9 +102,10 @@ class Fulfilment:
         rows_by_order = self._rows_by_order(order_numbers)
         result = []
         for order_id, number in order_numbers.items():
-            batch = self._batches(rows_by_order[order_id]).get(shipment.id)
-            if batch is not None:
-                result.append(dict(order_id=order_id, order_no=number, batch=batch))
+            rows = rows_by_order[order_id]
+            total = len({note.id for note, _ in rows})
+            if total and shipment.status in PLANNED | LEFT:
+                result.append(dict(order_id=order_id, order_no=number, batch=self._batches(rows).get(shipment.id), total=total))
         return result
 
     def _closures(self, item_ids):
@@ -137,8 +138,16 @@ class Fulfilment:
             items.append(dict(id=item.id, line_no=item.line_no, product_type=item.product_type, spec_json=item.properties,
                               unit=item.unit, ordered=str(item.quantity), planned=str(planned[item.id]), shipped=str(shipped[item.id]),
                               remaining=str(remaining), status=status, closure_reason=closure.reason if closure else None))
-        shipments = list({s.id: dict(id=s.id, number=s.shipment_no, status=s.status, batch=batches.get(s.id)) for s, _ in rows}.values())
-        return dict(id=order.id, number=order.number, items=items, shipments=shipments)
+        from .trip_service import TripService
+
+        notes = {s.id: s for s, _ in rows}
+        trip_service = TripService(self.db, self.tenant)
+        trips = trip_service.summaries(notes.values())
+        trip_count, shared_trip_count = trip_service.order_trip_counts(notes)
+        shipments = [dict(id=s.id, number=s.shipment_no, status=s.status, batch=batches.get(s.id),
+                          total=len(notes), trip=trips.get(s.id)) for s in notes.values()]
+        return dict(id=order.id, number=order.number, items=items, shipments=shipments,
+                    batch_count=len(notes), trip_count=trip_count, shared_trip_count=shared_trip_count)
 
     def view(self, order):
         return self.views([order])[0]

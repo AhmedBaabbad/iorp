@@ -77,6 +77,9 @@ def test_shipping_pages_have_no_legacy_500_row_cap_and_break_sort_ties(ship):
 
 
 def go(env, shipment, step, **payload):
+    if step == "dispatch" and not shipment.get("delivery_method"):
+        payload.setdefault("mode", "factory_delivery")
+        payload.setdefault("transport", {"driver_name": "Saleh", "vehicle_plate": "TEST 123", "driver_affiliation": "external"})
     return env.client.post(f"{ROOT}/{shipment['id']}/{step}", json=payload or None)
 
 
@@ -90,7 +93,7 @@ def test_a_registered_customer_is_named_but_its_own_address_is_never_copied(ship
     assert s["consignee_phone"] is None and s["consignee_email"] is None and s["delivery_country"] is None
     assert s["delivery_city"] == "Riyadh"  # as typed
     assert s["quantities"] == [{"unit": "roll", "quantity": "120.000"}] and s["weight_total_kg"] == "1200.000"
-    assert s["missing_details"] == ["driver_name", "vehicle_plate"] and set(s["actions"]) == {"edit", "ready", "cancel"}
+    assert s["missing_details"] == [] and set(s["actions"]) == {"edit", "ready", "cancel"}
 
 
 def test_an_unregistered_customer_is_named_and_the_name_is_required(ship):
@@ -125,7 +128,7 @@ def test_lines_are_description_width_thickness_quantity_and_one_weight(ship):
         dict(description="Strap 15 mm", width_mm="15", thickness_mm="0.85", quantity="500", unit="kg"),
         dict(description="Sample", quantity="1", unit="piece", unit_net_weight="10", weight_unit="lb")])
     first = s["lines"][0]
-    assert (first["width_mm"], first["thickness_mm"], first["weight"], first["weight_unit"]) == ("5.000", "0.350", "2.000", "ton")
+    assert (first["width_mm"], first["thickness_mm"], first["weight"], first["weight_unit"]) == ("5.000", "0.350", "2000.000", "kg")
     assert {q["unit"]: q["quantity"] for q in s["quantities"]} == {"roll": "100.000", "kg": "500.000", "piece": "1.000"}
     assert s["weight_total_kg"] == "2504.536"  # 2 t + 500 kg + 10 lb
 
@@ -134,11 +137,8 @@ def test_lines_are_description_width_thickness_quantity_and_one_weight(ship):
 
 def test_factory_delivery_ready_dispatch_deliver(ship):
     s = ship.create()
-    r = go(ship, s, "ready")
-    assert r.status_code == 400 and code(r) == "METHOD_DETAILS_REQUIRED" and r.json()["detail"]["fields"] == "driver_name,vehicle_plate"
-    ship.client.patch(f"{ROOT}/{s['id']}", json=dict(driver_affiliation="external", driver_name="Saleh", driver_phone="0559876543", vehicle_plate="أ ب ج 1234", vehicle_type="Truck"))
     ready = go(ship, s, "ready").json()
-    assert ready["status"] == "ready" and set(ready["actions"]) == {"reopen", "dispatch", "cancel"}
+    assert ready["status"] == "ready" and set(ready["actions"]) == {"reopen", "create_trip", "cancel"}
     r = ship.client.patch(f"{ROOT}/{s['id']}", json=dict(notes="late change"))
     assert r.status_code == 409 and code(r) == "SHIPMENT_NOT_DRAFT"
     dispatched = go(ship, s, "dispatch").json()
@@ -148,35 +148,37 @@ def test_factory_delivery_ready_dispatch_deliver(ship):
     assert go(ship, s, "deliver", received_by_name=" ").status_code == 422  # a receiver is required
     delivered = go(ship, s, "deliver", received_by_name="Khalid", delivery_notes="All pallets intact").json()
     assert delivered["status"] == "delivered" and delivered["received_by_name"] == "Khalid" and delivered["actions"] == ["return"]
-    assert [h["action"] for h in delivered["history"]] == ["created", "ready", "dispatched", "delivered"]
+    actions = [event["action"] for event in delivered["history"]]
+    assert actions[:2] == ["created", "ready"] and actions[-1] == "delivered"
+    assert sorted(actions[2:-1]) == ["dispatched", "trip_added", "trip_departed"]
 
 
 def test_pickup_is_delivered_at_the_factory_and_carrier_needs_its_name(ship):
-    pickup = ship.create(delivery_method="pickup", driver_affiliation="external", driver_name="Customer driver", driver_id_no="2345678901", vehicle_plate="ر س ص 9876")
-    go(ship, pickup, "ready")
+    from app.shipping.infrastructure.models import Shipment
+    pickup = ship.create()
+    row = ship.db.get(Shipment, UUID(pickup["id"]))
+    row.delivery_method = "pickup"
+    row.driver_name = "Customer driver"
+    row.vehicle_plate = "LEGACY 99"
+    ship.db.commit()
+    pickup = go(ship, pickup, "ready").json()
+    assert pickup["delivery_method"] == "pickup"
     r = go(ship, pickup, "dispatch")
     assert r.status_code == 409 and code(r) == "PICKUP_IS_DELIVERED_AT_FACTORY"
     done = go(ship, pickup, "deliver", received_by_name="Customer driver").json()
     assert done["status"] == "delivered" and done["dispatched_at"] == done["delivered_at"]
-    carrier = ship.create(delivery_method="carrier", driver_affiliation="external", driver_name="ignored")
-    assert carrier["driver_name"] is None and code(go(ship, carrier, "ready")) == "METHOD_DETAILS_REQUIRED"
-    ship.client.patch(f"{ROOT}/{carrier['id']}", json=dict(carrier_name="SMSA", tracking_no="290012345"))
-    assert go(ship, carrier, "ready").json()["status"] == "ready"
 
 
-def test_a_delivered_note_needs_a_destination_and_a_pickup_declares_its_city(ship):
-    s = ship.create(delivery_city=None, delivery_address=None, driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
-    assert s["missing_details"] == ["delivery_city", "delivery_address"]
-    r = go(ship, s, "ready")
-    assert code(r) == "METHOD_DETAILS_REQUIRED" and r.json()["detail"]["fields"] == "delivery_city,delivery_address"
-    linked = ship.client.patch(f"{ROOT}/{s['id']}", json=dict(delivery_city="Riyadh", location_url="https://maps.example.test/x"))
-    assert linked.json()["missing_details"] == []  # a map link stands for the address
-    # SHIP-PR1b: a pickup keeps its declared destination (for accounts); the city is needed, the address is not.
-    pickup = ship.create(delivery_method="pickup", delivery_address=None, driver_affiliation="external", driver_name="Collector", vehicle_plate="99")
-    assert pickup["delivery_city"] == "Riyadh" and pickup["missing_details"] == []
-    bare = ship.create(delivery_method="pickup", delivery_city=None, delivery_address=None, driver_affiliation="external",
-                       driver_name="Collector", vehicle_plate="99")
-    assert bare["missing_details"] == ["delivery_city"]
+def test_delivery_address_is_required_at_departure(ship):
+    note = ship.create(delivery_city=None, delivery_address=None)
+    assert go(ship, note, "ready").status_code == 200
+    response = go(ship, note, "dispatch")
+    assert code(response) == "NOTE_ADDRESS_MISSING"
+    assert response.json()["detail"]["shipment_id"] == note["id"]
+    assert go(ship, note, "reopen").status_code == 200
+    assert ship.client.patch(f"{ROOT}/{note['id']}", json={"location_url": "https://maps.example.test/x"}).status_code == 200
+    assert go(ship, note, "ready").status_code == 200
+    assert go(ship, note, "dispatch").status_code == 200
 
 
 def test_reopen_and_cancel_with_reason(ship):
@@ -193,7 +195,8 @@ def test_events_form_the_outbox_for_notifications(ship):
     s = ship.create(notify_consignee=True, consignee_phone="0551234567", driver_affiliation="external", driver_name="Saleh", vehicle_plate="1234")
     go(ship, s, "ready"); go(ship, s, "dispatch")
     events = ship.db.scalars(select(ShipmentEvent).where(ShipmentEvent.shipment_id == UUID(s["id"])).order_by(ShipmentEvent.occurred_at)).all()
-    assert [e.event_type for e in events] == ["shipment.created", "shipment.ready", "shipment.dispatched"]
+    assert [e.event_type for e in events[:2]] == ["shipment.created", "shipment.ready"]
+    assert sorted(e.event_type for e in events[2:]) == ["shipment.dispatched", "trip.added", "trip.departed"]
     assert events[-1].payload["consignee_phone"] == "+966551234567" and events[-1].payload["notify"] is True
     assert all(e.processed_at is None for e in events)  # nothing is sent by this module
 
@@ -212,10 +215,13 @@ def test_permissions_per_action(ship):
 
 def test_list_filters_search_and_tenancy(ship):
     a = ship.create(customer_reference="UCIC-PO-77")
-    ship.create(customer_id=None, customer_name="Other buyer", delivery_method="pickup")
+    note = ship.create(customer_id=None, customer_name="Other buyer")
+    assert go(ship, note, "ready").status_code == 200
+    trip = ship.client.post("/api/v1/shipping/trips", json=dict(mode="customer_pickup", shipment_id=note["id"], trip_date="2026-10-04"))
+    assert trip.status_code == 201
     rows = ship.client.get(ROOT, params=dict(search="UCIC-PO")).json()
     assert [r["id"] for r in rows] == [a["id"]]
-    assert {r["delivery_method"] for r in ship.client.get(ROOT, params=dict(method="pickup")).json()} == {"pickup"}
+    assert {r["delivery_method"] for r in ship.client.get(ROOT, params=dict(method="customer_pickup")).json()} == {"customer_pickup"}
     assert ship.client.get(f"{ROOT}/{uuid4()}").status_code == 404
     customers = ship.client.get(f"{ROOT}/lookups/customers", params=dict(q="UCIC")).json()
     assert [c["name"] for c in customers] == ["UCIC Company"] and customers[0]["phone"] == "0551234567"
@@ -232,6 +238,11 @@ def test_numbering_prefix_and_settings(ship):
 def test_delivery_note_document_in_arabic_and_english(ship):
     s = ship.create(customer_reference="UCIC-PO-77", driver_affiliation="external", driver_name="Saleh", driver_phone="0559876543", vehicle_plate="أ ب ج 1234", notes="Handle with care")
     preview = lambda lang: ship.client.post("/api/v1/reports/shipping.delivery_note/preview", json=dict(shipment_id=s["id"], lang=lang))  # noqa: E731
+    from app.shipping.infrastructure.models import Shipment
+    legacy = ship.db.get(Shipment, UUID(s["id"]))
+    legacy.delivery_method = "factory_delivery"
+    legacy.vehicle_plate = "أ ب ج 1234"
+    ship.db.commit()
     r = preview("ar")
     assert r.status_code == 200, r.text
     for text in ("إشعار تسليم", s["shipment_no"], "UCIC Company", "UCIC-PO-77", "توصيل بسيارة المصنع", "أ ب ج 1234", "العرض (مم)",

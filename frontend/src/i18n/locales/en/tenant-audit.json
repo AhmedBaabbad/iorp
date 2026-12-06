@@ -62,7 +62,15 @@
     "user.email_change_requested": "Sign-in email change requested",
     "user.email_changed": "Sign-in email changed",
     "user.auto_lock_cleared": "Automatic lock cleared",
-    "user.deleted_permanently": "User permanently deleted"
+    "user.deleted_permanently": "User permanently deleted",
+    "shipping_trip.created": "Trip created",
+    "shipping_trip.updated": "Transport updated",
+    "shipping_trip.notes_added": "Notes added",
+    "shipping_trip.notes_removed": "Note removed",
+    "shipping_trip.reordered": "Stops reordered",
+    "shipping_trip.departed": "Trip departed",
+    "shipping_trip.completed": "Trip completed",
+    "shipping_trip.cancelled": "Trip cancelled"
   },
   "entities": {
     "user": "User",
@@ -79,6 +87,7 @@
     "sales_order_item": "Sales order item",
     "commercial_customer_contacts": "Customer contact",
     "commercial_customer_sites": "Customer delivery site",
-    "procurement_supplier_contacts": "Supplier contact"
+    "procurement_supplier_contacts": "Supplier contact",
+    "shipping_trip": "Trip"
   }
 }

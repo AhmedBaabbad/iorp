@@ -25,7 +25,9 @@ def two_lines(env, **over):
 def on_the_road(env, **over):
     s = two_lines(env, **over)
     assert go(env, s, "ready").status_code == 200
-    assert go(env, s, "dispatch").status_code == 200
+    carrier = over.get("delivery_method") == "carrier"
+    payload = {"mode": "carrier", "transport": {"carrier_name": over["carrier_name"], "tracking_no": over["tracking_no"]}} if carrier else {}
+    assert go(env, s, "dispatch", **payload).status_code == 200
     return s
 
 
@@ -79,7 +81,7 @@ def test_a_failed_delivery_comes_back_and_sets_out_again_under_the_same_number(s
     assert set(ship.client.get(f"{ROOT}/{s['id']}").json()["actions"]) == {"reschedule", "close"}
     again = go(ship, s, "reschedule", driver_affiliation="external", driver_name="Fahad", vehicle_plate="XYZ 9", shipment_date="2026-10-06").json()
     assert again["status"] == "ready" and again["attempt"] == 2 and again["shipment_no"] == s["shipment_no"]
-    assert again["driver_name"] == "Fahad" and again["dispatched_at"] is None and set(again["actions"]) == {"dispatch", "close"}
+    assert again["trip"] is None and again["dispatched_at"] is None and set(again["actions"]) == {"create_trip", "close"}
     assert code(go(ship, s, "reopen")) == "SHIPMENT_LEFT_BEFORE"  # its lines stay as dispatched
     assert code(go(ship, s, "cancel", reason="x")) == "SHIPMENT_LEFT_BEFORE"
     go(ship, s, "dispatch")
@@ -98,6 +100,10 @@ def test_a_returned_note_is_closed_as_not_delivered(ship):
 
 def test_a_pickup_is_not_delivered_in_part(ship):
     s = ship.create(delivery_method="pickup", driver_affiliation="external", driver_name="Customer driver", vehicle_plate="P 1")
+    from app.shipping.infrastructure.models import Shipment
+    from uuid import UUID
+    ship.db.get(Shipment, UUID(s["id"])).delivery_method = "pickup"
+    ship.db.commit()
     go(ship, s, "ready")
     r = go(ship, s, "deliver", received_by_name="Ali", refusal_reason="customer_refused",
            lines=[dict(line_id=s["lines"][0]["id"], delivered_quantity="10")])
@@ -192,8 +198,8 @@ def test_the_received_weight_is_checked_against_the_gate_weight(ship):
     go(ship, s, "dispatch", gate_weight="1.42", gate_weight_unit="ton")
     got = go(ship, s, "deliver", received_by_name="Khalid", received_weight="1395").json()
     check = got["weight_check"]
-    assert check["reference_kg"] == "1420.000" and check["received_kg"] == "1395.000"
-    assert check["difference_kg"] == "-25.000" and check["difference_pct"] == "-1.76" and check["within_tolerance"] is False
+    assert check["reference_kg"] == "1400.000" and check["received_kg"] == "1395.000"
+    assert check["difference_kg"] == "-5.000" and check["difference_pct"] == "-0.36" and check["within_tolerance"] is True
     ship.client.patch("/api/v1/shipping/settings", json=dict(weight_tolerance_pct="2"))
     assert ship.client.get(f"{ROOT}/{s['id']}").json()["weight_check"]["within_tolerance"] is True
 

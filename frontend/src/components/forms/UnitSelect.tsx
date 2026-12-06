@@ -10,8 +10,8 @@ import { sharedStyles } from "@/styles/shared-styles";
  * print (common.units.names, common.units.units). `groups` limits it
  * (e.g. weight units only). A unit saved before the list existed stays selectable as written.
  */
-export function UnitSelect({ value, onChange, disabled, groups, required = true, className, style, ariaLabel, placeholder }: {
-  value: string; onChange: (value: string) => void; disabled?: boolean; groups?: UnitGroup[]; required?: boolean;
+export function UnitSelect({ value, onChange, disabled, groups, allowed, required = true, className, style, ariaLabel, placeholder }: {
+  value: string; onChange: (value: string) => void; disabled?: boolean; groups?: UnitGroup[]; allowed?: readonly string[]; required?: boolean;
   className?: string; style?: CSSProperties; ariaLabel?: string; placeholder?: string;
 }) {
   const t = useTranslations("common.units");
@@ -25,8 +25,8 @@ export function UnitSelect({ value, onChange, disabled, groups, required = true,
       <option value="">{placeholder ?? t("choose")}</option>
       {legacy ? <option value={value}>{value}</option> : null}
       {shown.map((group) => shown.length > 1
-        ? <optgroup key={group} label={t(`groups.${group}`)}>{UNIT_GROUPS[group].map((code) => <option key={code} value={code}>{label(code)}</option>)}</optgroup>
-        : UNIT_GROUPS[group].map((code) => <option key={code} value={code}>{label(code)}</option>))}
+        ? <optgroup key={group} label={t(`groups.${group}`)}>{UNIT_GROUPS[group].map((code) => allowed && !allowed.includes(code) ? null : <option key={code} value={code}>{label(code)}</option>)}</optgroup>
+        : UNIT_GROUPS[group].map((code) => allowed && !allowed.includes(code) ? null : <option key={code} value={code}>{label(code)}</option>))}
     </select>
   );
 }

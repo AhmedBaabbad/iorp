@@ -27,7 +27,7 @@ export type AuditEntry = {
 
 const READ = "foundation:audit:read";
 const ENTITIES = ["user", "role", "role_assignment", "organization", "delegation", "announcement", "activity_log", "shipping_drivers", "shipping_vehicles",
-  "shipping_carriers", "commercial_customer_contacts", "commercial_customer_sites", "procurement_supplier_contacts", "shipping_policy", "sales_order_item"] as const;
+  "shipping_carriers", "commercial_customer_contacts", "commercial_customer_sites", "procurement_supplier_contacts", "shipping_policy", "sales_order_item", "shipping_trip"] as const;
 const CARD: CSSProperties = { background: "var(--surface)", border: "1px solid var(--border-strong)", borderRadius: 12, padding: 18 };
 const cell: CSSProperties = { padding: "10px 12px", verticalAlign: "top", textAlign: "start" };
 

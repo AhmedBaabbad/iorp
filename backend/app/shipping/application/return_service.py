@@ -106,7 +106,7 @@ class ReturnService:
             quantities: dict = {}
             for line in r.lines:
                 quantities[line.unit] = quantities.get(line.unit, ZERO) + line.quantity
-            view = dict(shipment_no=shipment.shipment_no, delivery_method=shipment.delivery_method, delivered_at=shipment.delivered_at,
+            view = dict(shipment_no=shipment.shipment_no, delivery_method=rules.effective_method(shipment), delivered_at=shipment.delivered_at,
                         created_by_name=names.get(r.created_by_user_id), decided_by_name=names.get(r.decided_by_user_id),
                         received_by_name=names.get(r.received_by_user_id),
                         quantities=[dict(unit=u, quantity=q) for u, q in quantities.items()],
@@ -132,7 +132,7 @@ class ReturnService:
         ret = ShipmentReturn(organization_id=self.org, return_no=next_return_number(self.db, self.org), kind=kind, status=status,
                              shipment_id=shipment.id, attempt=shipment.attempt, customer_id=shipment.customer_id,
                              customer_name=shipment.customer_name, reason=reason,
-                             responsibility=R.responsibility(kind, reason, shipment.delivery_method), details=(details or "").strip() or None,
+                             responsibility=R.responsibility(kind, reason, rules.effective_method(shipment)), details=(details or "").strip() or None,
                              requested_at=now, is_late=late, created_by_user_id=self.tenant.user_id, **extra)
         for number, (line, quantity) in enumerate(quantities, 1):
             weight = (weights or {}).get(line.id)

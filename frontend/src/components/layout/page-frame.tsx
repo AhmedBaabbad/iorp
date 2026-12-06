@@ -193,6 +193,7 @@ const staticNavGroups: StaticNavGroup[] = [
     links: [
       { href: "/shipping-dashboard", labelKey: "links.shippingDashboard", anyPermissions: [...DEPARTMENTS.find(d => d.key === "shipping")!.permissions] },
       { href: "/shipments", labelKey: "links.shipments", permission: S.SHIPMENTS_READ },
+      { href: "/shipping/trips", labelKey: "links.shippingTrips", permission: S.TRIPS_READ },
       { href: "/shipment-returns", labelKey: "links.shipmentReturns", permission: S.RETURNS_READ },
       { href: "/shipping/policies", labelKey: "links.shippingPolicies", permission: S.POLICIES_MANAGE },
     ],

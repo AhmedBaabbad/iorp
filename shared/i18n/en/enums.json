@@ -408,7 +408,11 @@
       "reports:quality:defects_analysis": "Defects analysis",
       "reports:quality:corrective_actions": "Corrective actions report",
       "shipping:policies:manage": "Manage shipping policies",
-      "shipping:fulfilment:override": "Override shipping fulfilment"
+      "shipping:fulfilment:override": "Override shipping fulfilment",
+      "shipping:trips:read": "Read trips",
+      "shipping:trips:manage": "Manage trips",
+      "shipping:trips:dispatch": "Dispatch trips",
+      "shipping:trips:complete": "Complete trips"
     },
     "permissionDescription": {
       "foundation:organization:read": "Shows the organization's profile and basic details.",
@@ -656,7 +660,11 @@
       "reports:quality:defects_analysis": "Prints the analysis of defects and their frequency.",
       "reports:quality:corrective_actions": "Prints corrective actions' status and due dates.",
       "shipping:policies:manage": "Changes sales order requirements, tolerances and quick sales order availability.",
-      "shipping:fulfilment:override": "Authorizes quantities over tolerance and closes or reopens short sales order items."
+      "shipping:fulfilment:override": "Authorizes quantities over tolerance and closes or reopens short sales order items.",
+      "shipping:trips:read": "Views trips, delivery stops and manifests.",
+      "shipping:trips:manage": "Creates trips, edits stops and notes, and cancels trips.",
+      "shipping:trips:dispatch": "Records trip departure and dispatches its notes.",
+      "shipping:trips:complete": "Completes a trip after delivery outcomes are recorded."
     },
     "UsersStatus": {
       "active": "Active",
@@ -1264,7 +1272,7 @@
     "status": {
       "draft": "Draft",
       "ready": "Ready for loading",
-      "dispatched": "Dispatched",
+      "dispatched": "Left the factory",
       "delivered": "Delivered",
       "cancelled": "Cancelled",
       "partially_delivered": "Partly delivered",
@@ -1274,7 +1282,8 @@
     "deliveryMethod": {
       "factory_delivery": "Factory delivery",
       "pickup": "Collection at the factory",
-      "carrier": "Carrier"
+      "carrier": "Carrier",
+      "customer_pickup": "Customer pickup"
     },
     "AttachmentsKinds": {
       "proof_of_delivery": "Signed delivery note",
@@ -1350,6 +1359,12 @@
       "rejected": "Rejected",
       "requested": "Awaiting approval",
       "returned": "Returned to the factory"
+    },
+    "tripStatus": {
+      "planning": "Ready for transport",
+      "departed": "Left the factory",
+      "completed": "Delivered",
+      "cancelled": "Cancelled"
     }
   }
 }

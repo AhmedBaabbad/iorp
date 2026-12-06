@@ -89,7 +89,8 @@
     "delegations": "تفويضات الاعتماد",
     "announcements": "الإعلانات والرسائل",
     "notifications": "الإشعارات",
-    "transportDirectory": "دليل النقل"
+    "transportDirectory": "دليل النقل",
+    "shippingTrips": "الرحلات"
   },
   "userMenu": {
     "changePassword": "تغيير كلمة المرور",
