@@ -29,7 +29,7 @@ export function TransportDialog({trip, shipmentId, onClose, onSave}: {trip?: Tri
   }} footer={<button className={s.button} type="submit" disabled={busy}>{t("save")}</button>}>
     {error && <p role="alert">{error}</p>}
     <label className={s.field}>{t("date")}<input type="date" required value={data.trip_date} onChange={event => setData(old => ({...old, trip_date: event.target.value}))}/></label>
-    {!trip && <Combobox label={t("transport")} value={data.mode}
+    {<Combobox label={t("transport")} value={data.mode}
       options={(["factory_delivery", "carrier", "customer_pickup"] as const).map(id => ({id, name: shipping(`methods.${id}`)}))}
       onChange={id => { if (id) setData({mode: id as TripMode, trip_date: data.trip_date, notes: data.notes}); }} />}
     <TransportSelection value={{driver_id: data.driver_id, vehicle_id: data.vehicle_id, carrier_id: data.carrier_id, driver_affiliation: data.driver_affiliation}} carrier={data.mode === "carrier"} onChange={value => setData(old => ({...old, ...value}))}

@@ -26,6 +26,7 @@ import { ReturnForm } from "@/features/shipments/components/ReturnForm";
 import { ReturnsList } from "@/features/shipments/components/ReturnsList";
 import { ShipmentDetail } from "@/features/shipments/components/ShipmentDetail";
 import { ShipmentForm } from "@/features/shipments/components/ShipmentForm";
+import { ShipmentsList } from "@/features/shipments/components/ShipmentsList";
 import { OrderShippingBox } from "@/features/shipments/components/OrderShippingBox";
 import { ShippingPoliciesPage } from "@/features/shipments/components/ShippingPoliciesPage";
 import { TransportDialog } from "@/features/shipments/components/TripTransportDialog";
@@ -149,6 +150,15 @@ describe("truck trips", () => {
     fireEvent.click(dialog.getByRole("button", {name:"Create draft batches"}));
     await waitFor(() => expect(sent("/shipping/orders/so/split-batches","POST")?.batches.map((row: {lines: {quantity:string}[]}) => row.lines[0].quantity))
       .toEqual(["29.958","29.958","29.959"]));
+  });
+});
+
+describe("shipments list", () => {
+  it("lists a new note that has no trip yet (no delivery method) without crashing", async () => {
+    api.apiClient.mockResolvedValue([shipment({ delivery_method: null, status: "ready" }), shipment({ id: "s2", shipment_no: "DN-2026-0002" })]);
+    ui(<ShipmentsList />, "ar");
+    expect(await screen.findByRole("link", { name: "DN-2026-0001" })).toBeTruthy();
+    expect(screen.getByText("لم تُعيّن رحلة")).toBeTruthy();
   });
 });
 

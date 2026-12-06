@@ -84,8 +84,8 @@ export function ShipmentsList() {
           <td><Link href={`/shipments/${r.id}`}><bdi>{r.shipment_no}</bdi></Link></td>
           <td>{fmt.date(r.shipment_date)}</td>
           <td>{customerName(r.customer_id, r.customer_name)}{r.customer_reference && <div className={s.muted}><bdi>{r.customer_reference}</bdi></div>}</td>
-          <td>{t(`methods.${r.delivery_method}`)}</td>
-          <td><bdi>{r.delivery_method === "carrier" ? (r.carrier_name ?? "—") : [r.driver_name, r.vehicle_plate].filter(Boolean).join(" — ") || "—"}</bdi>{r.delivery_method!=="carrier"&&r.driver_name&&<div><DriverAffiliation value={r.driver_affiliation}/></div>}</td>
+          <td>{r.delivery_method ? t(`methods.${r.delivery_method}`) : <span className={s.muted}>{trips("unassigned")}</span>}</td>
+          <td><bdi>{r.delivery_method === "carrier" ? (r.carrier_name ?? "—") : [r.driver_name, r.vehicle_plate].filter(Boolean).join(" — ") || "—"}</bdi>{r.delivery_method && r.delivery_method !== "carrier" && r.driver_name && <div><DriverAffiliation value={r.driver_affiliation}/></div>}</td>
           <td><bdi>{r.quantities.map(q => fmt.quantity(q.quantity, unit(q.unit))).join(" · ") || "—"}</bdi>
             {r.weight_total_kg && <div className={s.muted}><bdi>{fmt.quantity(r.weight_total_kg, unit("kg"))}</bdi></div>}</td>
           <td><ShipmentStatusBadge status={r.status} />

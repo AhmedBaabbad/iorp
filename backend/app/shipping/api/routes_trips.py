@@ -31,6 +31,7 @@ class TripCreate(TripTransportInput):
 
 
 class TripUpdate(TripTransportInput):
+    mode: Mode | None = None
     trip_date: date | None = None
 
 
@@ -106,7 +107,7 @@ def get_trip(trip_id: UUID, s=Depends(service)):
 
 @router.patch("/{trip_id}", dependencies=[Depends(require_permission(P.TRIPS_MANAGE))])
 def update_trip(trip_id: UUID, data: TripUpdate, s=Depends(service)):
-    return change(s, trip_id, lambda trip: s.update(trip, data.model_dump(exclude_unset=True, exclude={"trip_date"} if data.trip_date is None else set())))
+    return change(s, trip_id, lambda trip: s.update(trip, data.model_dump(exclude_unset=True, exclude={key for key in ("trip_date", "mode") if getattr(data, key) is None})))
 
 
 @router.post("/{trip_id}/notes", dependencies=[Depends(require_permission(P.TRIPS_MANAGE))])

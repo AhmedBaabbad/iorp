@@ -71,9 +71,20 @@ class TripService:
                 setattr(trip, key, values[key])
 
     def update(self, trip, values):
+        """While the trip is ready for transport: a new date, driver, vehicle, carrier or even another trip type."""
         self.assert_planning(trip)
+        values = dict(values)
+        mode = values.pop("mode", None)
+        if mode and mode != trip.mode:
+            # Another type of trip: the previous one's transport no longer applies unless it is sent again.
+            for key in TRANSPORT_FIELDS:
+                values.setdefault(key, None)
+                setattr(trip, key, None)
+            trip.mode = mode
+        before = {key: getattr(trip, key) for key in ("driver_name", "vehicle_plate", "carrier_name", "trip_date")}
         self._transport(trip, values)
-        self.event(trip, "updated")
+        changed = [f"{before[key] or '—'} ← {getattr(trip, key) or '—'}" for key in before if before[key] != getattr(trip, key)]
+        self.event(trip, "updated", " · ".join(str(item) for item in changed) or None)
 
     def stops(self, trip):
         return list(self.db.scalars(select(TripStop).where(TripStop.trip_id == trip.id).order_by(TripStop.sequence)))

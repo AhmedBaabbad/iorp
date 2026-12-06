@@ -138,9 +138,11 @@ export function TripDetail({id}: {id: string}) {
     setBusy(true); setError("");
     try { await action(); await refresh(); setDialog(null); setOutcome(undefined); setLimits([]); }
     catch (error) {
-      const detail = (error as {details?: {detail?: {override_allowed?: boolean; lines?: typeof limits}}})?.details?.detail;
+      const detail = (error as {details?: {detail?: {override_allowed?: boolean; lines?: typeof limits; shipment_id?: string}}})?.details?.detail;
       if (canOverride && detail?.override_allowed && detail.lines) setLimits(detail.lines);
-      setError(shippingErrorMessage(error, errors));
+      // Name the delivery note the error is about (e.g. the one still missing its address).
+      const note = detail?.shipment_id ? trip?.stops.flatMap(stop => stop.notes).find(row => row.id === detail.shipment_id) : undefined;
+      setError(shippingErrorMessage(error, errors) + (note ? ` (${note.number})` : ""));
     } finally { setBusy(false); }
   }
   const planning = trip?.status === "planning";
@@ -159,6 +161,7 @@ export function TripDetail({id}: {id: string}) {
       <p><Status status={trip.status} /> {trip.has_exceptions && <span className={s.badge}>{t("exceptions")}</span>} <TripBadge shared={trip.shared} customers={trip.customer_count}/></p>
       <div className={s.actions}>
         {planning && canDepart && button(t("depart"), () => { setDialog("depart"); setLimits([]); setReasons({}); })}
+        {planning && canManage && button(t("editTrip"), () => setDialog("edit"))}
         {planning && canManage && button(t("cancel"), () => setDialog("cancel"))}
         {trip.status === "departed" && canComplete && !trip.stops.some(stop => stop.notes.some(note => note.current_attempt && note.status === "dispatched"))
           && button(t("complete"), () => void run(() => changeTrip(id, "complete", "POST")))}
@@ -170,7 +173,6 @@ export function TripDetail({id}: {id: string}) {
         <p>{[trip.driver_name, trip.driver_phone, trip.vehicle_plate, trip.vehicle_type && vehicleType(trip.vehicle_type),
           trip.carrier_name, trip.tracking_no].filter(Boolean).join(" · ")}</p>
         {trip.notes && <p>{trip.notes}</p>}
-        {planning && canManage && button(t("edit"), () => setDialog("edit"))}
       </FormBox>
       <FormBox number={2} title={t("stops")}>
         {planning && canManage && button(t("addNote"), () => setDialog("add"))}
@@ -213,9 +215,7 @@ export function TripDetail({id}: {id: string}) {
         <ul>{trip.history.map((entry, index) => <li key={index}>{t(`events.${entry.action.split(".")[1]}`)} · {fmt.dateTime(entry.at)} {entry.reason}</li>)}</ul>
       </FormBox>
       {dialog === "edit" && <TransportDialog trip={trip} onClose={() => setDialog(null)} onSave={async body => {
-        const {mode: _mode, ...changes} = body;
-        void _mode;
-        setTrip(await updateTrip(id, changes)); setDialog(null);
+        setTrip(await updateTrip(id, body)); setDialog(null);
       }} />}
       {dialog === "add" && <NotePicker onClose={() => setDialog(null)}
         onPick={noteId => void run(() => changeTrip(id, "notes", "POST", {shipment_ids: [noteId]}))} />}

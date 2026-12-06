@@ -248,3 +248,23 @@ def test_product_unit_weight_flag_constraints():
             assert_template([invalid])
     with pytest.raises(MasterDataError, match="PRODUCT_UNIT_WEIGHT_DUPLICATE"):
         assert_template([property("first", "kg"), property("second", "g")])
+
+
+def test_a_planned_trip_can_change_date_driver_and_type_but_not_after_departure(ship):
+    note = ready_note(ship, delivery_address="Riyadh warehouse")
+    trip = make_trip(ship)
+    assert attach(ship, trip, note).status_code == 200
+    changed = ship.client.patch(f"{TRIPS}/{trip['id']}", json={"trip_date": "2026-10-06", "driver_name": "Relief driver",
+                                                               "driver_affiliation": "external", "vehicle_plate": "NEW 200"})
+    assert changed.status_code == 200, changed.text
+    body = changed.json()
+    assert body["trip_date"] == "2026-10-06" and body["driver_name"] == "Relief driver" and body["vehicle_plate"] == "NEW 200"
+    assert "Relief driver" in (body["history"][-1]["reason"] or "")
+    pickup = ship.client.patch(f"{TRIPS}/{trip['id']}", json={"mode": "customer_pickup", "driver_name": "Customer driver",
+                                                              "vehicle_plate": "CUS 1"})
+    assert pickup.status_code == 200, pickup.text
+    assert pickup.json()["mode"] == "customer_pickup" and pickup.json()["driver_name"] == "Customer driver"
+    departed = ship.client.post(f"{TRIPS}/{trip['id']}/depart", json={"received_by_name": "Customer driver"})
+    assert departed.status_code == 200, departed.text
+    late = ship.client.patch(f"{TRIPS}/{trip['id']}", json={"driver_name": "Too late"})
+    assert late.status_code == 400 and code(late) == "TRIP_NOT_PLANNING"

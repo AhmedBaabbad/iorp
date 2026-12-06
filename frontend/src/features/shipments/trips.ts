@@ -26,7 +26,7 @@ const PATH = "/shipping/trips";
 export const listTrips = (query: string) => apiClient<Page<TripRow>>(`${PATH}?${query}`);
 export const getTrip = (id: string) => apiClient<Trip>(`${PATH}/${id}`);
 export const createTrip = (body: TripDraft) => apiClient<Trip>(PATH, {method: "POST", body});
-export const updateTrip = (id: string, body: Omit<TripDraft, "mode">) => apiClient<Trip>(`${PATH}/${id}`, {method: "PATCH", body});
+export const updateTrip = (id: string, body: TripDraft) => apiClient<Trip>(`${PATH}/${id}`, {method: "PATCH", body});
 export const availableTripNotes = (search: string) =>
   apiClient<{id: string; number: string; customer_name: string}[]>(`${PATH}/available-notes?${new URLSearchParams({search})}`);
 export const changeTrip = (id: string, path: string, method: "POST" | "DELETE" | "PUT", body?: object) =>
