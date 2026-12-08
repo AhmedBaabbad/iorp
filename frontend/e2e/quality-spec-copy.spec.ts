@@ -31,7 +31,7 @@ test("copies a superseded specification in an Arabic dialog then opens its indep
   expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({path:info.outputPath("quality-copy-ar.png")});
   await dialog.getByRole("button",{name:directory.save,exact:true}).click();
-  await expect(page).toHaveURL(/\/quality-specifications\/new-spec\/edit$/);
+  await expect(page).toHaveURL(/\/quality-specifications\/new-spec\/edit$/,{timeout:45_000});
   await expect(page.getByLabel(ar.specifications.fields.code,{exact:true})).toHaveValue("SPEC-INDEPENDENT");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });

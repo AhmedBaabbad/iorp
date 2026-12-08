@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {NextIntlClientProvider,createTranslator} from "next-intl";
 import {useState} from "react";
@@ -26,7 +27,7 @@ it("searches customers in the same input after 250ms, selects and preserves the 
   function Form(){const[value,set]=useState("");return <CustomerPicker value={value} ariaLabel="Customer" onChange={(id,row)=>{set(id);changed(id,row);}}/>;}
   ui(<Form/>);
   const input=screen.getByRole("combobox",{name:"Customer"});
-  fireEvent.focus(input);fireEvent.change(input,{target:{value:"Gul"}});
+  fireEvent.click(input);changeControl(input,{target:{value:"Gul"}});
   expect(api.customers).not.toHaveBeenCalled();
   await waitFor(()=>expect(api.customers).toHaveBeenCalledWith("Gul"));
   fireEvent.click(await screen.findByRole("option",{name:/Gulf Packaging/}));
@@ -46,7 +47,7 @@ it("searches production orders with status constraints and hydrates a saved orde
   const {unmount}=ui(<ProductionOrderPicker value="o1" statuses={["released"]} ariaLabel="Order" onChange={()=>{}}/>);
   await waitFor(()=>expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe(order.production_order_number));
   expect(api.orders).toHaveBeenCalledWith({ids:["o1"]});
-  fireEvent.change(screen.getByRole("combobox"),{target:{value:"2026"}});
+  changeControl(screen.getByRole("combobox"),{target:{value:"2026"}});
   await waitFor(()=>expect(api.orders).toHaveBeenCalledWith({search:"2026",statuses:["released"]}));
   unmount();
 });
@@ -77,7 +78,7 @@ it("keeps group context searchable when record labels would otherwise be identic
     <optgroup label="Commercial"><option value="commercial-read">Read</option></optgroup>
     <optgroup label="Shipping"><option value="shipping-read">Read</option></optgroup>
   </RecordCombobox>);
-  fireEvent.change(screen.getByRole("combobox"),{target:{value:"Shipping"}});
+  changeControl(screen.getByRole("combobox"),{target:{value:"Shipping"}});
   expect(screen.getAllByRole("option")).toHaveLength(1);
   fireEvent.click(screen.getByRole("option",{name:/Read.*Shipping/}));
   expect(selected).toHaveBeenCalledWith("shipping-read");

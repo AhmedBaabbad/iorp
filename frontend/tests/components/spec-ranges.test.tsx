@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -48,11 +49,11 @@ function Input() {
 it("keeps incomplete input editable and reports translated validity errors", () => {
   render(<NextIntlClientProvider locale="en" messages={messages}><Input /></NextIntlClientProvider>);
   const input = screen.getByRole("textbox", { name: "Thickness" }) as HTMLInputElement;
-  fireEvent.change(input, { target: { value: "0.60-0.55" } });
+  changeControl(input, { target: { value: "0.60-0.55" } });
   expect(input.checkValidity()).toBe(false);
   fireEvent.blur(input);
   expect(screen.getByRole("alert").textContent).toContain("minimum");
-  fireEvent.change(input, { target: { value: "٠٫٥٥-٠٫٦٠" } });
+  changeControl(input, { target: { value: "٠٫٥٥-٠٫٦٠" } });
   expect(input.checkValidity()).toBe(true);
   expect(screen.queryByRole("alert")).toBeNull();
 });
@@ -63,7 +64,7 @@ it("keeps every typed trailing zero and emits a numeric interval only on blur",(
   function Editor(){const [value,setValue]=useState('');return <SpecEditor value={value} template={template} onChange={next=>{latest=next;setValue(next);}}/>;}
   render(<NextIntlClientProvider locale="en" messages={messages}><Editor/></NextIntlClientProvider>);
   const field=screen.getByRole('textbox',{name:'Thickness'}) as HTMLInputElement;
-  let typed='';for(const char of '0.70-0.75'){typed+=char;fireEvent.change(field,{target:{value:typed}});expect(field.value).toBe(typed);expect(JSON.parse(latest).thickness_mm).toBe(typed);}
+  let typed='';for(const char of '0.70-0.75'){typed+=char;changeControl(field,{target:{value:typed}});expect(field.value).toBe(typed);expect(JSON.parse(latest).thickness_mm).toBe(typed);}
   fireEvent.blur(field);
   expect(JSON.parse(latest)).toEqual({thickness_mm:{min:.7,max:.75}});
   expect(field.value).toBe('0.70-0.75');

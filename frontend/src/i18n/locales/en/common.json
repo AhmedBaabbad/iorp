@@ -22,7 +22,8 @@
     "add": "Add",
     "view": "View",
     "new": "New",
-    "ok": "OK"
+    "ok": "OK",
+    "print": "Print"
   },
   "states": {
     "loading": "Loading...",

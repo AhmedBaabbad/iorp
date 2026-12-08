@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useEnumLabel } from "@/i18n/enum-helpers";
 import Link from "next/link";
@@ -183,17 +184,17 @@ export function ShiftForm() {
                 {t("fields.type")}
                 <span style={styles.required} aria-hidden="true"> *</span>
               </span>
-              <select
+              <RecordCombobox aria-label={t("fields.type")}
                 style={sharedStyles.input}
                 value={values.shift_type}
-                onChange={(event) => updateField("shift_type", event.target.value as ShiftType)}
+                onChange={selectedValue => updateField("shift_type", selectedValue as ShiftType)}
                 disabled={isSubmitting}
                 required
               >
                 {(["morning", "evening", "night", "custom"] as ShiftType[]).map((type) => (
                   <option key={type} value={type}>{formatShiftType(type, tEnums)}</option>
                 ))}
-              </select>
+              </RecordCombobox>
             </label>
 
             <label style={sharedStyles.field}>
@@ -231,16 +232,16 @@ export function ShiftForm() {
                 {t("fields.status")}
                 <span style={styles.required} aria-hidden="true"> *</span>
               </span>
-              <select
+              <RecordCombobox aria-label={t("fields.status")}
                 style={sharedStyles.input}
                 value={values.status}
-                onChange={(event) => updateField("status", event.target.value as ShiftStatus)}
+                onChange={selectedValue => updateField("status", selectedValue as ShiftStatus)}
                 disabled={isSubmitting}
                 required
               >
                 <option value="active">{statusName("active")}</option>
                 <option value="inactive">{statusName("inactive")}</option>
-              </select>
+              </RecordCombobox>
             </label>
           </div>
 

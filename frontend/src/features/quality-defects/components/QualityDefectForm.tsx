@@ -107,9 +107,9 @@ export function QualityDefectForm({ qualityCheckId, recordedCategories = [], onC
           </label>
           <label style={sharedStyles.field}>
             <span style={sharedStyles.label}>{t("fields.severity")}</span>
-            <select style={sharedStyles.input} value={row.severity} onChange={e => update(row.key, { severity: e.target.value as DefectSeverity })}>
+            <RecordCombobox aria-label={t("fields.severity")} style={sharedStyles.input} value={row.severity} onChange={selectedValue => update(row.key, { severity: selectedValue as DefectSeverity })}>
               {SEVERITIES.map(s => <option key={s} value={s}>{enumT(`qualityDefect.severity.${s}`)}</option>)}
-            </select>
+            </RecordCombobox>
           </label>
           <label style={sharedStyles.field}>
             <span style={sharedStyles.label}>{t("fields.defectCount")}</span>

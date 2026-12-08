@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import { customerDisplayName } from "@/lib/customer-name";
 
 import Link from "next/link";
@@ -326,11 +327,11 @@ export function SamplesList() {
         hasFilters={filtered}>
         <label style={{ ...sharedStyles.field, flex: "1 1 180px" }}>
           <span style={sharedStyles.label}>{t("fields.finalOutcome")}</span>
-          <select style={sharedStyles.input} value={list.filters.outcome} onChange={(event) => list.setFilter("outcome", event.target.value)}>
+          <RecordCombobox aria-label={t("fields.finalOutcome")} style={sharedStyles.input} value={list.filters.outcome} onChange={selectedValue => list.setFilter("outcome", selectedValue)}>
             <option value="">{common("listFilters.all")}</option>
             {["pending", "accepted", "partially_accepted", "rejected", "cancelled"].map((value) =>
               <option key={value} value={value}>{outcomeLabel(value)}</option>)}
-          </select>
+          </RecordCombobox>
         </label>
       </ListToolbar>
 

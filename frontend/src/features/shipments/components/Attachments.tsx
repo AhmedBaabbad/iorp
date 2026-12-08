@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -44,7 +45,7 @@ export function Attachments({ owner, files, kinds, canChange, onChange }: {
     </ul>}
     {canChange && <div className={s.toolbar} style={{ marginBottom: 0 }}>
       {kinds.length > 1 && <label className={s.field}>{t("kind")}
-        <select value={kind} disabled={busy} onChange={e => setKind(e.target.value)}>{kinds.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</select>
+        <RecordCombobox aria-label={t("kind")} value={kind} disabled={busy} onChange={selectedValue => setKind(selectedValue)}>{kinds.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox>
       </label>}
       <FilePicker kind="attachment" label={t("upload")} busyLabel={t("uploading")} busy={busy} className={s.button} hintClassName={s.muted}
         onFile={file => upload(file)} onError={setError} />

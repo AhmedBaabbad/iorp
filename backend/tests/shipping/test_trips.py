@@ -268,3 +268,21 @@ def test_a_planned_trip_can_change_date_driver_and_type_but_not_after_departure(
     assert departed.status_code == 200, departed.text
     late = ship.client.patch(f"{TRIPS}/{trip['id']}", json={"driver_name": "Too late"})
     assert late.status_code == 400 and code(late) == "TRIP_NOT_PLANNING"
+
+
+def test_trip_list_searches_number_driver_plate_and_carrier_and_view_has_departure_time(ship):
+    by_driver = make_trip(ship, driver_name="Search driver 50%", vehicle_plate="FIND 77")
+    other = make_trip(ship, driver_name="Someone else", vehicle_plate="ZZZ 1")
+    carrier = make_trip(ship, mode="carrier", driver_name=None, driver_affiliation=None, vehicle_plate=None, carrier_name="Fast cargo")
+
+    def found(term):
+        response = ship.client.get(TRIPS, params={"search": term})
+        assert response.status_code == 200, response.text
+        return {row["id"] for row in response.json()["items"]}
+
+    assert found("search driver") == {by_driver["id"]}
+    assert found("find 77") == {by_driver["id"]}
+    assert found("FAST") == {carrier["id"]}
+    assert found(other["trip_no"]) == {other["id"]}
+    assert found("50%") == {by_driver["id"]}  # a "%" is matched literally, not as a wildcard
+    assert by_driver["departed_at"] is None and by_driver["completed_at"] is None

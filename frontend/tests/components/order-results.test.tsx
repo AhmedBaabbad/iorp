@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // PROD-OUTPUT-001: the final result section, its dialogs, and the close confirmation.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -93,8 +94,8 @@ describe("completed order", () => {
     ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add entry" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Disposition"), { target: { value: "sample" } });
-    fireEvent.change(within(dialog).getByLabelText("Quantity (kg)"), { target: { value: "4" } });
+    changeControl(within(dialog).getByLabelText("Disposition"), { target: { value: "sample" } });
+    changeControl(within(dialog).getByLabelText("Quantity (kg)"), { target: { value: "4" } });
     const save = within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(within(dialog).getByLabelText(/intentional sample/));
@@ -108,9 +109,9 @@ describe("completed order", () => {
     ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add entry" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Disposition"), { target: { value: "customer_good" } });
+    changeControl(within(dialog).getByLabelText("Disposition"), { target: { value: "customer_good" } });
     expect(within(dialog).getByRole("status").textContent).toBe("Allocated to customers: 400 kg · already recorded: 300 · remaining: 100");
-    fireEvent.change(within(dialog).getByLabelText("Quantity (kg)"), { target: { value: "120" } });
+    changeControl(within(dialog).getByLabelText("Quantity (kg)"), { target: { value: "120" } });
     expect(within(dialog).getByRole("status").textContent).toContain("only 100 kg remain of 400");
   });
 
@@ -122,7 +123,7 @@ describe("completed order", () => {
     ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />, "ar");
     fireEvent.click(await screen.findByRole("button", { name: "إضافة قيد" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("الكمية (kg)"), { target: { value: "5" } });
+    changeControl(within(dialog).getByLabelText("الكمية (kg)"), { target: { value: "5" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "حفظ" }));
     expect((await within(dialog).findByRole("alert")).textContent).toBe("«جيد للعملاء» يتجاوز المخصص 400.000 بمقدار 20.000. سجّل الزيادة «جيد للمخزون».");
   });
@@ -145,12 +146,12 @@ describe("closed order", () => {
     expect(screen.getByText("Effective quantity after corrections: 290 kg")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Correct" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Change (kg)"), { target: { value: "-300" } });
+    changeControl(within(dialog).getByLabelText("Change (kg)"), { target: { value: "-300" } });
     expect(within(dialog).getByRole("status").textContent).toContain("negative");
-    fireEvent.change(within(dialog).getByLabelText("Change (kg)"), { target: { value: "-5" } });
+    changeControl(within(dialog).getByLabelText("Change (kg)"), { target: { value: "-5" } });
     const submit = within(dialog).getByRole("button", { name: "Correct" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);  // reason still missing
-    fireEvent.change(within(dialog).getByLabelText("Correction reason"), { target: { value: "Scale drift" } });
+    changeControl(within(dialog).getByLabelText("Correction reason"), { target: { value: "Scale drift" } });
     fireEvent.click(submit);
     await waitFor(() => expect(posted("/entries/e1/corrections")).toEqual({ quantity: "-5", secondary_quantity: null, correction_reason: "Scale drift" }));
   });
@@ -176,7 +177,7 @@ describe("close confirmation", () => {
     expect(confirm.disabled).toBe(true);
     fireEvent.click(screen.getByLabelText(/zero output/));
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Why was nothing produced?"), { target: { value: "Material never arrived" } });
+    changeControl(screen.getByLabelText("Why was nothing produced?"), { target: { value: "Material never arrived" } });
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith({ reason: "Material never arrived", zeroOutput: true });
   });
@@ -203,7 +204,7 @@ describe("results screen", () => {
     expect(within(table).getByRole("link", { name: "عرض النتيجة" }).getAttribute("href")).toBe("/production-orders/po2#result");
     expect(within(table).getByText("90")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "السجلات السابقة" })).toBeNull();  // the legacy design is gone
-    fireEvent.change(screen.getByLabelText("حالة الأمر"), { target: { value: "closed" } });
+    changeControl(screen.getByLabelText("حالة الأمر"), { target: { value: "closed" } });
     await waitFor(() => expect(api.apiClient).toHaveBeenLastCalledWith("/production/production-results?status=closed&page=1&page_size=50"));
   });
 

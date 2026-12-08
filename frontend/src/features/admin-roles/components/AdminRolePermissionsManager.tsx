@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useEnumLabel } from "@/i18n/enum-helpers";
 import { useLocale, useTranslations } from "next-intl";
@@ -78,9 +79,9 @@ export function AdminRolePermissionsManager({ roleId, readOnly = false }: { role
       <div className={styles.heading}><div><h2>{t("permissionsTitle")}</h2><p>{t("permissionsSubtitle")}</p></div><span className={styles.badge}>{t("explorer.granted", {count: assignedScope.size})}</span></div>
       <div className={styles.toolbar}>
         <input className={styles.input} aria-label={tp("searchPlaceholder")} placeholder={tp("searchPlaceholder")} value={search} onChange={e => setSearch(e.target.value)} />
-        <select className={styles.input} aria-label={t("explorer.filter")} value={filter} onChange={e => setFilter(e.target.value)}>
+        <RecordCombobox className={styles.input} aria-label={t("explorer.filter")} value={filter} onChange={selectedValue => setFilter(selectedValue)}>
           {["all", "assigned", "unassigned"].map(value => <option key={value} value={value}>{t(`explorer.${value}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </div>
       {error ? <div role="alert" style={sharedStyles.error}>{error}</div> : null}
       {!role && !error ? <p role="status">{tp("loading")}</p> : null}
@@ -95,7 +96,7 @@ export function AdminRolePermissionsManager({ roleId, readOnly = false }: { role
               <label className={styles.permissionLabel}><input type="checkbox" checked={assigned} disabled={!editable} onChange={e => { const checked = e.target.checked; void mutate(() => checked ? assignAdminPermissionToRole(roleId, {permission_code: permission.code}) : removeAdminPermissionFromRole(roleId, permission.code)); }} /><strong>{name}</strong></label>
               <p>{permissionDescription(permission.code)}</p>
               <details className={styles.technical}><summary>{tp("permissionCode")}</summary><code dir="ltr">{permission.code}</code></details>
-              {assigned && permission.scopable ? <label className={styles.scope}>{ts("scopeLabel")}<select aria-label={`${ts("scopeLabel")}: ${name}`} disabled={!editable} value={assignedScope.get(permission.code) ?? "organization"} onChange={e => { const scope = e.target.value as AccessScope; void mutate(() => updateAdminRolePermissionScope(roleId, permission.code, scope)); }}>{SCOPE_OPTIONS.map(option => <option key={option} value={option} disabled={option === "team"}>{ts(option)}</option>)}</select></label> : null}
+              {assigned && permission.scopable ? <label className={styles.scope}>{ts("scopeLabel")}<RecordCombobox aria-label={`${ts("scopeLabel")}: ${name}`} disabled={!editable} value={assignedScope.get(permission.code) ?? "organization"} onChange={selectedValue => { const scope = selectedValue as AccessScope; void mutate(() => updateAdminRolePermissionScope(roleId, permission.code, scope)); }}>{SCOPE_OPTIONS.map(option => <option key={option} value={option} disabled={option === "team"}>{ts(option)}</option>)}</RecordCombobox></label> : null}
             </article>;
           })}</div>
         </details>)}

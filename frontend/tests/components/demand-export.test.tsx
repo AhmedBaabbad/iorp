@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // PROD-EXPORT-001: the demands screen exports what it shows (same filters, every page) as an Excel file.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -45,7 +46,7 @@ describe("demands export", () => {
     fetchMock.mockResolvedValue(new Response(new Blob(["xlsx"]), { status: 200, headers: { "content-disposition": "attachment; filename*=UTF-8''%D8%B7%D9%84%D8%A8%D8%A7%D8%AA.xlsx" } }));
     ui(<DemandList />);
     await waitForListReady();
-    fireEvent.change(screen.getByLabelText("بحث"), { target: { value: "PD-7" } });
+    changeControl(screen.getByLabelText("بحث"), { target: { value: "PD-7" } });
     await waitFor(()=>expect(api.apiClient.mock.calls.some(([path])=>String(path).includes("search=PD-7"))).toBe(true));
     const button = screen.getByRole("button", { name: "تصدير Excel" }) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(false));  // the list reloads first

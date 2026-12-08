@@ -106,9 +106,9 @@ export function DemandFromSalesOrder() {
           )}
           <label className={s.field}>{t("requestedDeliveryDate")}<input type="date" value={delivery} onChange={(e) => setDelivery(e.target.value)} /></label>
           <label className={s.field}>{t("priority")}
-            <select value={priority} onChange={(e) => setPriority(e.target.value as DemandPriority)}>
+            <RecordCombobox aria-label={t("priority")} value={priority} onChange={selectedValue => setPriority(selectedValue as DemandPriority)}>
               {priorities.map((v) => <option key={v} value={v}>{t(`priorities.${v}`)}</option>)}
-            </select>
+            </RecordCombobox>
           </label>
           <label className={s.field}>{t("notes")}<textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         </div>

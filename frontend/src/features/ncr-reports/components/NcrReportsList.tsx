@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -59,17 +60,17 @@ export function NcrReportsList() {
       <label className={s.field}>{t("filters.search")}
         <input type="search" value={filters.search} placeholder={t("filters.searchPlaceholder")} onChange={e => set("search", e.target.value)} /></label>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
           <option value="">{t("filters.all")}</option>{NCR_STATUSES.map(v => <option key={v} value={v}>{t(`statuses.${v}`)}</option>)}
-        </select></label>
+        </RecordCombobox></label>
       <label className={s.field}>{t("fields.source_type")}
-        <select value={filters.source_type} onChange={e => set("source_type", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.source_type")} value={filters.source_type} onChange={selectedValue => set("source_type", selectedValue)}>
           <option value="">{t("filters.all")}</option>{NCR_SOURCES.map(v => <option key={v} value={v}>{t(`sources.${v}`)}</option>)}
-        </select></label>
+        </RecordCombobox></label>
       <label className={s.field}>{t("fields.severity")}
-        <select value={filters.severity} onChange={e => set("severity", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.severity")} value={filters.severity} onChange={selectedValue => set("severity", selectedValue)}>
           <option value="">{t("filters.all")}</option>{SEVERITIES.map(v => <option key={v} value={v}>{t(`severities.${v}`)}</option>)}
-        </select></label>
+        </RecordCombobox></label>
       <label className={s.field}>{t("filters.dateFrom")}<input type="date" value={filters.date_from} onChange={e => set("date_from", e.target.value)} /></label>
       <label className={s.field}>{t("filters.dateTo")}<input type="date" value={filters.date_to} onChange={e => set("date_to", e.target.value)} /></label>
       <label><input type="checkbox" checked={filters.open_only} onChange={e => set("open_only", e.target.checked)} /> {t("filters.openOnly")}</label>

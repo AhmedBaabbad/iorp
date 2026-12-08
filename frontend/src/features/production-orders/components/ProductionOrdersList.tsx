@@ -152,27 +152,25 @@ export function ProductionOrdersList() {
         </label>
         <label style={sharedStyles.field}>
           <span style={sharedStyles.label}>{t("fields.status")}</span>
-          <select
+          <RecordCombobox aria-label={t("fields.status")}
             style={sharedStyles.input}
             value={filters.status}
-            onChange={(event) =>
-              updateFilter("status", event.target.value)
+            onChange={selectedValue => updateFilter("status", selectedValue)
             }
           >
             <option value="">{t("allStatuses")}</option>
             {PRODUCTION_ORDER_STATUSES.map((value) => (
               <option key={value} value={value}>{enums(`enums.productionOrder.status.${value}`)}</option>
             ))}
-          </select>
+          </RecordCombobox>
         </label>
 
         <label style={sharedStyles.field}>
           <span style={sharedStyles.label}>{t("fields.priority")}</span>
-          <select
+          <RecordCombobox aria-label={t("fields.priority")}
             style={sharedStyles.input}
             value={filters.priority}
-            onChange={(event) =>
-              updateFilter("priority", event.target.value)
+            onChange={selectedValue => updateFilter("priority", selectedValue)
             }
           >
             <option value="">{t("allPriorities")}</option>
@@ -180,7 +178,7 @@ export function ProductionOrdersList() {
             <option value="high">{enums("enums.productionOrder.priority.high")}</option>
             <option value="normal">{enums("enums.productionOrder.priority.normal")}</option>
             <option value="low">{enums("enums.productionOrder.priority.low")}</option>
-          </select>
+          </RecordCombobox>
         </label>
 
         <label style={sharedStyles.field}>

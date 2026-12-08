@@ -44,7 +44,10 @@ describe("demand status visibility", () => {
   it("hides one status, remembers it in this browser and in the URL", async () => {
     ui();
     await waitFor(() => expect(listCalls()).toHaveLength(1));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Draft" }));
+    const statuses = screen.getByRole("combobox", {name: "Statuses shown"});
+    fireEvent.click(statuses);
+    fireEvent.click(screen.getByRole("option", {name: "Draft"}));
+    expect(screen.queryByRole("listbox")).toBeNull();
     await waitFor(() => expect(listCalls()).toHaveLength(2));
     expect(statusesOf(listCalls()[1])).toEqual(["ready_for_planning", "partially_planned"]);
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("ready_for_planning,partially_planned");
@@ -54,7 +57,8 @@ describe("demand status visibility", () => {
   it("show all sends no status filter", async () => {
     ui();
     await waitFor(() => expect(listCalls()).toHaveLength(1));
-    fireEvent.click(screen.getAllByRole("button", { name: "Show all" })[0]);
+    fireEvent.click(screen.getByRole("combobox", {name: "Statuses shown"}));
+    fireEvent.click(screen.getByRole("option", {name: "Show all"}));
     await waitFor(() => expect(listCalls()).toHaveLength(2));
     expect(statusesOf(listCalls()[1])).toEqual([]);
   });

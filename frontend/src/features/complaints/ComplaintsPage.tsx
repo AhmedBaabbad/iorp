@@ -113,12 +113,12 @@ export function ComplaintsList() {
     <div className={s.toolbar}>
       <SortChoice sort={list.sort} onSort={list.setSort} />
       <input aria-label={t('search')} placeholder={t('searchPlaceholder')} value={list.filters.search} onChange={e => list.setFilter('search', e.target.value)} />
-      <select aria-label={t('fields.status')} value={list.filters.status} onChange={e => list.setFilter('status', e.target.value)}>
+      <RecordCombobox aria-label={t('fields.status')} value={list.filters.status} onChange={selectedValue => list.setFilter('status', selectedValue)}>
         <option value="">{t('allStatuses')}</option>{STATUSES.map(k => <option key={k} value={k}>{t(`statuses.${k}`)}</option>)}
-      </select>
-      <select aria-label={t('fields.department')} value={list.filters.department} onChange={e => list.setFilter('department', e.target.value)}>
+      </RecordCombobox>
+      <RecordCombobox aria-label={t('fields.department')} value={list.filters.department} onChange={selectedValue => list.setFilter('department', selectedValue)}>
         <option value="">{t('allDepartments')}</option>{DEPARTMENTS.map(k => <option key={k} value={k}>{t(`departments.${k}`)}</option>)}
-      </select>
+      </RecordCombobox>
       <label><input type="checkbox" checked={list.filters.overdue === 'true'} onChange={e => list.setFilter('overdue', e.target.checked ? 'true' : '')} style={{ width: 'auto' }} /> {t('overdueOnly')}</label>
     </div>
     {error && <p role="alert" className={s.error}>{error}</p>}
@@ -266,7 +266,7 @@ export function ComplaintCreate({ customerId = '' }: { customerId?: string }) {
     } catch (err) { setError(errorText(err, t, t('errors.save'))); } finally { setBusy(false); }
   }
   const select = (key: keyof typeof values, group: string, keys: string[]) =>
-    <select value={values[key]} onChange={e => set(key, e.target.value)}>{keys.map(k => <option key={k} value={k}>{t(`${group}.${k}`)}</option>)}</select>;
+    <RecordCombobox aria-label={t('fields.'+key)} value={values[key]} onChange={selectedValue => set(key, selectedValue)}>{keys.map(k => <option key={k} value={k}>{t(`${group}.${k}`)}</option>)}</RecordCombobox>;
   return <Frame><PermissionGuard code={prefix + 'create'}>
     <Link href="/complaints">← {t('back')}</Link>
     <h1>{t('registerTitle')}</h1><p className={s.muted}>{t('registerHint')}</p>
@@ -395,12 +395,12 @@ export function ComplaintDetail({ id }: { id: string }) {
         <div className={s.grid}>
           {operation === 'assign' && <>
             <SearchSelect title={t('form.assignee')} endpoint={`${root}/${id}/assignees`} value={fields.owner_user_id || ''} onChange={v => set('owner_user_id', v)} />
-            <Field name={t('fields.department')}><select value={fields.department} onChange={e => set('department', e.target.value)}>{DEPARTMENTS.map(k => <option key={k} value={k}>{t(`departments.${k}`)}</option>)}</select></Field>
+            <Field name={t('fields.department')}><RecordCombobox aria-label={t('fields.department')} value={fields.department} onChange={selectedValue => set('department', selectedValue)}>{DEPARTMENTS.map(k => <option key={k} value={k}>{t(`departments.${k}`)}</option>)}</RecordCombobox></Field>
             <Field name={t('fields.resolutionDue')}><input type="date" min={row.received_date} required value={fields.due_date} onChange={e => set('due_date', e.target.value)} /></Field>
             {text('reason', t('form.assignReason'))}
           </>}
           {operation === 'investigate' && <>
-            <Field name={t('investigation.finding')}><select value={fields.finding} onChange={e => set('finding', e.target.value)}>{FINDINGS.map(k => <option key={k} value={k}>{t(`findings.${k}`)}</option>)}</select></Field>
+            <Field name={t('investigation.finding')}><RecordCombobox aria-label={t('investigation.finding')} value={fields.finding} onChange={selectedValue => set('finding', selectedValue)}>{FINDINGS.map(k => <option key={k} value={k}>{t(`findings.${k}`)}</option>)}</RecordCombobox></Field>
             {text('investigation', t('form.investigation'))}{text('containment', t('form.containment'), false)}
           </>}
           {operation === 'resolve' && <>{text('resolution', t('form.resolution'))}{text('implementation_evidence', t('form.evidence'))}{text('customer_response', t('form.customerResponse'))}</>}
@@ -410,7 +410,7 @@ export function ComplaintDetail({ id }: { id: string }) {
           </>}
           {operation === 'refer_quality' && text('notes', t('form.referral'))}
           {operation === 'link' && <>
-            <Field name={t('form.referenceKind')}><select value={fields.kind} onChange={e => { set('kind', e.target.value); set('record_id', ''); }}>{KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</select></Field>
+            <Field name={t('form.referenceKind')}><RecordCombobox aria-label={t('form.referenceKind')} value={fields.kind} onChange={selectedValue => { set('kind', selectedValue); set('record_id', ''); }}>{KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox></Field>
             <SearchSelect key={fields.kind} title={t('form.reference')} endpoint={`${root}/${id}/references?kind=${fields.kind}`} value={fields.record_id || ''} onChange={v => set('record_id', v)} />
           </>}
           {operation === 'attach' && <Field name={t('form.file')}>

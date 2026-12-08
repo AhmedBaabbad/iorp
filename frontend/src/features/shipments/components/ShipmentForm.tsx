@@ -433,7 +433,7 @@ export function ShipmentForm({ shipmentId }: { shipmentId?: string }) {
     <label className={s.field}>{t("fields.notes")}<textarea maxLength={4000} value={h.notes} onChange={e => set("notes", e.target.value)} /></label>
   </FormBox>;
 
-  return <PageFrame title={title} subtitle={t("formSubtitle")} action={<Link href={back} className={s.button}>{t("back")}</Link>}>
+  return <PageFrame section="Shipping" title={title} subtitle={t("formSubtitle")} action={<Link href={back} className={s.button}>{t("back")}</Link>}>
     {loading ? <p className={s.muted}>{messages("loading.default")}</p> : <form noValidate onKeyDownCapture={unsaved.onKeyboardInteraction} onChangeCapture={unsaved.onInteraction} onClickCapture={unsaved.onInteraction} onSubmit={submit} aria-label={title}>{unsaved.confirmation}
       {locked && <p role="status" className={s.error}>{t("lockedHint")}</p>}
       <p className={`${box.legend} ${s.muted}`}>{t("boxLegend")}</p>

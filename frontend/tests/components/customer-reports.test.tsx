@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,8 +27,8 @@ describe('customer report audience',()=>{
     mocks.definitions.mockResolvedValue([sample]);
     ui(<ReportForm definition={sample}/>);
     await screen.findByLabelText('Evaluations');
-    fireEvent.change(screen.getByLabelText('Sample status'),{target:{value:'evaluated'}});
-    fireEvent.change(screen.getByLabelText('Product'),{target:{value:'custom_product'}});
+    changeControl(screen.getByLabelText('Sample status'),{target:{value:'evaluated'}});
+    changeControl(screen.getByLabelText('Product'),{target:{value:'custom_product'}});
     fireEvent.click(screen.getByRole('button',{name:'Preview'}));
     await waitFor(()=>expect(mocks.request).toHaveBeenCalledWith(sample.key,'preview',expect.objectContaining({sample_status:'evaluated',product:'custom_product',sections:['samples','sample_evaluations']})));
     await waitFor(()=>expect((screen.getByRole('button',{name:/Download/}) as HTMLButtonElement).disabled).toBe(false));
@@ -38,7 +39,7 @@ describe('customer report audience',()=>{
     ui(<ReportForm definition={definition} fixedParams={{customer_id:'customer-1'}}/>);
     await screen.findByLabelText('Internal notes');
     mocks.definitions.mockResolvedValue([{...definition,sections:[definition.sections[0]]}]);
-    fireEvent.change(screen.getByLabelText('Audience'),{target:{value:'customer'}});
+    changeControl(screen.getByLabelText('Audience'),{target:{value:'customer'}});
     await waitFor(()=>expect(screen.queryByLabelText('Internal notes')).toBeNull());
     fireEvent.click(screen.getByRole('button',{name:'Preview'}));
     await waitFor(()=>expect(mocks.request).toHaveBeenCalledWith(definition.key,'preview',expect.objectContaining({customer_id:'customer-1',audience:'customer',sections:['information']})));

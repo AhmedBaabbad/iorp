@@ -67,16 +67,16 @@ export function QualityRejectionsList() {
         <input type="search" value={filters.search} placeholder={t("filters.searchPlaceholder")} onChange={e => set("search", e.target.value)} />
       </label>
       <label className={s.field}>{t("fields.dispositionStatus")}
-        <select value={filters.disposition_status} onChange={e => set("disposition_status", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.dispositionStatus")} value={filters.disposition_status} onChange={selectedValue => set("disposition_status", selectedValue)}>
           <option value="">{t("filters.allStatuses")}</option>
           {DISPOSITION_STATUSES.map(v => <option key={v} value={v}>{enums(`dispositionStatus.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.disposition")}
-        <select value={filters.disposition} onChange={e => set("disposition", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.disposition")} value={filters.disposition} onChange={selectedValue => set("disposition", selectedValue)}>
           <option value="">{t("filters.allDispositions")}</option>
           {DISPOSITIONS.map(v => <option key={v} value={v}>{enums(`disposition.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.rejectionReason")}
         <RecordCombobox aria-label={t("fields.rejectionReason")} value={filters.rejection_reason} onChange={e => set("rejection_reason", e)}>

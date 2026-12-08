@@ -5,13 +5,16 @@ import { formatThickness } from "@/lib/spec-value";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
+import { Dialog as Modal } from "@/components/ui/Dialog";
+import { Detail as Item, Details, DialogFooter, Notice, RecordHeader, StatusBadge, buttonClass, type RecordAction } from "@/components/ui/RecordLayout";
 import { useHasAnyPermission } from "@/features/auth/permission-hooks";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
+import { useProductName } from "@/features/masterdata";
 import { S } from "@/lib/shipping-permissions";
 import { approveReturn, cancelReturn, downloadReturnNote, getReturn, receiveReturn, rejectReturn, type ReceiveBody } from "../api";
 import { DECIMAL, shippingErrorMessage } from "../shipping-errors";
@@ -20,11 +23,16 @@ import { Attachments } from "./Attachments";
 import { ReturnStatusBadge } from "./ShipmentStatusBadge";
 import { Signatures } from "@/components/Signatures";
 
-function Item({ label, children }: { label: string; children: ReactNode }) {
-  return <div><dt className={s.muted}>{label}</dt><dd style={{ margin: "4px 0 0", overflowWrap: "anywhere" }}>{children}</dd></div>;
-}
-
 type Dialog = "approve" | "reject" | "receive" | "cancel";
+
+// A line picked from a product is named by its product in the screen's language; an older line by its typed description.
+function useLineName() {
+  const productName = useProductName();
+  return (value: ShipmentReturn, line: ShipmentReturn["lines"][number]) => {
+    const product = value.line_products?.[line.id];
+    return product ? productName(product) : line.description;
+  };
+}
 
 // One return: its delivery note, cause and responsibility, the items expected and received, the next step, photos,
 // the PDF and the history.
@@ -36,6 +44,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
   const fmt = useFormatter();
   const units = useTranslations("common.units.units");
   const unit = (code: string) => (units.has(code) ? units(code) : code);
+  const lineName = useLineName();
   const canAttach = useHasAnyPermission([S.RETURNS_CREATE, S.RETURNS_APPROVE, S.RETURNS_RECEIVE]);
   const [x, setX] = useState<ShipmentReturn | null>(null);
   const customerName = useCustomerNames([x?.customer_id]);
@@ -55,28 +64,28 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
     catch (e) { setError(shippingErrorMessage(e, errors)); } finally { setBusy(null); }
   }
 
-  const back = <Link href="/shipment-returns" className={s.button}>{t("backToList")}</Link>;
-  if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
-  if (!x) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
+  const back = <Link href="/shipment-returns" className={buttonClass()}>{t("backToList")}</Link>;
+  if (loading) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
+  if (!x) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><Notice tone="danger" role="alert">{error || t("notFound")}</Notice></PageFrame>;
   const received = x.status === "received";
   const kg = (value: string | null) => (value ? fmt.quantity(value, unit("kg")) : "—");
-  const button = (action: Dialog, kind = s.primary) => x.actions.includes(action) &&
-    <button type="button" className={`${s.button} ${kind}`} disabled={busy !== null} onClick={() => setDialog(action)}>{t(`actions.${action}`)}</button>;
+  const step = (action: Dialog): RecordAction[] => x.actions.includes(action)
+    ? [{key: action, label: t(`actions.${action}`), onClick: () => setDialog(action), disabled: busy !== null}] : [];
+  // The next step (approve, then receive) is the one primary action; reject and cancel are destructive and come last.
+  const [primary = null] = [...step("approve"), ...step("receive")];
+  const print: RecordAction[] = (["ar", "en"] as const).map(lang => ({key: lang, disabled: busy !== null,
+    label: busy === `pdf-${lang}` ? shipping("preparing") : t(`download.${lang}`), onClick: () => void run(`pdf-${lang}`, () => downloadReturnNote(x.id, lang))}));
 
-  return <PageFrame title={x.return_no} subtitle={`${customerName(x.customer_id, x.customer_name)} — ${t(`kinds.${x.kind}`)}`} action={back}><RecordHistoryTabs entityType="shipment_return" entityId={returnId} namespace="shipping.recordHistory">
-    {error && <p role="alert" className={s.error}>{error}</p>}
+  return <PageFrame section="Shipping" title={x.return_no} subtitle={`${customerName(x.customer_id, x.customer_name)} — ${t(`kinds.${x.kind}`)}`} action={back}><RecordHistoryTabs entityType="shipment_return" entityId={returnId} namespace="shipping.recordHistory">
+    {error && <Notice tone="danger" role="alert">{error}</Notice>}
+    <RecordHeader label={t("detailTitle")} primary={primary} print={print} danger={[...step("reject"), ...step("cancel")]} badges={<>
+      <ReturnStatusBadge status={x.status} /><StatusBadge>{t(`kinds.${x.kind}`)}</StatusBadge>
+      {x.is_late && <StatusBadge tone="danger">{t("late")}</StatusBadge>}
+    </>} />
     <section className={s.panel}>
-      <div className={s.actions} style={{ justifyContent: "space-between", marginBottom: 16 }}>
-        <span className={s.actions}><ReturnStatusBadge status={x.status} />{x.is_late && <span className={`${s.badge} ${s.urgent}`}>{t("late")}</span>}</span>
-        <span className={s.actions}>
-          {(["ar", "en"] as const).map(lang => <button key={lang} type="button" className={s.button} disabled={busy !== null}
-            onClick={() => void run(`pdf-${lang}`, () => downloadReturnNote(x.id, lang))}>{busy === `pdf-${lang}` ? shipping("preparing") : t(`download.${lang}`)}</button>)}
-          {button("approve")}{button("reject", s.danger)}{button("receive")}{button("cancel", s.danger)}
-        </span>
-      </div>
       <p className={s.muted} style={{ marginTop: 0 }}>{t(`kindHints.${x.kind}`)}</p>
-      <dl className={s.grid} style={{ margin: 0 }}>
-        <Item label={t("fields.note")}><Link href={`/shipments/${x.shipment_id}`}><bdi>{x.shipment_no}</bdi></Link>
+      <Details>
+        <Item label={t("fields.note")}><Link href={`/shipments/${x.shipment_id}`}><bdi dir="ltr">{x.shipment_no}</bdi></Link>
           {x.kind === "delivery" && x.attempt > 1 && <div className={s.muted}>{shipping("attemptBadge", { n: String(x.attempt) })}</div>}</Item>
         <Item label={t("fields.customer")}>{customerName(x.customer_id, x.customer_name)}</Item>
         <Item label={t("fields.requested_at")}>{fmt.dateTime(x.requested_at)} — {x.created_by_name ?? "—"}</Item>
@@ -89,7 +98,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
         {x.received_at && <Item label={t("fields.received")}>{fmt.dateTime(x.received_at)} — {x.received_by_name ?? "—"}
           {x.receipt_notes && <div style={{ whiteSpace: "pre-wrap" }}>{x.receipt_notes}</div>}</Item>}
         {x.cancel_reason && <Item label={shipping("statuses.cancelled")}>{x.cancel_reason}</Item>}
-      </dl>
+      </Details>
       {x.details && <p style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}><span className={s.muted}>{t("fields.details")}: </span>{x.details}</p>}
     </section>
     <section className={s.panel} aria-label={shipping("sections.lines")}>
@@ -99,7 +108,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
           <th>{t("fields.returned")}</th><th>{t("fields.received_quantity")}</th><th>{t("fields.weight")}</th></tr></thead>
         <tbody>{x.lines.map(l => <tr key={l.id}>
           <td>{l.line_no}</td>
-          <td>{l.description}{l.production_order_no && <div className={s.muted}>{shipping("lineFields.production_order")}: <bdi dir="ltr">{l.production_order_no}</bdi></div>}</td>
+          <td>{lineName(x, l)}{l.production_order_no && <div className={s.muted}>{shipping("lineFields.production_order")}: <bdi dir="ltr">{l.production_order_no}</bdi></div>}</td>
           <td><bdi>{l.width_mm !== null ? String(Number(l.width_mm)) : "—"}</bdi></td>
           <td><bdi dir="ltr">{l.thickness_mm !== null ? formatThickness(l.thickness_mm, l.thickness_max_mm) : "—"}</bdi></td>
           <td><bdi>{fmt.quantity(l.quantity, unit(l.unit))}</bdi></td>
@@ -137,6 +146,7 @@ function ReceiveDialog({ value, busy, onClose, onConfirm }: { value: ShipmentRet
   const unit = (code: string) => (units.has(code) ? units(code) : code);
   const [got, setGot] = useState<Record<string, { quantity: string; weight: string }>>(
     Object.fromEntries(value.lines.map(l => [l.id, { quantity: String(Number(l.quantity)), weight: l.weight !== null ? String(Number(l.weight)) : "" }])));
+  const lineName = useLineName();
   const [notes, setNotes] = useState("");
   const required = QUALITY_REASONS.includes(value.reason);
   const [toQuality, setToQuality] = useState(required);
@@ -149,12 +159,11 @@ function ReceiveDialog({ value, busy, onClose, onConfirm }: { value: ShipmentRet
     onConfirm({ notes: notes.trim() || null, send_to_quality: toQuality, lines: value.lines.map(l => ({ return_line_id: l.id, received_quantity: got[l.id].quantity.trim(),
       received_weight: got[l.id].weight.trim() || null })) });
   }
-  return <div className={s.overlay} onKeyDown={e => { if (e.key === "Escape" && !busy) onClose(); }}>
-    <form role="dialog" aria-modal="true" aria-label={t("receiveDialog.title")} className={`${s.panel} ${s.dialog}`} onSubmit={submit}>
-      <h2 style={{ margin: 0 }}>{t("receiveDialog.title")}</h2>
+  return <Modal title={t("receiveDialog.title")} busy={busy} onClose={onClose} onSubmit={submit}
+    footer={<DialogFooter submitLabel={t("receiveDialog.confirm")} onCancel={onClose} busy={busy} disabled={!ok} />}>
       <p className={s.muted} style={{ margin: 0 }}>{t("receiveDialog.text")}</p>
       {value.lines.map(l => <div key={l.id} className={s.grid}>
-        <label className={s.field}>{`${l.line_no}. ${l.description}`} — {shipping("deliverDialog.of", { quantity: fmt.quantity(l.quantity, unit(l.unit)) })}
+        <label className={s.field}>{`${l.line_no}. ${lineName(value, l)}`} — {shipping("deliverDialog.of", { quantity: fmt.quantity(l.quantity, unit(l.unit)) })}
           <input inputMode="decimal" dir="ltr" aria-label={`${t("fields.received_quantity")} ${l.line_no}`} value={got[l.id].quantity} disabled={busy}
             onChange={e => set(l.id, "quantity", e.target.value)} /></label>
         <label className={s.field}>{`${t("fields.weight")} (${unit(l.weight_unit)})`}
@@ -164,12 +173,7 @@ function ReceiveDialog({ value, busy, onClose, onConfirm }: { value: ShipmentRet
       <label className={s.field}>{t("receiveDialog.notes")}<textarea maxLength={2000} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>
       <label><input type="checkbox" checked={toQuality} disabled={busy || required} onChange={e => setToQuality(e.target.checked)} /> {t("receiveDialog.toQuality")}</label>
       <p className={s.muted} style={{ margin: 0 }}>{required ? t("receiveDialog.qualityRequired") : t("receiveDialog.toStockHint")}</p>
-      <div className={s.actions}>
-        <button type="button" className={s.button} disabled={busy} onClick={onClose}>{shipping("cancel")}</button>
-        <button type="submit" className={`${s.button} ${s.primary}`} disabled={busy || !ok}>{t("receiveDialog.confirm")}</button>
-      </div>
-    </form>
-  </div>;
+  </Modal>;
 }
 
 // What happened to the goods once back: in stock, or quality's inspections and decisions (read from quality).
@@ -182,7 +186,7 @@ function QualityPanel({ value }: { value: ShipmentReturn }) {
   const quality = value.quality;
   return <section className={s.panel} aria-label={t("title")}>
     <h2 style={{ marginTop: 0 }}>{t("title")}</h2>
-    {status && <p className={status === "done" || status === "not_required" ? s.muted : s.error} style={{ marginTop: 0 }}>{t(`status.${status}`)}</p>}
+    {status && <Notice tone={status === "done" || status === "not_required" ? "success" : "warning"}>{t(`status.${status}`)}</Notice>}
     {quality && quality.inspections.length > 0 && <ul style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 6 }}>
       {quality.inspections.map(i => <li key={i.id}><Link href={`/quality-checks/${i.id}`}><bdi>{i.inspection_code}</bdi></Link>
         {" — "}{t.has(`checkStatus.${i.status}`) ? t(`checkStatus.${i.status}`) : i.status}

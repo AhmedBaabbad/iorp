@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useEnumLabel } from "@/i18n/enum-helpers";
 import Link from "next/link";
@@ -198,10 +199,10 @@ export function AttentionTable({ items, total, kinds, title }: { items: Dashboar
       <div className={s.panelHead}>
         <h2 className={s.panelTitle}>{title ?? t("attention")} {total ? <span className={s.muted}>({total})</span> : null}</h2>
         {available.length > 1 ? (
-          <select className={s.select} value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("kind")}>
+          <RecordCombobox className={s.select} value={kind} onChange={selectedValue => setKind(selectedValue)} aria-label={t("kind")}>
             <option value="">{t("allKinds")}</option>
             {available.map((k) => <option key={k} value={k}>{kinds(k)}</option>)}
-          </select>
+          </RecordCombobox>
         ) : null}
       </div>
       {rows.length === 0 ? <p className={s.muted}>{t("nothingWaiting")}</p> : (

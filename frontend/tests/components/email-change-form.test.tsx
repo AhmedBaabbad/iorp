@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
 import {it,expect,vi,afterEach} from 'vitest';
 import {NextIntlClientProvider} from 'next-intl';
@@ -11,8 +12,8 @@ afterEach(()=>{cleanup();vi.clearAllMocks();});
 it.each(['ar','en'])('requires owner credentials and displays both verification inputs in %s',async locale=>{
  mocks.api.mockResolvedValue({});const labels=locale==='ar'?ar.emailChange:en.emailChange;
  render(<NextIntlClientProvider locale={locale} messages={{profile:locale==='ar'?ar:en}}><EmailChangeForm/></NextIntlClientProvider>);
- fireEvent.change(screen.getByLabelText(labels.email),{target:{value:'new@example.com'}});
- fireEvent.change(screen.getByLabelText(labels.password),{target:{value:'current-password'}});
+ changeControl(screen.getByLabelText(labels.email),{target:{value:'new@example.com'}});
+ changeControl(screen.getByLabelText(labels.password),{target:{value:'current-password'}});
  fireEvent.click(screen.getByRole('button',{name:labels.request}));
  await screen.findByLabelText(labels.oldCode);
  expect(screen.getByLabelText(labels.newCode)).toBeTruthy();
@@ -23,8 +24,8 @@ it.each(['ar','en'])('requires owner credentials and displays both verification 
 it.each(['CURRENT_PASSWORD_INCORRECT','EMAIL_UNCHANGED','EMAIL_DELIVERY_FAILED'])('explains %s instead of hiding the cause',async code=>{
  mocks.api.mockRejectedValue(new ApiClientError('Request failed',400,{code}));
  render(<NextIntlClientProvider locale="en" messages={{profile:en}}><EmailChangeForm/></NextIntlClientProvider>);
- fireEvent.change(screen.getByLabelText(en.emailChange.email),{target:{value:'new@example.com'}});
- fireEvent.change(screen.getByLabelText(en.emailChange.password),{target:{value:'password'}});
+ changeControl(screen.getByLabelText(en.emailChange.email),{target:{value:'new@example.com'}});
+ changeControl(screen.getByLabelText(en.emailChange.password),{target:{value:'password'}});
  fireEvent.click(screen.getByRole('button',{name:en.emailChange.request}));
  expect((await screen.findByRole('alert')).textContent).toBe(en.emailChange.errors[code as keyof typeof en.emailChange.errors]);
 });

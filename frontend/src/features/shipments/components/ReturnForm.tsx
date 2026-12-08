@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -50,9 +51,9 @@ export function ReturnForm({ shipmentId }: { shipmentId: string }) {
 
   const back = note ? `/shipments/${note.id}` : "/shipment-returns";
   const backLink = <Link href={back} className={s.button}>{shipping("back")}</Link>;
-  if (!shipmentId) return <PageFrame title={t("newTitle")} action={backLink}><p className={s.muted}>{t("chooseNote")}</p></PageFrame>;
-  if (loading) return <PageFrame title={t("newTitle")} action={backLink}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
-  if (!note) return <PageFrame title={t("newTitle")} action={backLink}><p role="alert" className={s.error}>{error || shipping("notFound")}</p></PageFrame>;
+  if (!shipmentId) return <PageFrame section="Shipping" title={t("newTitle")} action={backLink}><p className={s.muted}>{t("chooseNote")}</p></PageFrame>;
+  if (loading) return <PageFrame section="Shipping" title={t("newTitle")} action={backLink}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
+  if (!note) return <PageFrame section="Shipping" title={t("newTitle")} action={backLink}><p role="alert" className={s.error}>{error || shipping("notFound")}</p></PageFrame>;
 
   const available = (id: string) => Number(note.line_returns[id]?.returnable ?? 0);
   const chosen = note.lines.filter(l => (lines[l.id]?.quantity ?? "").trim());
@@ -75,7 +76,7 @@ export function ReturnForm({ shipmentId }: { shipmentId: string }) {
     } catch (e) { setError(shippingErrorMessage(e, errors)); setBusy(false); }
   }
 
-  return <PageFrame title={t("newTitle")} subtitle={t("newSubtitle", { number: note.shipment_no })} action={backLink}>
+  return <PageFrame section="Shipping" title={t("newTitle")} subtitle={t("newSubtitle", { number: note.shipment_no })} action={backLink}>
     <form onSubmit={submit} aria-label={t("newTitle")}>
       {late && <p role="status" className={s.error}>{t("lateHint", { days: String(windowDays) })}</p>}
       {nothingLeft && <p role="status" className={s.error}>{t("nothingLeft")}</p>}
@@ -102,9 +103,9 @@ export function ReturnForm({ shipmentId }: { shipmentId: string }) {
         <section className={s.panel}>
           <div className={s.grid}>
             <label className={s.field}>{t("fields.reason")}
-              <select required value={reason} onChange={e => setReason(e.target.value as CustomerReason)}>
+              <RecordCombobox aria-label={t("fields.reason")} required value={reason} onChange={selectedValue => setReason(selectedValue as CustomerReason)}>
                 <option value="">—</option>{CUSTOMER_REASONS.map(r => <option key={r} value={r}>{t(`reasons.${r}`)}</option>)}
-              </select></label>
+              </RecordCombobox></label>
             <label className={s.field}>{t("fields.customer_reference")}<input dir="ltr" maxLength={80} value={reference} onChange={e => setReference(e.target.value)} /></label>
             {reason === "transit_damage" && note.delivery_method === "carrier" &&
               <label className={s.field}>{t("fields.carrier_claim_ref")}<input dir="ltr" maxLength={80} value={claim} onChange={e => setClaim(e.target.value)} /></label>}

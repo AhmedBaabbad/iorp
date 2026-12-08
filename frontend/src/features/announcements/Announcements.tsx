@@ -69,11 +69,11 @@ export function AnnouncementsList() {
     action={<Link href="/admin/announcements/new" style={sharedStyles.button}>{t("new")}</Link>}>
     <input style={{ ...sharedStyles.input, maxWidth: 360, marginBottom: 12 }} aria-label={t("search")} placeholder={t("searchPlaceholder")}
       value={list.filters.search} onChange={(e) => list.setFilter("search", e.target.value)} />
-    <select style={{ ...sharedStyles.input, maxWidth: 220, marginBottom: 12, marginInlineStart: 8 }} aria-label={t("columns.state")} value={list.filters.state}
-      onChange={(e) => list.setFilter("state", e.target.value)}>
+    <RecordCombobox style={{ ...sharedStyles.input, maxWidth: 220, marginBottom: 12, marginInlineStart: 8 }} aria-label={t("columns.state")} value={list.filters.state}
+      onChange={selectedValue => list.setFilter("state", selectedValue)}>
       <option value="">{t("allStates")}</option>
       {(["live", "expired", "withdrawn"] as const).map((s) => <option key={s} value={s}>{t(`state.${s}`)}</option>)}
-    </select>
+    </RecordCombobox>
     <section style={CARD}>
       {!data ? <p>{t("loading")}</p> : !data.items.length ? <p>{t("empty")}</p> : <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -131,13 +131,13 @@ export function AnnouncementForm() {
       <label style={{ ...sharedStyles.field, gridColumn: "1 / -1" }}>{label("body")}
         <textarea style={{ ...sharedStyles.textarea, minHeight: 140 }} required maxLength={5000} value={form.body} onChange={(e) => set("body", e.target.value)} /></label>
       <label style={sharedStyles.field}>{label("severity")}
-        <select style={sharedStyles.input} value={form.severity} onChange={(e) => set("severity", e.target.value as Severity)}>
+        <RecordCombobox aria-label={t("fields.severity")} style={sharedStyles.input} value={form.severity} onChange={selectedValue => set("severity", selectedValue as Severity)}>
           {(["info", "important", "urgent"] as const).map((s) => <option key={s} value={s}><SeverityName severity={s} /></option>)}
-        </select></label>
+        </RecordCombobox></label>
       <label style={sharedStyles.field}>{label("audience")}
-        <select style={sharedStyles.input} value={form.audience} onChange={(e) => set("audience", e.target.value as Audience)}>
+        <RecordCombobox aria-label={t("fields.audience")} style={sharedStyles.input} value={form.audience} onChange={selectedValue => set("audience", selectedValue as Audience)}>
           {(["everyone", "role", "users"] as const).map((a) => <option key={a} value={a}>{t(`audience.${a}`)}</option>)}
-        </select></label>
+        </RecordCombobox></label>
       {form.audience === "role" && <label style={sharedStyles.field}>{label("role")}
         <RecordCombobox aria-label={t("fields.role")} style={sharedStyles.input} required value={form.role_id} onChange={(e) => set("role_id", e)}>
           <option value="">{t("choose")}</option>

@@ -113,6 +113,8 @@ export type ReturnListItem = {
 
 export type ShipmentReturn = ReturnListItem & {
   details: string | null; carrier_claim_ref: string | null; delivery_method: DeliveryMethod | null; delivered_at: string | null;
+  /** Return line id -> product key, for lines picked from a product (they keep no typed description). */
+  line_products?: Record<string, string>;
   decided_at: string | null; decision_note: string | null; receipt_notes: string | null; cancel_reason: string | null;
   received_weight_kg: string | null; created_by_name: string | null; decided_by_name: string | null; received_by_name: string | null;
   lines: ReturnLine[]; history: HistoryEntry[]; attachments: Attachment[]; quality: ReturnQuality | null; updated_at: string;

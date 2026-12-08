@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import Link from "next/link";
@@ -58,10 +59,10 @@ export function CertificatesList() {
       <SortChoice sort={paged.sort} onSort={paged.setSort} />
       <label className={s.field}>{t("search")}<input type="search" value={search} placeholder={t("searchPlaceholder")} onChange={e => setSearch(e.target.value)} /></label>
       <label className={s.field}>{t("fields.status")}
-        <select value={status} onChange={e => setStatus(e.target.value as CertificateStatus | "")}>
+        <RecordCombobox aria-label={t("fields.status")} value={status} onChange={selectedValue => setStatus(selectedValue as CertificateStatus | "")}>
           <option value="">{t("allStatuses")}</option>
           {CERTIFICATE_STATUSES.map(v => <option key={v} value={v}>{t(`statuses.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
     </section>
     {error && <p role="alert" className={s.error}>{error}</p>}

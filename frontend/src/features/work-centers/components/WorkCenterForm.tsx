@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -150,10 +151,10 @@ export function WorkCenterForm() {
                   {t("fields.centerType")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.centerType")}
                   style={sharedStyles.input}
                   value={values.center_type}
-                  onChange={(e) => updateField("center_type", e.target.value as WorkCenterType)}
+                  onChange={selectedValue => updateField("center_type", selectedValue as WorkCenterType)}
                   disabled={isSubmitting}
                   required
                 >
@@ -162,7 +163,7 @@ export function WorkCenterForm() {
                       {getEnumLabel("workCenter", "centerType", type, tEnums)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               <label style={sharedStyles.field}>
@@ -170,10 +171,10 @@ export function WorkCenterForm() {
                   {t("fields.status")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.status")}
                   style={sharedStyles.input}
                   value={values.status}
-                  onChange={(e) => updateField("status", e.target.value as WorkCenterStatus)}
+                  onChange={selectedValue => updateField("status", selectedValue as WorkCenterStatus)}
                   disabled={isSubmitting}
                   required
                 >
@@ -182,7 +183,7 @@ export function WorkCenterForm() {
                       {getEnumLabel("workCenter", "status", s, tEnums)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               <label style={sharedStyles.field}>

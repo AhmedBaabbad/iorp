@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // PROD-REPORT-001: report form from definitions, localized messages, and the branding editor.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -27,7 +28,8 @@ const ui = (node: ReactNode, lang: 'ar' | 'en' = 'ar') => render(<NextIntlClient
 describe('report form', () => {
   it('builds fields from the definition and previews server HTML in a sandbox', async () => {
     mocks.request.mockResolvedValue({ html: '<html dir="rtl"><body>اختبار</body></html>' }); ui(<ReportForm definition={definition} />);
-    fireEvent.change(screen.getByLabelText('من تاريخ'), { target: { value: '2026-10-01' } });
+    changeControl(screen.getByLabelText('من تاريخ'), { target: { value: '2026-10-01' } });
+    fireEvent.click(screen.getByRole('combobox', {name: 'التجميع'}));
     expect(screen.getByRole('option', { name: 'دون تجميع' })).toBeTruthy();  // enum values come from the locale files
     fireEvent.click(screen.getByRole('button', { name: 'معاينة' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(definition.key, 'preview', expect.objectContaining({ date_from: '2026-10-01', sections: ['orders'], orientation: 'landscape', lang: 'ar' })));
@@ -36,7 +38,7 @@ describe('report form', () => {
 
   it('sends section selection and language for PDF', async () => {
     mocks.request.mockResolvedValue({}); ui(<ReportForm definition={definition} />, 'en');
-    fireEvent.click(screen.getByLabelText('Orders')); fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'ar' } }); fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    fireEvent.click(screen.getByLabelText('Orders')); changeControl(screen.getByLabelText('Language'), { target: { value: 'ar' } }); fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(definition.key, 'pdf', expect.objectContaining({ sections: [], lang: 'ar' })));
   });
 
@@ -61,7 +63,7 @@ describe('branding editor', () => {
   it('loads identity, reflects changes in the preview, then saves only editable fields', async () => {
     mocks.api.mockResolvedValue({ name: 'Company', legal_name_ar: 'الشركة', logo_data_uri: 'data:image/png;base64,AA==' }); ui(<BrandingEditor />);
     const field = await screen.findByLabelText('الاسم القانوني بالعربية'); await waitFor(() => expect((field as HTMLInputElement).value).toBe('الشركة'));
-    fireEvent.change(field, { target: { value: 'هوية جديدة' } }); expect(screen.getAllByText('هوية جديدة').length).toBeGreaterThan(0);  // header and footer of the preview
+    changeControl(field, { target: { value: 'هوية جديدة' } }); expect(screen.getAllByText('هوية جديدة').length).toBeGreaterThan(0);  // header and footer of the preview
     fireEvent.click(screen.getByRole('button', { name: 'حفظ الهوية' }));
     await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('/organization/branding', expect.objectContaining({ method: 'PUT', body: expect.objectContaining({ legal_name_ar: 'هوية جديدة' }) })));
   });
@@ -73,9 +75,9 @@ describe('branding editor', () => {
     ui(<BrandingEditor />, 'en');
     const input = await screen.findByLabelText('Upload secondary logo');
     await screen.findByText(/PNG, JPEG, WebP up to 1 MB/);  // the limits come from the one server policy
-    fireEvent.change(input, { target: { files: [new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' })] } });
+    changeControl(input, { target: { files: [new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' })] } });
     expect((await screen.findByRole('alert')).textContent).toBe('This file type is not accepted. Allowed: PNG, JPEG, WebP.');
-    fireEvent.change(input, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })] } });
+    changeControl(input, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })] } });
     await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('/organization/branding/logo?secondary=true', expect.objectContaining({ method: 'POST', body: expect.any(FormData) })));
   });
 });

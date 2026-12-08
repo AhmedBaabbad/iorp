@@ -556,7 +556,6 @@
   "pickupDestinationNeeded": "Before ready: choose the destination city.",
   "detailActions": "Shipment actions",
   "totals": "Total: {quantities} · weight {weight}",
-  "showHistory": "Show history",
   "fulfilment": {
     "noteType": "Note type",
     "noteTypes": {
@@ -572,7 +571,7 @@
     "quickOrder": "Create quick sales order",
     "override": "Authorize excess quantity",
     "reason": "Reason",
-    "policies": "Shipping policies",
+    "policies": "Shipping settings",
     "requireOrder": "Require sales orders for sale shipments",
     "allowQuick": "Allow quick sales orders",
     "overPct": "Over tolerance (%)",
@@ -606,7 +605,9 @@
       "status": "Status",
       "shipments": "Shipments (batches)"
     },
-    "noShipments": "No shipment carries this order yet."
+    "noShipments": "No shipment carries this order yet.",
+    "policiesSubtitle": "How delivery notes follow sales orders, numbering, the return window and the weight tolerance.",
+    "policyBox": "Fulfilment and sales order policy"
   },
   "trips": {
     "title": "Trips",
@@ -648,8 +649,8 @@
     "depart": "Depart trip",
     "cancel": "Cancel trip",
     "complete": "Complete trip",
-    "manifestArabic": "Arabic manifest",
-    "manifestEnglish": "English manifest",
+    "manifestArabic": "Loading manifest — Arabic",
+    "manifestEnglish": "Loading manifest — English",
     "stops": "Delivery stops",
     "stop": "Stop",
     "quantities": "Quantities",
@@ -678,7 +679,7 @@
     },
     "cancelHint": "Ready notes will be available to add to another trip.",
     "sharedConfirmation": "This trip carries goods for {count} customers. Separate the load before departure.",
-    "overrideLine": "Override reason for ordered {ordered}, shipped {shipped}, this shipment {current}, limit {limit}",
+    "overrideLine": "Reason for exceeding — ordered {ordered}, shipped {shipped}, this note {current}, limit {limit}",
     "split": "Split into batches",
     "orderSummary": "{batches} batches · {trips} trips · {shared} shared",
     "createBatches": "Create draft batches",
@@ -694,6 +695,35 @@
     "exceptions": "With exceptions",
     "packagingWeight": "Packaging weight",
     "otherWeight": "Other weight",
-    "grossWeight": "Gross weight"
-  }
+    "grossWeight": "Gross weight",
+    "tabStops": "Stops and load",
+    "tabTransport": "Transport",
+    "tabHistory": "History",
+    "mode": "Trip type",
+    "customer": "Customer",
+    "note": "Delivery note",
+    "actionsColumn": "Action",
+    "empty": "No trips",
+    "emptyHint": "Create a trip, then add the delivery notes that are ready for loading.",
+    "searchHint": "Trip number, driver, plate or carrier",
+    "departedAt": "Left the factory at",
+    "driver": "Driver",
+    "phone": "Phone",
+    "vehicle": "Vehicle",
+    "carrier": "Carrier",
+    "tracking": "Tracking number",
+    "noStops": "No delivery notes have been added to this trip yet.",
+    "stopsCount": "{stops} stops · {notes} notes",
+    "weightCheck": "Weight check",
+    "back": "All trips",
+    "noHistory": "No events yet."
+  },
+  "tabs": {
+    "details": "Details & transport",
+    "lines": "Lines & weights",
+    "returns": "Returns & documents",
+    "history": "History"
+  },
+  "noReturns": "No returns on this delivery note.",
+  "moreActions": "Actions"
 }

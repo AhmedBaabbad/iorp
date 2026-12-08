@@ -1,3 +1,4 @@
+import {recordOptions} from "./record-test-helpers";
 import {changeControl,findRecordOption} from "./record-test-helpers";
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -38,11 +39,11 @@ function ui(node: ReactNode) { return render(<NextIntlClientProvider locale="en"
 
 it('restricts lifecycle choices and offers no hand-chosen decision', async () => {
   access.allowed = false;
-  const { container } = ui(<SampleEditForm />);
+  ui(<SampleEditForm />);
   await screen.findByLabelText('Dimension');
-  const status = container.querySelector('option[value="requested"]')!.parentElement as HTMLSelectElement;
-  expect(Array.from(status.options).map(option => option.value)).toEqual(['requested']);
-  expect(container.querySelector('option[value="accepted"]')).toBeNull(); // the final outcome is worked out from the items
+  const status = screen.getByRole('combobox', {name: 'Status'}) as HTMLInputElement;
+  expect(recordOptions(status).map(option => option.value)).toEqual(['requested']);
+  expect(recordOptions(status).some(option => option.value === 'accepted')).toBe(false); // the final outcome is worked out from the items
   expect(screen.queryByRole('button', { name: 'Cancel item' })).toBeNull();
 });
 
@@ -77,7 +78,7 @@ it('preserves each typed zero and saves an opted-in range from the sample form',
   const {container}=ui(<SampleForm/>);
   fireEvent.click(await findRecordOption('Generic product'));
   const field=screen.getByLabelText('Dimension') as HTMLInputElement;
-  let text='';for(const char of '0.70-0.75'){text+=char;fireEvent.change(field,{target:{value:text}});expect(field.value).toBe(text);}
+  let text='';for(const char of '0.70-0.75'){text+=char;changeControl(field,{target:{value:text}});expect(field.value).toBe(text);}
   fireEvent.submit(container.querySelector('form')!);
   await waitFor(()=>expect(api.create).toHaveBeenCalled());
   expect(api.create.mock.calls[0][0].items[0].property_values).toEqual({dimension:{min:.7,max:.75}});
@@ -132,10 +133,10 @@ it('uses the shared unit choices when requesting a physical sample', async () =>
   const option = await findRecordOption('Generic product');
   fireEvent.click(option);
   fireEvent.click(screen.getByRole('checkbox'));
-  const unit = container.querySelector('select[aria-label="Unit"]') as HTMLSelectElement;
+  const unit = screen.getByRole('combobox', {name: 'Unit'}) as HTMLInputElement;
   expect(unit).toBeTruthy();
-  expect(unit.value).toBe('kg');
-  expect(unit.querySelector('option[value="mm"]')).toBeTruthy();
+  expect(unit.value).toMatch(/kilogram/i);
+  expect(recordOptions(unit).some(option => option.value === 'mm')).toBeTruthy();
   changeControl(unit, { target: { value: 'mm' } });
   changeControl(screen.getByLabelText('Requested Sample Quantity 1'), { target: { value: '3' } });
   fireEvent.submit(container.querySelector('form')!);
@@ -145,9 +146,9 @@ it('uses the shared unit choices when requesting a physical sample', async () =>
 
 it('preserves an older unit while offering shared choices on edit', async () => {
   api.get.mockResolvedValue({ ...saved, is_sample_requested: true, items: [{ ...item, quantity: '2', unit: 'Legacy unit' }] });
-  const { container } = ui(<SampleEditForm />);
+  ui(<SampleEditForm />);
   await screen.findByLabelText('Dimension');
-  const unit = container.querySelector('select[aria-label="Unit"]') as HTMLSelectElement;
+  const unit = screen.getByRole('combobox', {name: 'Unit'}) as HTMLInputElement;
   expect(unit.value).toBe('Legacy unit');
-  expect(unit.querySelector('option[value="kg"]')).toBeTruthy();
+  expect(recordOptions(unit).some(option => option.value === 'kg')).toBeTruthy();
 });

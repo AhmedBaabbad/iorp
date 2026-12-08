@@ -74,8 +74,8 @@ export function OrdersList() {
     <ListToolbar sort={page.sort} onSort={page.setSort} search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("search")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
-          <option value="">{t("all")}</option>{ORDER_STATUSES.map(v => <option key={v} value={v}>{t(`orderStatuses.${v}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
+          <option value="">{t("all")}</option>{ORDER_STATUSES.map(v => <option key={v} value={v}>{t(`orderStatuses.${v}`)}</option>)}</RecordCombobox></label>
       <label className={s.field}>{t("dateFrom")}<input type="date" value={filters.date_from} onChange={e => set("date_from", e.target.value)} /></label>
       <label className={s.field}>{t("dateTo")}<input type="date" value={filters.date_to} onChange={e => set("date_to", e.target.value)} /></label>
     </section>
@@ -258,8 +258,8 @@ export function OrderForm({ orderId, supplierId }: { orderId?: string; supplierI
             <label className={s.field}>{t("orders.fields.order_date")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
             {input("required_date", { type: "date" })}
             <label className={s.field}>{t("orders.fields.currency")}
-              <select value={currency} onChange={e => chooseCurrency(e.target.value as Currency)}>
-                {CURRENCIES.map(c => <option key={c} value={c}>{currencies(c)} ({c})</option>)}</select></label>
+              <RecordCombobox aria-label={t("orders.fields.currency")} value={currency} onChange={selectedValue => chooseCurrency(selectedValue as Currency)}>
+                {CURRENCIES.map(c => <option key={c} value={c}>{currencies(c)} ({c})</option>)}</RecordCombobox></label>
             {input("subject", { maxLength: 255 })}
           </div>
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
@@ -311,12 +311,12 @@ export function OrderForm({ orderId, supplierId }: { orderId?: string; supplierI
           <h2 style={{ marginTop: 0 }}>{t("orders.sections.terms")}</h2>
           <div className={s.grid}>
             <label className={s.field}>{t("orders.fields.payment_terms")}
-              <select value={h.payment_terms} onChange={e => setH(old => ({ ...old, payment_terms: e.target.value }))}>
-                <option value="">—</option>{PAYMENT_TERMS.map(p => <option key={p} value={p}>{t(`paymentTerms.${p}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("orders.fields.payment_terms")} value={h.payment_terms} onChange={selectedValue => setH(old => ({ ...old, payment_terms: selectedValue }))}>
+                <option value="">—</option>{PAYMENT_TERMS.map(p => <option key={p} value={p}>{t(`paymentTerms.${p}`)}</option>)}</RecordCombobox></label>
             {input("payment_terms_note", { maxLength: 255 })}
             <label className={s.field}>{t("orders.fields.incoterm")}
-              <select value={h.incoterm} onChange={e => setH(old => ({ ...old, incoterm: e.target.value }))}>
-                <option value="">{t("orders.noIncoterm")}</option>{INCOTERMS.map(p => <option key={p} value={p}>{p} — {t(`incoterms.${p}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("orders.fields.incoterm")} value={h.incoterm} onChange={selectedValue => setH(old => ({ ...old, incoterm: selectedValue }))}>
+                <option value="">{t("orders.noIncoterm")}</option>{INCOTERMS.map(p => <option key={p} value={p}>{p} — {t(`incoterms.${p}`)}</option>)}</RecordCombobox></label>
             {input("delivery_place", { maxLength: 500 })}
           </div>
           <label className={s.field}>{t("fields.notes")}<textarea maxLength={4000} value={h.notes} onChange={e => setH(old => ({ ...old, notes: e.target.value }))} /></label>

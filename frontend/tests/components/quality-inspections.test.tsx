@@ -190,7 +190,10 @@ describe("quality reports", () => {
   it("labels the quality filters in Arabic", () => {
     ui(<ReportForm definition={definition} />, "ar");
     expect(screen.getByLabelText("نوع الفحص")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("نوع الفحص"));
     expect(screen.getByRole("option", { name: "فحص المنتج النهائي" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText("نوع الفحص"), {key: "Escape"});
+    fireEvent.click(screen.getByRole("combobox", {name: "التجميع"}));
     expect(screen.getByRole("option", { name: "النتيجة" })).toBeTruthy();
   });
 
@@ -307,8 +310,8 @@ describe("specification form", () => {
     expect(screen.queryByLabelText("Minimum")).toBeNull();
     expect(screen.queryByLabelText("Maximum")).toBeNull();
     const input=screen.getByRole("combobox",{name:"Order line key"});
-    fireEvent.focus(input);
-    fireEvent.change(input,{target:{value:"Product mass"}});
+    fireEvent.click(input);
+    changeControl(input,{target:{value:"Product mass"}});
     fireEvent.click(screen.getByRole("option",{name:/Product mass/}));
     expect((input as HTMLInputElement).value).toBe("Product mass");
     expect(screen.getByLabelText("Tolerance below (−)")).toBeTruthy();
@@ -337,7 +340,7 @@ describe("specification form", () => {
     changeControl(screen.getByLabelText("Requirement (English)"), { target: { value: "As approved sample" } });
     const method=screen.getAllByRole("combobox",{name:"Method / equipment"})[0];
     await waitFor(()=>expect((method as HTMLInputElement).disabled).toBe(false));
-    fireEvent.focus(method);fireEvent.click(screen.getByRole("option",{name:"Micrometer"}));
+    fireEvent.click(method);fireEvent.click(screen.getByRole("option",{name:"Micrometer"}));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
     const body = api.apiClient.mock.calls.find(([p, o]) => p === "/quality/quality-specifications" && o?.method === "POST")?.[1]?.body;
     expect(body).toMatchObject({ code: "ROF-TDS-PP-001", product_type: "PP strap", lines: [
@@ -359,7 +362,7 @@ describe("copy specification",()=>{
     const dialog=screen.getByRole("dialog");
     const title=within(dialog).getByLabelText("Title");
     expect((title as HTMLInputElement).value).toBe("Film - Copy");
-    fireEvent.change(title,{target:{value:"Independent film"}});
+    changeControl(title,{target:{value:"Independent film"}});
     await act(async()=>{fireEvent.submit(dialog.querySelector("form")??dialog);});
     await waitFor(()=>expect(screen.getByRole("alert")).toBeTruthy());
     expect(close).not.toHaveBeenCalled();expect(nav.push).not.toHaveBeenCalled();

@@ -274,11 +274,10 @@ export function CustomerFollowUpsSection({
 
           <label style={sharedStyles.field}>
             <span style={sharedStyles.label}>{t("fields.priority")}</span>
-            <select
+            <RecordCombobox aria-label={t("fields.priority")}
               style={sharedStyles.input}
               value={values.priority}
-              onChange={(event) =>
-                updateField("priority", event.target.value as FollowUpFormValues["priority"])
+              onChange={selectedValue => updateField("priority", selectedValue as FollowUpFormValues["priority"])
               }
               disabled={isSubmitting}
             >
@@ -287,7 +286,7 @@ export function CustomerFollowUpsSection({
                   <PriorityOptionLabel priority={priority} />
                 </option>
               ))}
-            </select>
+            </RecordCombobox>
           </label>
 
           <label style={sharedStyles.field}>

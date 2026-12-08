@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {useState} from "react";
@@ -28,9 +29,10 @@ it("opens a list newest added first and offers the newest document date, remembe
   const onSort=vi.fn();
   ui(<Sorted onSort={onSort}/>);
   const choice=screen.getByLabelText("الترتيب") as HTMLSelectElement;
-  expect(choice.value).toBe("newest");
+  expect(choice.value).toBe("الأحدث إضافةً");
+  fireEvent.click(choice);
   expect(screen.getByRole("option",{name:"الأحدث إضافةً"})).toBeTruthy();
-  fireEvent.change(choice,{target:{value:"date"}});
+  changeControl(choice,{target:{value:"date"}});
   expect(onSort).toHaveBeenLastCalledWith("date");
   cleanup();
   const again=vi.fn();

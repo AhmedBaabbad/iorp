@@ -67,6 +67,7 @@ def change(s, trip_id, action):
 
 @router.get("", dependencies=[Depends(require_permission(P.TRIPS_READ))])
 def list_trips(status: TripStatus | None = None, date_from: date | None = None, date_to: date | None = None,
+               search: str = Query(default="", max_length=60),
                page: PageParams = Depends(page_params), s=Depends(service)):
     query = select(Trip).where(Trip.organization_id == s.org)
     if status:
@@ -75,6 +76,10 @@ def list_trips(status: TripStatus | None = None, date_from: date | None = None, 
         query = query.where(Trip.trip_date >= date_from)
     if date_to:
         query = query.where(Trip.trip_date <= date_to)
+    if search.strip():
+        text = search.strip()
+        query = query.where(Trip.trip_no.icontains(text, autoescape=True) | Trip.driver_name.icontains(text, autoescape=True)
+                            | Trip.vehicle_plate.icontains(text, autoescape=True) | Trip.carrier_name.icontains(text, autoescape=True))
     rows, total = paginate(s.db, query.order_by(Trip.trip_date.desc(), Trip.id.desc()), page)
     return page_of([s.view(trip) for trip in rows], total, page)
 

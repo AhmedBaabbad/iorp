@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -99,7 +100,7 @@ function PlatformAdministratorsContent() {
         {showCreate && <form onSubmit={submitCreate} style={{ ...styles.panel, display: "grid", gap: 14, marginTop: 14, padding: 24 }}>
           <label style={styles.field}><span style={styles.label}>{t("fields.fullName")}</span><input style={styles.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required /></label>
           <label style={styles.field}><span style={styles.label}>{t("fields.email")}</span><input style={styles.input} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
-          <label style={styles.field}><span style={styles.label}>{t("fields.role")}</span><select style={styles.input} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "root" | "admin" })}><option value="admin">{t("roles.admin")}</option><option value="root">{t("roles.root")}</option></select></label>
+          <label style={styles.field}><span style={styles.label}>{t("fields.role")}</span><RecordCombobox aria-label={t("fields.role")} style={styles.input} value={form.role} onChange={selectedValue => setForm({ ...form, role: selectedValue as "root" | "admin" })}><option value="admin">{t("roles.admin")}</option><option value="root">{t("roles.root")}</option></RecordCombobox></label>
           <p style={{ margin: 0, color: "var(--text-muted)" }}>{t("invitation.note")}</p>
           <button style={styles.button} disabled={busy}>{busy ? t("saving") : t("create")}</button>
         </form>}

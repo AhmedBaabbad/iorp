@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useTranslations} from "next-intl";
 import {Dialog} from "@/components/ui/Dialog";
 import {Combobox} from "@/components/ui/Combobox";
+import {DialogFooter, Notice} from "@/components/ui/RecordLayout";
 import {TransportSelection} from "@/features/reference-directory/DirectorySelect";
 import s from "@/features/production-demands/demands.module.css";
 import {shippingErrorMessage, todayIso} from "../shipping-errors";
@@ -26,8 +27,8 @@ export function TransportDialog({trip, shipmentId, onClose, onSave}: {trip?: Tri
   return <Dialog title={t(trip ? "edit" : shipmentId ? "createForNote" : "create")} busy={busy} onClose={onClose} onSubmit={event => {
     event.preventDefault(); setBusy(true); setError("");
     void onSave({...data, shipment_id: shipmentId}).catch(error => setError(shippingErrorMessage(error, errors))).finally(() => setBusy(false));
-  }} footer={<button className={s.button} type="submit" disabled={busy}>{t("save")}</button>}>
-    {error && <p role="alert">{error}</p>}
+  }} footer={<DialogFooter submitLabel={t("save")} onCancel={onClose} busy={busy} />}>
+    {error && <Notice tone="danger" role="alert">{error}</Notice>}
     <label className={s.field}>{t("date")}<input type="date" required value={data.trip_date} onChange={event => setData(old => ({...old, trip_date: event.target.value}))}/></label>
     {<Combobox label={t("transport")} value={data.mode}
       options={(["factory_delivery", "carrier", "customer_pickup"] as const).map(id => ({id, name: shipping(`methods.${id}`)}))}

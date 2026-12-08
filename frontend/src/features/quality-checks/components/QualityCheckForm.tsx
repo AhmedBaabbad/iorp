@@ -105,9 +105,9 @@ export function QualityCheckFields({editor}:{editor:ReturnType<typeof useQuality
   return <>      {locked && <p role="status" className={s.error}>{t("hints.locked")}</p>}
       <div className={s.grid}>
         <label className={s.field}>{t("fields.checkType")}
-          <select required value={values.type} disabled={busy || locked || allowedTypes.length === 1} onChange={e => set("type", e.target.value as QualityCheckType)}>
+          <RecordCombobox aria-label={t("fields.checkType")} required value={values.type} disabled={busy || locked || allowedTypes.length === 1} onChange={selectedValue => set("type", selectedValue as QualityCheckType)}>
             {allowedTypes.map(v => <option key={v} value={v}>{types(v)}</option>)}
-          </select>
+          </RecordCombobox>
         </label>
         <label className={s.field}>{t("fields.checkDate")}
           <input type="datetime-local" required value={values.datetime} disabled={busy || locked} onChange={e => set("datetime", e.target.value)} />

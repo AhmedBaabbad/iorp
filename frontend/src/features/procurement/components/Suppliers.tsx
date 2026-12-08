@@ -70,8 +70,8 @@ export function SuppliersList() {
     <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("search")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
-          <option value="">{t("all")}</option>{SUPPLIER_STATUSES.map(v => <option key={v} value={v}>{t(`supplierStatuses.${v}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
+          <option value="">{t("all")}</option>{SUPPLIER_STATUSES.map(v => <option key={v} value={v}>{t(`supplierStatuses.${v}`)}</option>)}</RecordCombobox></label>
       <label className={s.field}>{t("fields.category")}
         <RecordCombobox aria-label={t("fields.category")} value={filters.category} onChange={e => set("category", e)}>
           <option value="">{t("all")}</option>{categoryChoices.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</RecordCombobox></label>

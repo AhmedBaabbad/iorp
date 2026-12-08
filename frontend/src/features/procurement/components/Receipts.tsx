@@ -74,8 +74,8 @@ export function ReceiptsList() {
     <ListToolbar sort={page.sort} onSort={page.setSort} search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("search")} onClear={page.clear} hasFilters={page.hasFilters}/>
     <section className={s.toolbar} aria-label={t("filtersAria")}>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
-          <option value="">{t("all")}</option>{RECEIPT_STATUSES.map(v => <option key={v} value={v}>{t(`receiptStatuses.${v}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
+          <option value="">{t("all")}</option>{RECEIPT_STATUSES.map(v => <option key={v} value={v}>{t(`receiptStatuses.${v}`)}</option>)}</RecordCombobox></label>
       <label className={s.field}>{t("dateFrom")}<input type="date" value={filters.date_from} onChange={e => set("date_from", e.target.value)} /></label>
       <label className={s.field}>{t("dateTo")}<input type="date" value={filters.date_to} onChange={e => set("date_to", e.target.value)} /></label>
     </section>

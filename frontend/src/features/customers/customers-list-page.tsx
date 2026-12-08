@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -366,18 +367,18 @@ export function CustomersListPage() {
         </label>
         <label style={{ ...sharedStyles.field, flex: "1 1 170px" }}>
           <span style={sharedStyles.label}>{t("fields.status")}</span>
-          <select style={sharedStyles.input} value={list.filters.status} onChange={(event) => list.setFilter("status", event.target.value)}>
+          <RecordCombobox aria-label={t("fields.status")} style={sharedStyles.input} value={list.filters.status} onChange={selectedValue => list.setFilter("status", selectedValue)}>
             <option value="">{t("listFilters.all")}</option>
             {STATUSES.map((v) => <option key={v} value={v}>{tEnums(`status.${v}`)}</option>)}
-          </select>
+          </RecordCombobox>
         </label>
         <label style={{ ...sharedStyles.field, flex: "1 1 190px" }}>
           <span style={sharedStyles.label}>{t("fields.relationshipStage")}</span>
-          <select style={sharedStyles.input} value={list.filters.relationship_stage}
-            onChange={(event) => list.setFilter("relationship_stage", event.target.value)}>
+          <RecordCombobox aria-label={t("fields.relationshipStage")} style={sharedStyles.input} value={list.filters.relationship_stage}
+            onChange={selectedValue => list.setFilter("relationship_stage", selectedValue)}>
             <option value="">{t("listFilters.all")}</option>
             {STAGES.map((v) => <option key={v} value={v}>{tEnums(`relationshipStage.${v}`)}</option>)}
-          </select>
+          </RecordCombobox>
         </label>
         {filtered ? (
           <button type="button" style={sharedStyles.secondaryButton} onClick={() => { setSearchText(""); list.clearFilters(); }}>

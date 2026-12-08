@@ -19,7 +19,7 @@ from app.shipping.domain import permissions as P
 from app.shipping.domain import returns as R
 from app.shipping.domain import rules
 from app.shipping.domain.rules import ShippingError
-from app.shipping.infrastructure.models import Shipment, ShipmentReturn, ShipmentReturnLine
+from app.shipping.infrastructure.models import Shipment, ShipmentLine, ShipmentReturn, ShipmentReturnLine
 from .support import QualityReads, attachments, history, log_activity, next_return_number, record, settings, user_names
 from . import notices
 
@@ -120,6 +120,10 @@ class ReturnService:
                 view["history"] = history(self.db, self.org, return_id=r.id)
                 view["attachments"] = attachments(self.db, self.org, return_id=r.id)
                 view["quality"] = dict(expected=R.needs_quality(r.reason), **quality.get(r.id, dict(inspections=[], decisions=[])))
+                # A product line keeps no typed description: the screen names it by its product, in the screen's language.
+                products = dict(self.db.execute(select(ShipmentLine.id, ShipmentLine.product_type).where(
+                    ShipmentLine.id.in_({line.shipment_line_id for line in r.lines}), ShipmentLine.product_type.is_not(None))).all())
+                view["line_products"] = {line.id: products[line.shipment_line_id] for line in r.lines if line.shipment_line_id in products}
             out.append(view)
         return out
 

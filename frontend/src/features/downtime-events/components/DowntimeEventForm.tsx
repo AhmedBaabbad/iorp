@@ -101,10 +101,10 @@ export function DowntimeEventFields({editor}:{editor:ReturnType<typeof useDownti
   return <>      {locked && <p role="status" className={s.error}>{t("hints.locked")}</p>}
       <div className={s.grid}>
         <label className={s.field}>{t("fields.category")}
-          <select required value={values.category} disabled={busy || locked} onChange={e => set("category", e.target.value as DowntimeCategory)}>
+          <RecordCombobox aria-label={t("fields.category")} required value={values.category} disabled={busy || locked} onChange={selectedValue => set("category", selectedValue as DowntimeCategory)}>
             <optgroup label={t("types.loss")}>{LOSS_CATEGORIES.map(c => <option key={c} value={c}>{categories(c)}</option>)}</optgroup>
             <optgroup label={t("types.planned")}>{PLANNED_CATEGORIES.map(c => <option key={c} value={c}>{categories(c)}</option>)}</optgroup>
-          </select>
+          </RecordCombobox>
         </label>
         <label className={s.field}>{t("fields.orderOptional")}
           {/* Searched on the server among the orders a stop can be linked to; an order chosen earlier stays shown. */}

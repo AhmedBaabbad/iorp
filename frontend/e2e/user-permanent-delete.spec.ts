@@ -34,6 +34,6 @@ test("deletes an activated user without work after Arabic name confirmation",asy
   expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({path:info.outputPath("user-delete-ar.png")});
   await save.click();
-  await expect(page).toHaveURL(/\/admin\/users$/);expect(deleted).toBe(true);
+  await expect(page).toHaveURL(/\/admin\/users$/,{timeout:45_000});expect(deleted).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });

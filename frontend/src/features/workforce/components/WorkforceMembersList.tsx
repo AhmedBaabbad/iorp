@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 
@@ -331,11 +332,10 @@ export function WorkforceMembersList() {
       >
         <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={common("listFilters.search")} onClear={page.clear} hasFilters={page.hasFilters}/>
         <div style={styles.filters}>
-          <select
+          <RecordCombobox
             style={sharedStyles.input}
             value={filters.worker_type ?? ""}
-            onChange={(event) =>
-              page.set("worker_type",event.target.value)
+            onChange={selectedValue => page.set("worker_type",selectedValue)
             }
             aria-label={t("fields.workerType")}
           >
@@ -345,12 +345,11 @@ export function WorkforceMembersList() {
                 {enumLabel("workforceMember", "workerType", value)}
               </option>
             ))}
-          </select>
-          <select
+          </RecordCombobox>
+          <RecordCombobox
             style={sharedStyles.input}
             value={filters.employment_type ?? ""}
-            onChange={(event) =>
-              page.set("employment_type",event.target.value)
+            onChange={selectedValue => page.set("employment_type",selectedValue)
             }
             aria-label={t("fields.employmentType")}
           >
@@ -360,12 +359,11 @@ export function WorkforceMembersList() {
                 {enumLabel("workforceMember", "employmentType", value)}
               </option>
             ))}
-          </select>
-          <select
+          </RecordCombobox>
+          <RecordCombobox
             style={sharedStyles.input}
             value={filters.status ?? ""}
-            onChange={(event) =>
-              page.set("status",event.target.value)
+            onChange={selectedValue => page.set("status",selectedValue)
             }
             aria-label={t("fields.status")}
           >
@@ -375,7 +373,7 @@ export function WorkforceMembersList() {
                 {enumLabel("workforceMember", "status", value)}
               </option>
             ))}
-          </select>
+          </RecordCombobox>
         </div>
 
       {isLoading ? (

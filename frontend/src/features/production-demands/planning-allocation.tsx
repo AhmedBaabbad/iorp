@@ -126,7 +126,7 @@ export function PlanningAllocation({ demands, busy, onRefresh }: { demands: Dema
         actionsCell={a => <button type="button" className={s.button} disabled={sending} onClick={() => remove(a.key)}>{t("removeFromSelection")}</button>} />
       <form onSubmit={submit}><fieldset disabled={sending} className={s.grid}>
         <label className={s.field}>{p("fields.workCenter")}<RecordCombobox aria-label={p("fields.workCenter")} name="work_center_id" required defaultValue=""><option value="">{t("selectCenter")}</option>{centers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</RecordCombobox></label>
-        <label className={s.field}>{d("priority")}<select name="priority" defaultValue="normal">{priorities.map(v => <option key={v} value={v}>{d(`priorities.${v}`)}</option>)}</select></label>
+        <label className={s.field}>{d("priority")}<RecordCombobox aria-label={d("priority")} name="priority" defaultValue="normal">{priorities.map(v => <option key={v} value={v}>{d(`priorities.${v}`)}</option>)}</RecordCombobox></label>
         <label className={s.field}>{p("fields.plannedStartDate")}<input name="start" type="date" required /></label>
         <label className={s.field}>{p("fields.plannedEndDate")}<input name="end" type="date" required /></label>
         <label className={s.field}>{d("notes")}<textarea name="notes" /></label>

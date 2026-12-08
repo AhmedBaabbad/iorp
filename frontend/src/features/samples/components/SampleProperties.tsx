@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import type {SpecTemplateProperty} from "@/lib/spec-rows";
 import {ProductSelect} from "@/features/masterdata/components/ProductSelect";
 import { localName } from "@/lib/local-name";
@@ -75,11 +76,11 @@ export function SampleProductFields({ productKey, values, original, unchanged = 
           const raw = values[p.key];
           const value = formatSpecValue(raw);
           return <label key={p.key} style={sharedStyles.field}><span>{label}{p.unit ? ` (${unitText(p.unit)})` : ''}{p.required ? ' *' : ''}</span>
-            {p.kind === 'choice' ? <select aria-label={label} style={sharedStyles.input} value={value} required={p.required && !unchanged}
-              onChange={e => changeProperty(p.key, e.target.value)}>
+            {p.kind === 'choice' ? <RecordCombobox aria-label={label} style={sharedStyles.input} value={value} required={p.required && !unchanged}
+              onChange={selectedValue => changeProperty(p.key, selectedValue)}>
               <option value="">—</option>{p.options?.map(o => <option key={o.value} value={o.value}>{ar ? o.label_ar : o.label_en}</option>)}
               {value && !p.options?.some(o => o.value === value) && <option value={value} disabled>{value} — {t('legacy')}</option>}
-            </select> : p.kind === 'number' ? <NumericSpecInput aria-label={label} style={sharedStyles.input}
+            </RecordCombobox> : p.kind === 'number' ? <NumericSpecInput aria-label={label} style={sharedStyles.input}
               value={raw} allowsRange={p.allows_range} required={p.required && !unchanged}
               onValueChange={text => changeProperty(p.key, text)} /> : <input aria-label={label} style={sharedStyles.input}
               value={value} required={p.required && !unchanged} onChange={e => changeProperty(p.key, e.target.value)} />}

@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -134,10 +135,10 @@ function DecideDialog({ rejection, busy, onClose, onConfirm }: { rejection: Qual
       <button type="submit" className={`${s.button} ${s.primary}`} disabled={!valid || busy}>{t("actions.saveDecision")}</button></>}>
     <p className={s.muted} style={{ margin: 0 }}>{t("decideDialog.text")}</p>
     <label className={s.field}>{t("fields.disposition")}
-      <select required value={disposition} disabled={busy} autoFocus onChange={e => setDisposition(e.target.value as Disposition)}>
+      <RecordCombobox aria-label={t("fields.disposition")} required value={disposition} disabled={busy} autoFocus onChange={selectedValue => setDisposition(selectedValue as Disposition)}>
         <option value="">{t("placeholders.selectDisposition")}</option>
         {DISPOSITIONS.map(v => <option key={v} value={v}>{dispositions(v)}</option>)}
-      </select>
+      </RecordCombobox>
     </label>
     {disposition && <p className={s.muted} style={{ margin: 0 }}>{t(`dispositionHints.${disposition}`)}</p>}
     {concession && <label className={s.field}>{t("fields.concessionApprovedBy")}

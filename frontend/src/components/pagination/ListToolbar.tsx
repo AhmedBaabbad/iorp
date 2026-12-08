@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -40,10 +41,10 @@ export function ListToolbar({ search, onSearch, searchHint, status, onStatus, st
       {statuses && onStatus ? (
         <label style={{ ...sharedStyles.field, flex: "1 1 180px" }}>
           <span style={sharedStyles.label}>{statusLabel}</span>
-          <select style={sharedStyles.input} value={status ?? ""} onChange={(e) => onStatus(e.target.value)}>
+          <RecordCombobox aria-label={statusLabel} style={sharedStyles.input} value={status ?? ""} onChange={selectedValue => onStatus(selectedValue)}>
             <option value="">{t("all")}</option>
             {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
+          </RecordCombobox>
         </label>
       ) : null}
       {children}

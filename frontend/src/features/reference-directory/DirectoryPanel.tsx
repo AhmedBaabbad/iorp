@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
@@ -121,8 +122,8 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     {draft&&<RecordDialog title={`${t(draft.id?"edit":"add")} — ${label(kind)}`} onClose={()=>setDraft(null)} onSave={save} disabled={invalid}
       error={error} errorAction={errorCode==="DIRECTORY_CHANGED"?<button className={s.button} type="button" disabled={busy} onClick={()=>void reload()}>{t("reload")}</button>:undefined}>
       {kind==="drivers"?<>
-        <label className={s.field}>{t("driverAffiliation")}<select value={String(draft.affiliation)} onChange={event=>{setIdentityRequired(true);setDraft(old=>({...old,affiliation:event.target.value,workforce_member_id:null,name:"",phone:"",email:"",identity_no:""}));}}>
-          <option value="internal">{t("internal")}</option><option value="external">{t("external")}</option></select></label>
+        <label className={s.field}>{t("driverAffiliation")}<RecordCombobox aria-label={t("driverAffiliation")} value={String(draft.affiliation)} onChange={selectedValue => {setIdentityRequired(true);setDraft(old=>({...old,affiliation:selectedValue,workforce_member_id:null,name:"",phone:"",email:"",identity_no:""}));}}>
+          <option value="internal">{t("internal")}</option><option value="external">{t("external")}</option></RecordCombobox></label>
         {draft.affiliation==="internal"&&<DirectorySelect path="/shipping/directory/workers" value={draft.workforce_member_id as string} label={t("employee")}
           onChange={(id,row)=>setDraft(old=>({...old,workforce_member_id:id||null,name:row?.name??"",phone:row?.phone??"",email:row?.email??"",identity_no:row?.identity_no??""}))}/>}
         <DriverFields value={draft as DriverDraft} internal={draft.affiliation==="internal"} requireIdentity={identityRequired} onChange={set}/>

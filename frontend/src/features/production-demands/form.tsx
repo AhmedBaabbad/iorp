@@ -128,7 +128,7 @@ export function DemandForm({ id, onBack }: { id?: string; onBack?: () => void })
         {salesOrder && <div className={s.field}>{t("fromSalesOrder.salesOrder")}<a href={`/commercial-orders/${salesOrder.id}`}><bdi>{salesOrder.number}</bdi></a></div>}
         <label className={s.field}>{t("requestDate")}<input type="date" required value={requestDate} onChange={e => setRequestDate(e.target.value)} /></label>
         <div className={s.field} role="group" aria-label={t("requestedDeliveryDate")}><span>{t("requestedDeliveryDate")}</span><OptionalDateInput label={t("requestedDeliveryDate")} value={delivery} onChange={setDelivery} /></div>
-        <label className={s.field}>{t("priority")}<select value={priority} onChange={e => setPriority(e.target.value as DemandPriority)}>{priorities.map(v => <option key={v} value={v}>{t(`priorities.${v}`)}</option>)}</select></label>
+        <label className={s.field}>{t("priority")}<RecordCombobox aria-label={t("priority")} value={priority} onChange={selectedValue => setPriority(selectedValue as DemandPriority)}>{priorities.map(v => <option key={v} value={v}>{t(`priorities.${v}`)}</option>)}</RecordCombobox></label>
         <label className={s.field}>{t("notes")}<textarea value={notes} onChange={e => setNotes(e.target.value)} /></label>
       </div></fieldset>
       {salesOrder ? <fieldset disabled={busy} className={s.panel}><legend>{t("items")}</legend>
@@ -147,8 +147,8 @@ export function DemandForm({ id, onBack }: { id?: string; onBack?: () => void })
         <label className={s.field}>{t("unit")}<UnitSelect ariaLabel={t("unit")} value={row.unit} onChange={unit=>update(row.key,{unit})}/></label>
         {(products?.find(x => x.key === row.product_type)?.properties ?? []).map(q => <label key={q.key} className={s.field}>
           {locale === "ar" ? q.name_ar : q.name_en}{q.unit ? ` (${units.has(q.unit) ? units(q.unit) : q.unit})` : ""}
-          {q.kind === "choice" ? <select value={specValue(row, q.key)} onChange={e => updateSpec(row, q.key, e.target.value)}><option value="">—</option>
-            {(q.options ?? []).map(o => <option key={o.value} value={o.value}>{locale === "ar" ? o.label_ar : o.label_en}</option>)}</select>
+          {q.kind === "choice" ? <RecordCombobox aria-label={locale === "ar" ? q.name_ar : q.name_en} value={specValue(row, q.key)} onChange={selectedValue => updateSpec(row, q.key, selectedValue)}><option value="">—</option>
+            {(q.options ?? []).map(o => <option key={o.value} value={o.value}>{locale === "ar" ? o.label_ar : o.label_en}</option>)}</RecordCombobox>
             : q.kind === "number" ? <NumericSpecInput value={specValue(row, q.key)} allowsRange={q.allows_range} onValueChange={text => updateSpec(row, q.key, text)} /> : <input value={specValue(row, q.key)} onChange={e => updateSpec(row, q.key, e.target.value)} />}</label>)}
         <label className={s.field}>{t("specifications")}<textarea dir="ltr" value={row.specText} onChange={e => update(row.key, { specText: e.target.value })} /></label>
         <label className={s.field}>{t("itemNotes")}<textarea value={row.notes ?? ""} onChange={e => update(row.key, { notes: e.target.value })} /></label>

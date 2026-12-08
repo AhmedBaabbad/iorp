@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -226,10 +227,10 @@ export function SetupWizard() {
               {field(t("fields.industryType"), data.organization.industry_type || "", (v) => setSection("organization", "industry_type", v))}
               <label style={sharedStyles.field}>
                 <span style={sharedStyles.label}>{t("fields.timezone")}</span>
-                <select
+                <RecordCombobox aria-label={t("fields.timezone")}
                   style={sharedStyles.input}
                   value={data.organization.timezone}
-                  onChange={(e) => setSection("organization", "timezone", e.target.value)}
+                  onChange={selectedValue => setSection("organization", "timezone", selectedValue)}
                   required
                 >
                   {TIMEZONES.map((tz) => (
@@ -237,7 +238,7 @@ export function SetupWizard() {
                       {timezoneLabel(tz)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
               <label style={sharedStyles.field}>
                 <span style={sharedStyles.label}>{t("fields.orgLogo")}</span>

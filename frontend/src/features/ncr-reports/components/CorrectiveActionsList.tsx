@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -64,9 +65,9 @@ export function CorrectiveActionsList() {
       <label className={s.field}>{t("filters.search")}<input type="search" value={filters.search} placeholder={capa("searchPlaceholder")}
         onChange={e => set("search", e.target.value)} /></label>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
           <option value="">{t("filters.all")}</option>{(["open", "done", "cancelled"] as const).map(v => <option key={v} value={v}>{t(`actionStatuses.${v}`)}</option>)}
-        </select></label>
+        </RecordCombobox></label>
       <label><input type="checkbox" checked={filters.mine} onChange={e => set("mine", e.target.checked)} /> {capa("mine")}</label>
       <label><input type="checkbox" checked={filters.overdue} onChange={e => set("overdue", e.target.checked)} /> {capa("overdueOnly")}</label>
     </section>

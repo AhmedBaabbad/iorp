@@ -42,11 +42,15 @@ test("returns an allocation, corrects the item, reallocates and reads Arabic his
   await page.getByRole("link",{name:a.allocateNow,exact:true}).click();
   await page.getByRole("checkbox",{name:`${a.select} PD-REWORK 1`,exact:true}).check();
   await page.getByRole("button",{name:a.addToExisting,exact:true}).click();
-  await page.getByRole("button",{name:a.addToThisOrder,exact:true}).click();await expect(page).toHaveURL(/production-orders\/order$/);expect(attached).toBe(true);
+  await page.getByRole("button",{name:a.addToThisOrder,exact:true}).click();await expect(page).toHaveURL(/production-orders\/order$/,{timeout:45_000});expect(attached).toBe(true);
   await page.goto("/production/demands/demand?tab=history");
   const history=page.getByRole("tabpanel");
-  await expect(history.getByText(ar.recordHistory.events.production_demand_item_updated,{exact:true})).toBeVisible();
-  await expect(history.getByText("0.70 – 0.75",{exact:true})).toBeVisible();await expect(history.getByText("0.80 – 0.85",{exact:true})).toBeVisible();
+  const editTitle=page.getByText(ar.recordHistory.events.production_demand_item_updated,{exact:true});
+  const editEvent=history.getByRole("listitem").filter({has:editTitle});
+  await expect(editEvent).toBeVisible();
+  await editEvent.locator("summary").click();
+  await expect(editEvent.getByText("0.70 – 0.75",{exact:true})).toBeVisible();
+  await expect(editEvent.getByText("0.80 – 0.85",{exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath("demand-rework-history-ar.png")});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });

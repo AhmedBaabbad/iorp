@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -176,10 +177,10 @@ export function ShiftEditForm({ shift }: Props) {
                   {t("fields.type")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.type")}
                   style={sharedStyles.input}
                   value={values.shift_type}
-                  onChange={(e) => updateField("shift_type", e.target.value as ShiftType)}
+                  onChange={selectedValue => updateField("shift_type", selectedValue as ShiftType)}
                   disabled={isSubmitting}
                   required
                 >
@@ -188,7 +189,7 @@ export function ShiftEditForm({ shift }: Props) {
                       {formatShiftType(type, tEnums)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               <label style={sharedStyles.field}>
@@ -226,10 +227,10 @@ export function ShiftEditForm({ shift }: Props) {
                   {t("fields.status")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.status")}
                   style={sharedStyles.input}
                   value={values.status}
-                  onChange={(e) => updateField("status", e.target.value as ShiftStatus)}
+                  onChange={selectedValue => updateField("status", selectedValue as ShiftStatus)}
                   disabled={isSubmitting}
                   required
                 >
@@ -238,7 +239,7 @@ export function ShiftEditForm({ shift }: Props) {
                       {formatShiftStatus(s, tEnums)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
             </div>
 

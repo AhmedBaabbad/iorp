@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 
 import { useTranslations } from "next-intl";
@@ -52,8 +53,8 @@ export function GeneralSettings() {
           <label className={s.field}>{t("vatRate")}<input inputMode="decimal" dir="ltr" required value={rate} onChange={e => setRate(e.target.value)} />
             <span className={s.muted}>{t("vatHint")}</span></label>
           <label className={s.field}>{t("currency")}
-            <select value={v.default_currency} onChange={e => setV({ ...v, default_currency: e.target.value as BusinessSettings["default_currency"] })}>
-              {v.currencies.map(c => <option key={c} value={c}>{currencies.has(c) ? currencies(c) : c} ({c})</option>)}</select>
+            <RecordCombobox aria-label={t("currency")} value={v.default_currency} onChange={selectedValue => setV({ ...v, default_currency: selectedValue as BusinessSettings["default_currency"] })}>
+              {v.currencies.map(c => <option key={c} value={c}>{currencies.has(c) ? currencies(c) : c} ({c})</option>)}</RecordCombobox>
             <span className={s.muted}>{t("currencyHint")}</span></label>
         </div>
         {!valid && <p className={s.error} style={{ margin: 0 }}>{t("vatInvalid")}</p>}

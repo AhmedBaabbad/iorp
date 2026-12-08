@@ -356,11 +356,11 @@ function InvestigateDialog({ busy, recurring, onClose, onConfirm }: { busy: bool
     <p className={s.muted} style={{ margin: 0 }}>{t("investigateDialog.text")}</p>
     <div className={s.grid}>
       <label className={s.field}>{t("fields.root_cause_category")}
-        <select required autoFocus value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
-          <option value="">—</option>{ROOT_CAUSE_CATEGORIES.map(c => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.root_cause_category")} required autoFocus value={category} disabled={busy} onChange={selectedValue => setCategory(selectedValue)}>
+          <option value="">—</option>{ROOT_CAUSE_CATEGORIES.map(c => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</RecordCombobox></label>
       <label className={s.field}>{t("fields.root_cause_method")}
-        <select value={method} disabled={busy} onChange={e => setMethod(e.target.value)}>
-          <option value="">—</option>{ROOT_CAUSE_METHODS.map(c => <option key={c} value={c}>{t(`methods.${c}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.root_cause_method")} value={method} disabled={busy} onChange={selectedValue => setMethod(selectedValue)}>
+          <option value="">—</option>{ROOT_CAUSE_METHODS.map(c => <option key={c} value={c}>{t(`methods.${c}`)}</option>)}</RecordCombobox></label>
     </div>
     <label className={s.field}>{t("fields.root_cause")}<textarea required maxLength={8000} value={cause} disabled={busy} onChange={e => setCause(e.target.value)} /></label>
     {recurring ? <p role="status" className={s.error} style={{ margin: 0 }}>{t("investigateDialog.recurring")}</p>
@@ -386,9 +386,9 @@ function VerifyDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: ()
       <label><input type="radio" checked={effective === "no"} disabled={busy} onChange={() => setEffective("no")} /> {t("verifyDialog.notEffective")}</label>
     </div>
     {effective === "yes" && <label className={s.field}>{t("verifyDialog.reviewAfter")}
-      <select value={days} disabled={busy} onChange={e => setDays(e.target.value)}>
+      <RecordCombobox aria-label={t("verifyDialog.reviewAfter")} value={days} disabled={busy} onChange={selectedValue => setDays(selectedValue)}>
         {REVIEW_DAYS.map(d => <option key={d} value={String(d)}>{d === 0 ? t("verifyDialog.noReview") : t("verifyDialog.reviewDays", { days: String(d) })}</option>)}
-      </select><span className={s.muted}>{t("verifyDialog.reviewHint")}</span></label>}
+      </RecordCombobox><span className={s.muted}>{t("verifyDialog.reviewHint")}</span></label>}
     <label className={s.field}>{effective === "no" ? t("verifyDialog.notesRequired") : t("verifyDialog.notes")}
       <textarea maxLength={4000} required={effective === "no"} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>
   </Dialog>;
@@ -416,7 +416,7 @@ function ActionDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: ()
     <p className={s.muted} style={{ margin: 0 }}>{t(`kindHints.${kind}`)}</p>
     <div className={s.grid}>
       <label className={s.field}>{t("fields.kind")}
-        <select value={kind} disabled={busy} onChange={e => setKind(e.target.value)}>{ACTION_KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("fields.kind")} value={kind} disabled={busy} onChange={selectedValue => setKind(selectedValue)}>{ACTION_KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox></label>
       <label className={s.field}>{t("fields.owner")}
         <RecordCombobox aria-label={t("fields.owner")} value={owner} disabled={busy} onChange={e => setOwner(e)}>
           <option value="">{t("placeholders.outsideOwner")}</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</RecordCombobox></label>
@@ -451,8 +451,8 @@ function ItemDialog({ item, busy, onClose, onConfirm }: { item: NcrItem | null; 
       <label className={s.field}>{t("itemFields.quantity_affected")}<input inputMode="decimal" dir="ltr" value={v.quantity_affected} disabled={busy} onChange={e => set("quantity_affected", e.target.value)} /></label>
       <label className={s.field}>{t("itemFields.unit")}<UnitSelect value={v.unit} onChange={u => set("unit", u)} ariaLabel={t("itemFields.unit")} placeholder="—" required={false} /></label>
       <label className={s.field}>{t("itemFields.disposition")}
-        <select value={v.disposition} disabled={busy} onChange={e => set("disposition", e.target.value)}>
-          <option value="">{t("placeholders.undecided")}</option>{DISPOSITIONS.map(o => <option key={o} value={o}>{t(`dispositions.${o}`)}</option>)}</select></label>
+        <RecordCombobox aria-label={t("itemFields.disposition")} value={v.disposition} disabled={busy} onChange={selectedValue => set("disposition", selectedValue)}>
+          <option value="">{t("placeholders.undecided")}</option>{DISPOSITIONS.map(o => <option key={o} value={o}>{t(`dispositions.${o}`)}</option>)}</RecordCombobox></label>
     </div>
     <label className={s.field}>{t("itemFields.issue_description")}<textarea required maxLength={4000} value={v.issue_description} disabled={busy} onChange={e => set("issue_description", e.target.value)} /></label>
     <label className={s.field}>{t("itemFields.disposition_notes")}<textarea maxLength={4000} value={v.disposition_notes} disabled={busy} onChange={e => set("disposition_notes", e.target.value)} /></label>

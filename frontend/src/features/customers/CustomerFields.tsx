@@ -40,10 +40,10 @@ export function CustomerFields({ values, onChange, disabled, canAssignOwner, eli
   </label>;
   const selection = (field: "status" | "relationship_stage" | "priority_level", label: string, category: "status" | "relationshipStage" | "priorityLevel", choices: string[]) =>
     <label style={sharedStyles.field}><span style={sharedStyles.label}>{label}</span>
-      <select style={sharedStyles.input} value={values[field]} disabled={disabled}
-        onChange={event => onChange({ [field]: event.target.value })}>
+      <RecordCombobox aria-label={label} style={sharedStyles.input} value={values[field]} disabled={disabled}
+        onChange={selectedValue => onChange({ [field]: selectedValue })}>
         {choices.map(value => <option value={value} key={value}>{getEnumLabel("customer", category, value, enums)}</option>)}
-      </select>
+      </RecordCombobox>
     </label>;
   return <>
     <div style={styles.formGrid}>

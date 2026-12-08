@@ -281,6 +281,7 @@ class TripService:
         members = self.members(trip)
         count = len({customer_key(stop) for stop in stops})
         result = dict(id=trip.id, trip_no=trip.trip_no, status=trip.status, mode=trip.mode, trip_date=trip.trip_date,
+                      departed_at=trip.departed_at, completed_at=trip.completed_at,
                       customer_count=count, note_count=len(members), shared=count > 1, notes=trip.notes,
                       has_exceptions=any(note.attempt == member.attempt and note.status in
                                          (rules.PARTIALLY_DELIVERED, rules.NOT_DELIVERED, rules.RETURNED) for member, note in members),

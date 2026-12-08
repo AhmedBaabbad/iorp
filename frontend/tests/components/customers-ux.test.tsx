@@ -32,7 +32,7 @@ it("orders country before city, disables city until selected and filters cities"
   expect(city.disabled).toBe(true);
   changeControl(country,{target:{value:"ae"}});
   expect(city.disabled).toBe(false);
-  fireEvent.focus(city);
+  fireEvent.click(city);
   expect(screen.queryByRole("option",{name:"Riyadh"})).toBeNull();
   expect(screen.getByRole("option",{name:"Dubai"})).toBeTruthy();
 });

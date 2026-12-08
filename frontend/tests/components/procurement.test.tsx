@@ -54,6 +54,7 @@ describe("suppliers", () => {
     api.apiClient.mockResolvedValue([supplier()]);
     ui(<SuppliersList />, "ar");
     expect(await screen.findByRole("link", { name: "SUP-0001" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("combobox", {name: "الحالة"}));
     expect(screen.getAllByText("بانتظار التقييم").length).toBe(2);  // the filter option and the badge
     expect(screen.getByText("1 مفتوحة")).toBeTruthy();
   });

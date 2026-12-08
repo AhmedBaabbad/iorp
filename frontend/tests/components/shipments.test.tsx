@@ -1,3 +1,5 @@
+import {recordOptions} from "./record-test-helpers";
+import {changeControl} from "./record-test-helpers";
 // SHIP-001, SHIP-004: shipments — a delivery note for a registered or named customer, its transport, items and lifecycle;
 // delivery outcomes (in part, not received, sent again) and returns against a delivery note.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -93,7 +95,7 @@ describe("truck trips", () => {
     ui(<TripDetail id="trip"/>);
     fireEvent.click(await screen.findByRole("button", {name:"Add ready note"}));
     const picker = within(await screen.findByRole("dialog"));
-    fireEvent.focus(picker.getByRole("combobox"));
+    fireEvent.click(picker.getByRole("combobox"));
     fireEvent.click(await picker.findByRole("option", {name:/DN-2026-0003/}));
     fireEvent.click(picker.getByRole("button", {name:"Add ready note"}));
     await waitFor(() => expect(sent("/shipping/trips/trip/notes", "POST")).toEqual({shipment_ids:["s3"]}));
@@ -124,7 +126,7 @@ describe("truck trips", () => {
     const dialog = screen.getByRole("dialog", {name: "Depart trip"});
     const input = within(dialog).getByLabelText("Received by") as HTMLInputElement;
     expect(input.value).toBe("Truck driver");
-    fireEvent.change(input, {target: {value: "Warehouse collector"}});
+    changeControl(input, {target: {value: "Warehouse collector"}});
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", {name: "Depart trip"})); });
     expect(sent("/shipping/trips/trip/depart", "POST")).toMatchObject({received_by_name: "Warehouse collector"});
     expect(await screen.findByText("Delivered")).toBeTruthy();
@@ -146,7 +148,7 @@ describe("truck trips", () => {
     expect(await screen.findByText(/3 batches.*2 trips.*1 shared/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Split into batches"}));
     const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText("Number of batches"), {target:{value:"3"}});
+    changeControl(dialog.getByLabelText("Number of batches"), {target:{value:"3"}});
     fireEvent.click(dialog.getByRole("button", {name:"Create draft batches"}));
     await waitFor(() => expect(sent("/shipping/orders/so/split-batches","POST")?.batches.map((row: {lines: {quantity:string}[]}) => row.lines[0].quantity))
       .toEqual(["29.958","29.958","29.959"]));
@@ -172,20 +174,20 @@ describe("shipment sales order fulfilment", () => {
       return [];
     });
     ui(<ShipmentForm />);
-    fireEvent.focus(screen.getByRole("combobox", {name: "Customer"}));
+    fireEvent.click(screen.getByRole("combobox", {name: "Customer"}));
     fireEvent.click(await screen.findByRole("option", {name: /Customer/}));
     fireEvent.click(screen.getByRole("button", {name: "Add from sales order"}));
     const picker = within(await screen.findByRole("dialog"));
-    fireEvent.focus(picker.getByRole("combobox", {name: "Sales order"}));
+    fireEvent.click(picker.getByRole("combobox", {name: "Sales order"}));
     fireEvent.click(await picker.findByRole("option", {name: "ORD-2026-001"}));
     fireEvent.click(picker.getByRole("checkbox", {name: /ORD-2026-001/}));
     fireEvent.click(picker.getByRole("button", {name: "Add selected items"}));
     expect((screen.getByRole("textbox", {name: "Quantity"}) as HTMLInputElement).value).toBe("89.875");
     expect((screen.getByRole("textbox", {name: "Product"}) as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("combobox", {name: "Unit"}) as HTMLInputElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Quantity", {exact: true}), {target: {value: "100.001"}});
+    changeControl(screen.getByLabelText("Quantity", {exact: true}), {target: {value: "100.001"}});
     fireEvent.click(await screen.findByRole("checkbox", {name: "Authorize excess quantity"}));
-    fireEvent.change(screen.getByLabelText("Reason", {exact: true}), {target: {value: "Customer approval"}});
+    changeControl(screen.getByLabelText("Reason", {exact: true}), {target: {value: "Customer approval"}});
     fireEvent.click(screen.getByRole("button", {name: "Save draft"}));
     await waitFor(() => expect(sent("/shipping/shipments", "POST")?.lines[0]).toMatchObject({
       order_item_id: "order-line", quantity: "100.001", unit: "kg", override_reason: "Customer approval",
@@ -213,7 +215,7 @@ describe("shipment sales order fulfilment", () => {
       return [];
     });
     ui(<><ShippingPoliciesPage /><OrderShippingBox orderId="so" /></>);
-    fireEvent.change(await screen.findByLabelText("Over tolerance (%)"), {target: {value: "7.25"}});
+    changeControl(await screen.findByLabelText("Over tolerance (%)"), {target: {value: "7.25"}});
     fireEvent.click(screen.getByRole("button", {name: "Save policies"}));
     await waitFor(() => expect(sent("/shipping/policies", "PUT")).toMatchObject({over_tolerance_pct: "7.25"}));
     const table = await screen.findByRole("table");
@@ -237,15 +239,15 @@ describe("shipment form", () => {
       :path.includes("/drivers/options")?[{id:driver.id,name:driver.name,affiliation:driver.affiliation}]
       :path.includes("/drivers?")?{items:[driver],pages:1}:[]));
     ui(<ShipmentForm/>);
-    fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
-    fireEvent.focus(screen.getByRole("combobox",{name:"Saved contact"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Saved contact"}));
     fireEvent.click(await screen.findByRole("option",{name:/Stored receiver/}));
     const name=screen.getByLabelText("Recipient") as HTMLInputElement, phone=screen.getByLabelText("Recipient phone") as HTMLInputElement;
     expect(name.value).toBe("Stored receiver");
     expect(phone.readOnly).toBe(false);
     expect(screen.getByText("Saved notes: Receives 7 am to 3 pm")).toBeTruthy();
-    fireEvent.change(phone,{target:{value:"+966500000009"}});
+    changeControl(phone,{target:{value:"+966500000009"}});
     expect(screen.getByText(/Edited for this shipment only/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Restore saved"}));
     expect(phone.value).toBe("+966551234567");
@@ -263,14 +265,14 @@ describe("shipment form", () => {
         :path.includes("/customers/c1/sites")?(api.apiClient.mock.calls.some(([p,o])=>p.endsWith("/customers/c1/sites")&&o?.method==="POST")?[created]:[])
         :path.includes("/lookups/customers")?[{id:"c1",name:"Customer",customer_code:"C1",country:"sa"}]:[]));
     ui(<ShipmentForm/>);
-    fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
     expect(screen.getByLabelText("Delivery address")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Delivery address"),{target:{value:"Road 9"}});
+    changeControl(screen.getByLabelText("Delivery address"),{target:{value:"Road 9"}});
     fireEvent.click(screen.getByRole("button",{name:"+ New site"}));
     const dialog=await screen.findByRole("dialog");
     expect((within(dialog).getByLabelText("Address *") as HTMLInputElement).value).toBe("Road 9");  // what was typed is offered
-    fireEvent.change(within(dialog).getByLabelText("Name *"),{target:{value:"North warehouse"}});
+    changeControl(within(dialog).getByLabelText("Name *"),{target:{value:"North warehouse"}});
     await act(async()=>{fireEvent.click(within(dialog).getByRole("button",{name:"Save and select"}));});
     expect(sent("/shipping/directory/customers/c1/sites","POST")).toMatchObject({name:"North warehouse",address:"Road 9",country:"sa"});
     await waitFor(()=>expect((screen.getByRole("combobox",{name:"Saved delivery site"}) as HTMLInputElement).value).toBe("North warehouse"));
@@ -293,7 +295,7 @@ describe("shipment form", () => {
         : path.includes("/customers/c1/sites") ? sites : path.includes("/lookups/customers")
           ? [{ id: "c1", name: "Customer", customer_code: "C1" }] : []));
     ui(<ShipmentForm />);
-    fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
     const contact = await screen.findByRole("combobox",{name:"Saved contact"}) as HTMLInputElement;
     const site = screen.getByRole("combobox",{name:"Saved delivery site"}) as HTMLInputElement;
@@ -302,8 +304,8 @@ describe("shipment form", () => {
     expect((screen.getByLabelText("Delivery address") as HTMLTextAreaElement).value).toBe("Default road address");
     expect((screen.getByLabelText("City") as HTMLInputElement).value).toBe("Custom city");
     expect((screen.getByLabelText("Location link") as HTMLInputElement).value).toBe("https://maps.example.test/default");
-    fireEvent.focus(contact);fireEvent.click(await screen.findByRole("option",{name:"Chosen receiver"}));
-    fireEvent.focus(site);fireEvent.click(await screen.findByRole("option",{name:"Other site"}));
+    fireEvent.click(contact);fireEvent.click(await screen.findByRole("option",{name:"Chosen receiver"}));
+    fireEvent.click(site);fireEvent.click(await screen.findByRole("option",{name:"Other site"}));
     expect(contact.value).toBe("Chosen receiver");
     fireEvent.click(screen.getByRole("button",{name:"Unlink saved record — Saved delivery site"}));
     expect(contact.value).toBe("Chosen receiver");
@@ -317,21 +319,21 @@ describe("shipment form", () => {
         :path.includes("/customers/c1/sites")?[site]:path.includes("/lookups/customers")
           ?[{id:"c1",name:"Customer",customer_code:"C1"}]:[]));
     ui(<ShipmentForm/>);
-    fireEvent.focus(screen.getByRole("combobox",{name:"Customer"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Customer"}));
     fireEvent.click(await screen.findByRole("option",{name:/Customer.*C1/}));
-    fireEvent.change(screen.getByLabelText("Recipient"),{target:{value:"Manual receiver"}});
-    fireEvent.change(screen.getByLabelText("Recipient phone"),{target:{value:"+966551234567"}});
-    fireEvent.change(screen.getByLabelText("Recipient email"),{target:{value:"receiver@example.com"}});
-    fireEvent.focus(screen.getByRole("combobox",{name:"Saved delivery site"}));
+    changeControl(screen.getByLabelText("Recipient"),{target:{value:"Manual receiver"}});
+    changeControl(screen.getByLabelText("Recipient phone"),{target:{value:"+966551234567"}});
+    changeControl(screen.getByLabelText("Recipient email"),{target:{value:"receiver@example.com"}});
+    fireEvent.click(screen.getByRole("combobox",{name:"Saved delivery site"}));
     fireEvent.click(await screen.findByRole("option",{name:"Delivery site"}));
     expect((screen.getByLabelText("Recipient") as HTMLInputElement).value).toBe("Manual receiver");
     expect((screen.getByLabelText("Recipient phone") as HTMLInputElement).value).toBe("+966551234567");
     expect((screen.getByLabelText("Recipient email") as HTMLInputElement).value).toBe("receiver@example.com");
     expect((screen.getByLabelText("Recipient") as HTMLInputElement).readOnly).toBe(false);
     expect((screen.getByRole("combobox",{name:"Saved contact"}) as HTMLInputElement).value).toBe("");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Product" }),{target:{value:"Strap"}});
-    fireEvent.change(screen.getByLabelText("Quantity"),{target:{value:"1"}});
-    fireEvent.change(screen.getByLabelText("Net weight per unit"),{target:{value:"2.5"}});
+    changeControl(await screen.findByRole("textbox", { name: "Product" }),{target:{value:"Strap"}});
+    changeControl(screen.getByLabelText("Quantity"),{target:{value:"1"}});
+    changeControl(screen.getByLabelText("Net weight per unit"),{target:{value:"2.5"}});
     await act(async()=>{fireEvent.click(screen.getByRole("button",{name:"Save draft"}));});
     expect(sent("/shipping/shipments","POST")).toMatchObject({customer_contact_id:null,delivery_site_id:"site",consignee_name:"Manual receiver"});
   });
@@ -340,10 +342,10 @@ describe("shipment form", () => {
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(o?.method === "POST" ? shipment() : []));
     ui(<ShipmentForm />);
     fireEvent.click(screen.getByLabelText("Unregistered customer"));
-    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Walk-in buyer" } });
-    fireEvent.change(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "PP Strap 15 mm" } });
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "40" } });
-    fireEvent.change(screen.getByLabelText("Net weight per unit"), { target: { value: "6.5" } });
+    changeControl(screen.getByLabelText("Customer name"), { target: { value: "Walk-in buyer" } });
+    changeControl(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "PP Strap 15 mm" } });
+    changeControl(screen.getByLabelText("Quantity"), { target: { value: "40" } });
+    changeControl(screen.getByLabelText("Net weight per unit"), { target: { value: "6.5" } });
     expect(screen.getByLabelText("Total net weight").textContent).toContain("260 kg");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
     expect(sent("/shipping/shipments", "POST")).toMatchObject({ customer_id: null, customer_name: "Walk-in buyer", notify_consignee: false,
@@ -356,14 +358,14 @@ describe("shipment form", () => {
   it("chooses a registered customer and shows the contacts it brings", async () => {
     api.apiClient.mockResolvedValue([{ id: "c1", customer_code: "C-1", name: "UCIC Company", phone: "0551234567", email: "orders@ucic.example", city: "Riyadh" }]);
     ui(<ShipmentForm />, "ar");
-    fireEvent.focus(screen.getByRole("combobox",{name:"العميل"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"العميل"}));
     fireEvent.click(await screen.findByRole("option",{name:/UCIC Company.*C-1/}));
     expect(await screen.findByText(/0551234567 · orders@ucic.example/)).toBeTruthy();
     const save = screen.getByRole("button", { name: "حفظ المسودة" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);  // an item is still needed
-    fireEvent.change(await screen.findByRole("textbox", { name: "المنتج" }), { target: { value: "PP Strap 5 mm" } });
-    fireEvent.change(screen.getByLabelText("الكمية"), { target: { value: "120" } });
-    fireEvent.change(screen.getByLabelText("الوزن الصافي للوحدة"), { target: { value: "10" } });
+    changeControl(await screen.findByRole("textbox", { name: "المنتج" }), { target: { value: "PP Strap 5 mm" } });
+    changeControl(screen.getByLabelText("الكمية"), { target: { value: "120" } });
+    changeControl(screen.getByLabelText("الوزن الصافي للوحدة"), { target: { value: "10" } });
     expect(save.disabled).toBe(false);
   });
 });
@@ -380,17 +382,17 @@ describe("shipment net and gross weights", () => {
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(o?.method === "POST" ? shipment() : []));
     ui(<ShipmentForm />);
     fireEvent.click(screen.getByLabelText("Unregistered customer"));
-    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Synthetic Customer" } });
-    fireEvent.change(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "Synthetic band A" } });
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText("Net weight per unit"), { target: { value: "9" } });
+    changeControl(screen.getByLabelText("Customer name"), { target: { value: "Synthetic Customer" } });
+    changeControl(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "Synthetic band A" } });
+    changeControl(screen.getByLabelText("Quantity"), { target: { value: "100" } });
+    changeControl(screen.getByLabelText("Net weight per unit"), { target: { value: "9" } });
     fireEvent.click(screen.getByRole("button", { name: "Add item" }));
-    fireEvent.change((await screen.findAllByRole("textbox", { name: "Product" }))[1], { target: { value: "Synthetic band B" } });
-    fireEvent.change(screen.getAllByLabelText("Quantity")[1], { target: { value: "50" } });
-    fireEvent.change(screen.getAllByLabelText("Net weight per unit")[1], { target: { value: "12" } });
+    changeControl((await screen.findAllByRole("textbox", { name: "Product" }))[1], { target: { value: "Synthetic band B" } });
+    changeControl(screen.getAllByLabelText("Quantity")[1], { target: { value: "50" } });
+    changeControl(screen.getAllByLabelText("Net weight per unit")[1], { target: { value: "12" } });
     expect(screen.getByLabelText("Total net weight").textContent).toContain("1500 kg");
-    fireEvent.change(screen.getByLabelText("Packaging weight"), { target: { value: "0.1" } });
-    fireEvent.change(screen.getByLabelText("Packaging weight unit"), { target: { value: "ton" } });
+    changeControl(screen.getByLabelText("Packaging weight"), { target: { value: "0.1" } });
+    changeControl(screen.getByLabelText("Packaging weight unit"), { target: { value: "ton" } });
     expect(screen.getByLabelText("Gross weight").textContent).toContain("1600");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
     const body = sent("/shipping/shipments", "POST");
@@ -402,10 +404,10 @@ describe("shipment net and gross weights", () => {
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(o?.method === "POST" ? shipment() : []));
     ui(<ShipmentForm />);
     fireEvent.click(screen.getByLabelText("Unregistered customer"));
-    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Synthetic Customer" } });
-    fireEvent.change(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "Synthetic weighed goods" } });
-    fireEvent.change(screen.getByLabelText("Unit", { selector: "select" }), { target: { value: "kg" } });
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "900" } });
+    changeControl(screen.getByLabelText("Customer name"), { target: { value: "Synthetic Customer" } });
+    changeControl(await screen.findByRole("textbox", { name: "Product" }), { target: { value: "Synthetic weighed goods" } });
+    changeControl(screen.getByLabelText("Unit"), { target: { value: "kg" } });
+    changeControl(screen.getByLabelText("Quantity"), { target: { value: "900" } });
     expect(screen.queryByLabelText("Net weight per unit")).toBeNull();
     expect(screen.getByLabelText("Total net weight").textContent).toContain("900 kg");
     expect(screen.getByLabelText("Gross weight").textContent).toContain("900");
@@ -435,13 +437,13 @@ describe("shipment net and gross weights", () => {
     const input = screen.getByLabelText("Net weight per unit") as HTMLInputElement;
     expect(input.required).toBe(false);
     expect(screen.getByLabelText("Line net weight").textContent).toContain("900");
-    if (change === "quantity") fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "50" } });
-    else fireEvent.change(screen.getByLabelText("Unit", { selector: "select" }), { target: { value: "piece" } });
+    if (change === "quantity") changeControl(screen.getByLabelText("Quantity"), { target: { value: "50" } });
+    else changeControl(screen.getByLabelText("Unit"), { target: { value: "piece" } });
     expect(input.required).toBe(false);
     expect(screen.getByLabelText("Line net weight").textContent).toBe("—");
     expect(screen.queryByText(/Stored legacy line net weight/)).toBeNull();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.change(input, { target: { value: "9" } });
+    changeControl(input, { target: { value: "9" } });
     expect(screen.getByLabelText("Line net weight").textContent).toContain(change === "quantity" ? "450" : "900");
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -463,6 +465,7 @@ describe("shipment net and gross weights", () => {
     x.lines[0] = { ...x.lines[0], quantity: "40", weight: "100", unit_net_weight: "2.5", weight_unit: "kg" };
     api.apiClient.mockResolvedValue(x);
     ui(<ShipmentDetail shipmentId="s1" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Lines & weights" }));
     const heading = await screen.findByRole("columnheader", { name: "Net weight per unit" });
     const table = heading.closest("table")!;
     const index = within(table).getAllByRole("columnheader").indexOf(heading);
@@ -476,6 +479,7 @@ describe("shipment net and gross weights", () => {
     x.lines[0] = { ...x.lines[0], quantity: "100", weight: "900", unit_net_weight: "9", weight_unit: "kg" };
     api.apiClient.mockResolvedValue(x);
     ui(<ShipmentDetail shipmentId="s1" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Lines & weights" }));
     await screen.findByRole("columnheader", { name: "Net weight per unit" });
     expect(screen.getByRole("columnheader", { name: "Line net weight" })).toBeTruthy();
     expect(screen.getByText("Packaging weight")).toBeTruthy();
@@ -490,7 +494,7 @@ describe("shipment detail", () => {
       ? Promise.reject(new ApiClientError("x", 400, { detail: { code: "METHOD_DETAILS_REQUIRED", fields: "driver_name,vehicle_plate" } }))
       : Promise.resolve(shipment()));
     ui(<ShipmentDetail shipmentId="s1" />, "ar");
-    expect(await screen.findByText("لتجهيز الشحنة أكمل: اسم السائق، رقم اللوحة")).toBeTruthy();
+    expect(await screen.findByText("لتجهيز الإشعار أكمل: اسم السائق، رقم اللوحة")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "جاهزة للتحميل" })); });
     expect(screen.getByRole("alert").textContent).toBe("أكمل بيانات النقل: اسم السائق، رقم اللوحة");
   });
@@ -501,8 +505,8 @@ describe("shipment detail", () => {
     ui(<ShipmentDetail shipmentId="s1" />);
     fireEvent.click(await screen.findByRole("button", {name: "Create a trip for this note"}));
     const dialog = screen.getByRole("dialog", {name: "Create a trip for this note"});
-    fireEvent.change(within(dialog).getByLabelText("Driver"), {target: {value: "Saleh"}});
-    fireEvent.change(within(dialog).getByLabelText("Vehicle plate"), {target: {value: "ABC 123"}});
+    changeControl(within(dialog).getByLabelText("Driver"), {target: {value: "Saleh"}});
+    changeControl(within(dialog).getByLabelText("Vehicle plate"), {target: {value: "ABC 123"}});
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", {name: "Save"})); });
     expect(sent("/shipping/trips", "POST")).toMatchObject({shipment_id: "s1", mode: "factory_delivery", driver_name: "Saleh"});
     expect(nav.push).toHaveBeenCalledWith("/shipping/trips/trip");
@@ -515,7 +519,7 @@ describe("shipment detail", () => {
     ui(<ShipmentDetail shipmentId="s1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Confirm delivery" }));
     const deliver = screen.getByRole("dialog", { name: "Confirm delivery" });
-    fireEvent.change(within(deliver).getByLabelText("Received by"), { target: { value: "Khalid" } });
+    changeControl(within(deliver).getByLabelText("Received by"), { target: { value: "Khalid" } });
     await act(async () => { fireEvent.click(within(deliver).getByRole("button", { name: "Confirm" })); });
     expect(sent("/shipping/shipments/s1/deliver", "POST")).toEqual({ received_by_name: "Khalid", delivery_notes: null, lines: [], refusal_reason: null,
       refusal_details: null, received_weight: null, received_weight_unit: "kg" });
@@ -544,17 +548,17 @@ describe("SHIP-PR1b: product lines, a pickup's destination and a driver's vehicl
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(o?.method === "POST" ? shipment() : []));
     ui(<ShipmentForm />);
     fireEvent.click(screen.getByLabelText("Unregistered customer"));
-    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Walk-in buyer" } });
+    changeControl(screen.getByLabelText("Customer name"), { target: { value: "Walk-in buyer" } });
     expect(screen.queryByLabelText("Description")).toBeNull();
     expect(screen.queryByLabelText("Width (mm)")).toBeNull();
     await waitFor(() => expect((screen.getByRole("combobox", { name: "Product" }) as HTMLInputElement).disabled).toBe(false));
-    fireEvent.focus(screen.getByRole("combobox", { name: "Product" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Product" }));
     fireEvent.click(await screen.findByRole("option", { name: "PP strap" }));
-    fireEvent.change(await screen.findByLabelText("Width (mm)"), { target: { value: "5" } });
-    fireEvent.change(screen.getByLabelText("Colour"), { target: { value: "black" } });
+    changeControl(await screen.findByLabelText("Width (mm)"), { target: { value: "5" } });
+    changeControl(screen.getByLabelText("Colour"), { target: { value: "black" } });
     fireEvent.blur(screen.getByLabelText("Colour"));
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Net weight per unit"), { target: { value: "2" } });
+    changeControl(screen.getByLabelText("Quantity"), { target: { value: "10" } });
+    changeControl(screen.getByLabelText("Net weight per unit"), { target: { value: "2" } });
     expect(screen.getByText(/Line 1 — PP strap/)).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
     const line = sent("/shipping/shipments", "POST").lines[0];
@@ -577,17 +581,17 @@ describe("SHIP-PR1b: product lines, a pickup's destination and a driver's vehicl
         : path.startsWith("/shipping/directory/drivers/options") ? [driver]
         : path.startsWith("/shipping/directory/vehicles/options") ? [...vehicles, { id: "v9", name: "Other", plate: "OTH 9", vehicle_type: null }] : []));
     ui(<TransportDialog onClose={() => {}} onSave={async () => {}} />);
-    fireEvent.focus(screen.getByRole("combobox", { name: "Saved driver" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Saved driver" }));
     fireEvent.click(await screen.findByRole("option", { name: /Saleh/ }));
     expect((screen.getByLabelText("Vehicle plate") as HTMLInputElement).value).toBe("XYZ 2");  // his usual vehicle, typed at once
     const own = screen.getByRole("combobox", { name: "Driver's vehicle" });
-    fireEvent.focus(own);
+    fireEvent.click(own);
     fireEvent.click(await screen.findByRole("option", { name: /ABC 1/ }));
     expect((screen.getByLabelText("Vehicle plate") as HTMLInputElement).value).toBe("ABC 1");
     expect(screen.queryByRole("button", { name: "Link it to this driver" })).toBeNull();
-    fireEvent.focus(own);
+    fireEvent.click(own);
     fireEvent.click(await screen.findByRole("option", { name: "Another vehicle…" }));
-    fireEvent.focus(screen.getAllByRole("combobox", { name: "Another vehicle…" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Another vehicle…" }).at(-1)!);
     fireEvent.click(await screen.findByRole("option", { name: /OTH 9/ }));
     expect((screen.getByLabelText("Vehicle plate") as HTMLInputElement).value).toBe("OTH 9");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Link it to this driver" })); });
@@ -602,11 +606,14 @@ describe("shipment lines", () => {
     ui(<ShipmentForm />, "ar");
     for (const label of ["المنتج", "الكمية", "الوزن الصافي للوحدة", "الوزن الإجمالي"]) expect(screen.getByLabelText(label)).toBeTruthy();
     for (const gone of ["الوزن الصافي", "عدد العبوات", "نوع العبوة", "رقم الدفعة"]) expect(screen.queryByLabelText(gone)).toBeNull();
-    const unit = screen.getByLabelText("الوحدة", { selector: "select" });
-    for (const name of ["لفة", "كيلوجرام (كجم)", "طن", "طبلية", "متر طولي (م.ط)", "قطعة"]) expect(within(unit).getByRole("option", { name })).toBeTruthy();
-    const weight = screen.getByLabelText("وحدة الوزن", { selector: "select" }) as HTMLSelectElement;
-    expect(Array.from(weight.options).map(o => o.value).filter(Boolean)).toEqual(["kg", "ton"]);
-    expect(weight.value).toBe("kg");
+    const unit = screen.getByRole("combobox", {name: /^الوحدة$/});
+    fireEvent.click(unit);
+    for (const name of ["لفة", "كيلوجرام (كجم)", "طن", "طبلية", "متر طولي (م.ط)", "قطعة"]) expect(within(screen.getByRole("listbox")).getByText(name, {selector: "span", exact: true})).toBeTruthy();
+    fireEvent.keyDown(unit, {key: "Escape"});
+    const weight = screen.getByLabelText("وحدة الوزن") as HTMLSelectElement;
+    expect(recordOptions(weight).map(o => o.value).filter(Boolean)).toEqual(["kg", "ton"]);
+    fireEvent.keyDown(weight, {key: "Escape"});
+    expect(weight.value).toMatch(/كيلوجرام/);
   });
 
   it("shows width, thickness and the weight with its unit on the detail", async () => {
@@ -628,13 +635,13 @@ describe("delivery outcomes", () => {
     ui(<ShipmentDetail shipmentId="s1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Confirm delivery" }));
     const dialog = screen.getByRole("dialog", { name: "Confirm delivery" });
-    fireEvent.change(within(dialog).getByLabelText("Received by"), { target: { value: "Khalid" } });
-    fireEvent.change(within(dialog).getByLabelText("Received 1"), { target: { value: "100" } });
+    changeControl(within(dialog).getByLabelText("Received by"), { target: { value: "Khalid" } });
+    changeControl(within(dialog).getByLabelText("Received 1"), { target: { value: "100" } });
     expect(within(dialog).getByText("Refused: 1: 20 roll. It comes back under a return note.")).toBeTruthy();
     const confirm = within(dialog).getByRole("button", { name: "Confirm" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);  // the reason is required
-    fireEvent.change(within(dialog).getByLabelText("Why was part refused?"), { target: { value: "quality_issue" } });
-    fireEvent.change(within(dialog).getByLabelText("Weight received (customer weighbridge, optional)"), { target: { value: "1180" } });
+    changeControl(within(dialog).getByLabelText("Why was part refused?"), { target: { value: "quality_issue" } });
+    changeControl(within(dialog).getByLabelText("Weight received (customer weighbridge, optional)"), { target: { value: "1180" } });
     await act(async () => { fireEvent.click(confirm); });
     expect(sent("/shipping/shipments/s1/deliver", "POST")).toEqual({ received_by_name: "Khalid", delivery_notes: null,
       lines: [{ line_id: "l1", delivered_quantity: "100" }], refusal_reason: "quality_issue", refusal_details: null, received_weight: "1180", received_weight_unit: "kg" });
@@ -645,7 +652,7 @@ describe("delivery outcomes", () => {
     ui(<ShipmentDetail shipmentId="s1" />, "ar");
     fireEvent.click(await screen.findByRole("button", { name: "لم تُستلم — راجعة" }));
     const dialog = screen.getByRole("dialog", { name: "لم تُستلم" });
-    fireEvent.change(within(dialog).getByLabelText("السبب"), { target: { value: "site_closed" } });
+    changeControl(within(dialog).getByLabelText("السبب"), { target: { value: "site_closed" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "تسجيل" })); });
     expect(sent("/shipping/shipments/s1/fail", "POST")).toEqual({ reason: "site_closed", details: null });
   });
@@ -656,6 +663,7 @@ describe("delivery outcomes", () => {
     api.apiClient.mockResolvedValueOnce(coming);
     const first = ui(<ShipmentDetail shipmentId="s1" />, "ar");
     expect(await screen.findByText("لم تُستلم: البضاعة راجعة بالمرتجع RT-2026-0003. استلمها في المصنع ثم أعد إرسال الإشعار أو أغلقه.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "المرتجعات والمستندات" }));
     expect(screen.getByRole("link", { name: "RT-2026-0003" }).getAttribute("href")).toBe("/shipment-returns/r1");
     first.unmount();
     const back = { ...coming, actions: ["reschedule", "close"] as Shipment["actions"], returns: [{ ...coming.returns[0], status: "received" as const }] };
@@ -707,10 +715,10 @@ describe("returns", () => {
     ui(<ReturnForm shipmentId="s1" />);
     const quantity = await screen.findByLabelText("Quantity to return 1");
     const create = screen.getByRole("button", { name: "Register the return" }) as HTMLButtonElement;
-    fireEvent.change(quantity, { target: { value: "150" } });
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "quality_defect" } });
+    changeControl(quantity, { target: { value: "150" } });
+    changeControl(screen.getByLabelText("Reason"), { target: { value: "quality_defect" } });
     expect(create.disabled).toBe(true);
-    fireEvent.change(quantity, { target: { value: "20" } });
+    changeControl(quantity, { target: { value: "20" } });
     await act(async () => { fireEvent.click(create); });
     expect(sent("/shipping/returns", "POST")).toEqual({ shipment_id: "s1", reason: "quality_defect", details: null, customer_reference: "UCIC-PO-77",
       carrier_claim_ref: null, lines: [{ shipment_line_id: "l1", quantity: "20", weight: null }] });
@@ -729,7 +737,7 @@ describe("returns", () => {
     ui(<ReturnDetail returnId="r1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Receive at the factory" }));
     const dialog = screen.getByRole("dialog", { name: "Receive the returned goods" });
-    fireEvent.change(within(dialog).getByLabelText("Received 1"), { target: { value: "18" } });
+    changeControl(within(dialog).getByLabelText("Received 1"), { target: { value: "18" } });
     expect((within(dialog).getByLabelText("Send to quality") as HTMLInputElement).disabled).toBe(true);  // a quality reason
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Received" })); });
     expect(sent("/shipping/returns/r1/receive", "POST")).toEqual({ notes: null, send_to_quality: true,

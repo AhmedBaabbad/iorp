@@ -12,7 +12,8 @@ export type Batch = {order_id: string; order_no: string; batch: number | null; t
 export type TripTransport = TransportValues & {driver_name?: string | null; driver_phone?: string | null; driver_id_no?: string | null;
   vehicle_plate?: string | null; vehicle_type?: string | null; carrier_name?: string | null; tracking_no?: string | null};
 export type TripRow = TripTransport & {id: string; trip_no: string; mode: TripMode; status: TripStatus; trip_date: string;
-  customer_count: number; note_count: number; shared: boolean; has_exceptions?: boolean; notes: string | null};
+  customer_count: number; note_count: number; shared: boolean; has_exceptions?: boolean; notes: string | null;
+  departed_at?: string | null; completed_at?: string | null};
 export type TripNote = {id: string; number: string; status: ShipmentStatus; current_attempt: boolean; address: string | null; city: string | null;
   recipient: string | null; phone: string | null; quantities: Record<string, string>; net_weight: string | null; batches: Batch[]};
 export type Trip = TripRow & {stops: {id: string; sequence: number; customer_name: string; notes: TripNote[]}[];

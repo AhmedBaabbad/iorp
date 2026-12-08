@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { RecordDialog } from "@/components/ui/RecordDialog";
@@ -69,8 +70,8 @@ export function ProductFormFields({ editor }: { editor: ReturnType<typeof usePro
               : <input dir="ltr" maxLength={60} value={v.key ?? ""} placeholder={keyFrom(v.name_en) || "pp_strap"} onChange={e => setV({ ...v, key: e.target.value })} />}
               <span className={s.muted}>{productId ? t("products.keyFixed") : t("products.keyHint", { key: key || "—" })}</span></label>
             <label className={s.field}>{t("fields.kind")}
-              <select disabled={Boolean(fixedKind)} value={v.kind} onChange={e => setV({ ...v, kind: e.target.value as ProductInput["kind"] })}>
-                {PRODUCT_KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("fields.kind")} disabled={Boolean(fixedKind)} value={v.kind} onChange={selectedValue => setV({ ...v, kind: selectedValue as ProductInput["kind"] })}>
+                {PRODUCT_KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox></label>
             <label className={s.field}>{t("fields.unit")}<UnitSelect value={v.default_unit ?? ""} onChange={u => setV({ ...v, default_unit: u || null })}
               ariaLabel={t("fields.unit")} placeholder="—" required={false} /></label>
           </div>
@@ -91,8 +92,8 @@ export function ProductFormFields({ editor }: { editor: ReturnType<typeof usePro
               <label className={s.field}>{t("template.key")}<input required dir="ltr" maxLength={60} value={p.key} placeholder="width_mm"
                 onChange={e => setProp(i, { key: e.target.value })} /></label>
               <label className={s.field}>{t("template.kind")}
-                <select value={p.kind} onChange={e => setProp(i, { kind: e.target.value as ProductProperty["kind"], allows_range: e.target.value === "number" && Boolean(p.allows_range), is_unit_weight: e.target.value === "number" && p.is_unit_weight })}>
-                  {PROPERTY_KINDS.map(k => <option key={k} value={k}>{t(`propertyKinds.${k}`)}</option>)}</select></label>
+                <RecordCombobox aria-label={t("template.kind")} value={p.kind} onChange={selectedValue => setProp(i, { kind: selectedValue as ProductProperty["kind"], allows_range: selectedValue === "number" && Boolean(p.allows_range), is_unit_weight: selectedValue === "number" && p.is_unit_weight })}>
+                  {PROPERTY_KINDS.map(k => <option key={k} value={k}>{t(`propertyKinds.${k}`)}</option>)}</RecordCombobox></label>
               {p.kind === "number" && ["kg", "g", "ton", "t"].includes(p.unit ?? "") && <label className={s.field}>
                 <span>{t("template.unitWeight")}</span><input type="checkbox" checked={Boolean(p.is_unit_weight)}
                   disabled={!p.is_unit_weight && v.properties.some(property => property.is_unit_weight)}

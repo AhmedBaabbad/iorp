@@ -61,7 +61,7 @@ it('does not permit free text products when the catalog is empty', async () => {
   api.products.mockResolvedValue([]);
   const { container } = ui(<Editor />);
   await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.focus(screen.getByRole('combobox'));
+  fireEvent.click(screen.getByRole('combobox'));
   expect(screen.getAllByRole('option')).toHaveLength(1);
   expect(api.ready).toHaveBeenLastCalledWith(false);
   expect(container.querySelector('select')).toBeNull();

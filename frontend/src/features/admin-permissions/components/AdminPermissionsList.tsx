@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {useClientListPage} from "@/hooks/useClientListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 
@@ -42,10 +43,10 @@ export function AdminPermissionsList() {
       <ListToolbar search={page.filters.search} onSearch={value=>page.set("search",value)} searchHint={t("searchPlaceholder")} onClear={page.clear} hasFilters={Boolean(page.filters.search||moduleFilter!=="all")}/>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
 
-        <select aria-label={t("filterByModule")} style={sharedStyles.input} value={moduleFilter} onChange={(event) => page.set("module",event.target.value)}>
+        <RecordCombobox aria-label={t("filterByModule")} style={sharedStyles.input} value={moduleFilter} onChange={selectedValue => page.set("module",selectedValue)}>
           <option value="all">{t("allModules")}</option>
           {groups.map((group) => <option key={group.module} value={group.module}>{locale === "ar" ? group.module_name_ar : group.module_name_en}</option>)}
-        </select>
+        </RecordCombobox>
       </div>
       <p>{t("totalPermissions", { count: total })}</p>
       {isLoading ? <div style={sharedStyles.state}>{t("loading")}</div> : null}

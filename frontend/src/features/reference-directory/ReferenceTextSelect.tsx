@@ -12,7 +12,7 @@ export function ReferenceTextSelect({list,value,onChange,disabled,ariaLabel}: {l
   const [rows,setRows]=useState<ListItem[]|null>(null),[error,setError]=useState(false);
   useEffect(()=>{let live=true;apiClient<ListItem[]>(`/masterdata/lists?list=${list}`).then(v=>{if(live){setRows(v);setError(false);}}).catch(()=>{if(live)setError(true);});return()=>{live=false;};},[list]);
   if(error)return <span role="alert">{t("loadFailed")}</span>;
-  if(rows===null)return <select disabled aria-label={ariaLabel}><option>{t("loading")}</option></select>;
+  if(rows===null)return <RecordCombobox disabled aria-label={ariaLabel}><option>{t("loading")}</option></RecordCombobox>;
   if(!rows.length)return <input aria-label={ariaLabel} maxLength={200} value={value} onChange={e=>onChange(e.target.value)} disabled={disabled}/>;
   return <RecordCombobox aria-label={ariaLabel} value={value} onChange={e=>onChange(e)} disabled={disabled}><option value="">—</option>
     {value&&!rows.some(r=>r.name_en===value)&&<option value={value}>{value}</option>}
