@@ -74,13 +74,12 @@ def test_delivery_range_pdf(ship, language, gross):
     save_pdf(response, 'delivery-note-'+language+('' if gross else '-no-gross'), False)
     text = unicodedata.normalize('NFKC', ''.join(page.extract_text() for page in PdfReader(BytesIO(response.content)).pages))
     assert all(value in text for value in ('1800', '1500', '3300', '350'))
-    weights = ['9', '10', '1800', '1500', '3300'] + (['200', '3500'] if gross else [])
+    weights = ['9', '1800', '1500'] + (['3300', '200', '3510'] if gross else ['10'])
     positions = weight_positions(response.content, language, weights)
-    assert positions['3300']['y'] > positions['1800']['y']
     if gross:
-        assert positions['3300']['y'] < positions['200']['y'] < positions['3500']['y']
+        assert positions['1800']['y'] < positions['3300']['y'] < positions['200']['y'] < positions['3510']['y']
     else:
-        assert '3500' not in text
+        assert text.count('3300') >= 2
 
 
 

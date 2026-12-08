@@ -43,14 +43,14 @@ def test_internal_personal_data_is_live_and_incoming_values_are_ignored(ship):
     assert (row['name'], row['phone'], row['email'], row['identity_no']) == ('Employee', '0551234567', 'employee@example.com', 'EMP-ID')
     stored = ship.db.get(Driver, UUID(row['id']))
     assert stored.name == '' and stored.phone is None and stored.email is None and stored.identity_no is None
-    original = ship.create(driver_id=row['id'])
+    original = ship.client.post("/api/v1/shipping/trips", json=dict(mode="factory_delivery", trip_date="2026-10-04", driver_id=row["id"])).json()
     worker.full_name = 'Updated employee'
     worker.phone = '0500000000'
     ship.db.commit()
     options = ship.client.get(f'{ROOT}/drivers/options?search=Updated').json()
     assert options[0]['name'] == 'Updated employee'
     assert 'email' not in options[0] and 'identity_no' not in options[0]
-    saved = ship.client.patch(f"/api/v1/shipping/shipments/{original['id']}", json={'notes': 'Unrelated edit'}).json()
+    saved = ship.client.patch(f"/api/v1/shipping/trips/{original['id']}", json={'notes': 'Unrelated edit'}).json()
     assert saved['driver_name'] == 'Employee' and saved['driver_phone'] == original['driver_phone']
 
 

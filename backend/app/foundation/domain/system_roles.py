@@ -39,7 +39,7 @@ _SALES_REP = (
     # draft sales orders only: confirming, revising and cancelling stay with the commercial manager
     "commercial:orders:read", "commercial:orders:create", "commercial:orders:update",
     "reports:customers:customer_profile", "reports:customers:directory", "reports:customers:activity_summary",
-    "reports:customers:customer_statement", S.SHIPMENTS_READ, S.RETURNS_READ, S.RETURNS_CREATE, *MD.READ,
+    "reports:customers:customer_statement", S.SHIPMENTS_READ, S.TRIPS_READ, S.RETURNS_READ, S.RETURNS_CREATE, *MD.READ,
     # Complaints of their own customers: register and follow up; assigning, deciding and closing stay with the managers.
     "commercial:complaints:read", "commercial:complaints:create", "commercial:complaints:update",
 )
@@ -69,7 +69,7 @@ SYSTEM_ROLES: tuple[dict[str, object], ...] = (
     {"code": "organization_admin", "name_en": "Organization Administrator", "name_ar": "مدير المنظمة", "description_en": "Full organization administration access", "description_ar": "صلاحيات إدارة المنظمة الكاملة", "is_protected": True, "permissions": ("ALL",)},
     {"code": "commercial_manager", "name_en": "Commercial Manager", "name_ar": "المدير التجاري", "description_en": "Runs the commercial module: customers, samples, quotations, sales orders and follow-ups",
      "description_ar": "يدير الموديل التجاري كاملاً: العملاء والعينات وعروض الأسعار وأوامر البيع والمتابعات",
-     "permissions": ("commercial:*", *CUSTOMER_REPORTS, S.SHIPMENTS_READ, S.RETURNS_READ, S.RETURNS_CREATE, S.RETURNS_APPROVE, S.RETURNS_REJECT,
+     "permissions": ("commercial:*", *CUSTOMER_REPORTS, S.SHIPMENTS_READ, S.TRIPS_READ, S.RETURNS_READ, S.RETURNS_CREATE, S.RETURNS_APPROVE, S.RETURNS_REJECT,
                      S.RETURNS_CANCEL, P.DEMANDS_READ, *_MD_DEFINE, *_MD_LISTS)},
     {"code": "sales_rep", "name_en": "Sales Representative", "name_ar": "مندوب مبيعات", "description_en": "Works their own customers: quotations, samples, draft sales orders and follow-ups",
      "description_ar": "يعمل على عملائه فقط: عروض الأسعار والعينات وأوامر البيع المسودة والمتابعات", "permissions": _SALES_REP},
@@ -80,7 +80,7 @@ SYSTEM_ROLES: tuple[dict[str, object], ...] = (
      "description_ar": "يسجّل عمل الوردية: التشغيل والنتائج والتوقف والهالك", "permissions": _PRODUCTION_SUPERVISOR},
     {"code": "quality_manager", "name_en": "Quality Manager", "name_ar": "مدير الجودة", "description_en": "Runs the quality module, its decisions and reports",
      "description_ar": "يدير موديل الجودة كاملاً مع قراراته وتقاريره",
-     "permissions": (*Q.ALL, *QR.ALL, P.ORDERS_READ, S.SHIPMENTS_READ, S.RETURNS_READ, *PR.READ, PR.SUPPLIERS_APPROVE, PR.MATERIALS_UPDATE, *_MD_DEFINE,
+     "permissions": (*Q.ALL, *QR.ALL, P.ORDERS_READ, S.SHIPMENTS_READ, S.TRIPS_READ, S.RETURNS_READ, *PR.READ, PR.SUPPLIERS_APPROVE, PR.MATERIALS_UPDATE, *_MD_DEFINE,
                      # Customer complaints referred to quality: investigate (measurements, findings) and record the resolution.
                      "commercial:complaints:read", "commercial:complaints:investigate", "commercial:complaints:resolve")},
     {"code": "quality_inspector", "name_en": "Quality Inspector", "name_ar": "مفتش جودة", "description_en": "Carries out inspections: checks, measurements, defects",

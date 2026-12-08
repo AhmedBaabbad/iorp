@@ -6,7 +6,6 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select, func
 from app.shipping.domain import rules, returns as R
 from app.shipping.infrastructure.models import Shipment
 from app.shipping.application.return_service import ReturnService
@@ -19,13 +18,13 @@ def line(quantity='100', unit_weight='9', **extra):
 
 @pytest.mark.parametrize('items,expected', [([line()], '900.000'), ([line(), line('50', '12')], '1500.000')])
 def test_net_weight_is_computed_on_the_server(ship, items, expected):
-    request = ship.body(customer_id=None, customer_name='Synthetic Customer', lines=items, gross_weight='1.6', gross_weight_unit='ton')
+    request = ship.body(customer_id=None, customer_name='Synthetic Customer', lines=items, packaging_weight=('0.1' if len(items) == 2 else '0.7'), packaging_weight_unit='ton')
     response = ship.client.post(ROOT, json=request)
     assert response.status_code == 201, response.text
     saved = response.json()
     assert saved['weight_total_kg'] == expected
     assert saved['lines'][0]['weight'] == '900.000'
-    assert saved['lines'][0]['unit_net_weight'] == '9.000'
+    assert Decimal(saved['lines'][0]['unit_net_weight']) == Decimal('9')
     assert saved['gross_weight_kg'] == '1600.000'
     assert saved['packaging_weight_kg'] == ('100.000' if len(items) == 2 else '700.000')
     if len(items) == 2 and os.getenv('SHIPMENT_WEIGHT_EXAMPLE'):
@@ -48,23 +47,15 @@ def test_weight_quantity_uses_kilograms_and_forbids_unit_weight(ship):
             assert result.status_code == 400 and result.json()['detail']['code'] == 'UNIT_NET_WEIGHT_NOT_ALLOWED'
 
 
-def test_grams_tons_packaging_and_gross_validation_are_atomic(ship):
+def test_grams_tons_packaging_and_gross_are_recomputed(ship):
     item = {**line(), 'unit_net_weight': '9000', 'weight_unit': 'g'}
-    saved = ship.create(lines=[item], gross_weight='1', gross_weight_unit='ton')
-    assert saved['lines'][0]['weight'] == '900000.000'
+    saved = ship.create(lines=[item], packaging_weight='0.1', packaging_weight_unit='ton')
+    assert saved['lines'][0]['weight'] == '900.000'
     assert saved['weight_total_kg'] == '900.000' and saved['packaging_weight_kg'] == '100.000'
-    count = ship.db.scalar(select(func.count()).select_from(Shipment))
-    result = ship.client.post(ROOT, json=ship.body(lines=[item], gross_weight='800'))
-    assert result.status_code == 400 and result.json()['detail']['code'] == 'GROSS_BELOW_NET'
-    assert ship.db.scalar(select(func.count()).select_from(Shipment)) == count
-    result = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(gross_weight='800'))
-    assert result.status_code == 400 and result.json()['detail']['code'] == 'GROSS_BELOW_NET'
-    assert ship.client.get(f"{ROOT}/{saved['id']}").json()['gross_weight_kg'] == '1000.000'
     result = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(lines=[line('100', '12')]))
-    assert result.status_code == 400 and result.json()['detail']['code'] == 'GROSS_BELOW_NET'
-    assert ship.client.get(f"{ROOT}/{saved['id']}").json()['weight_total_kg'] == '900.000'
-    cleared = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(gross_weight=None)).json()
-    assert cleared['gross_weight_kg'] is None and cleared['packaging_weight_kg'] is None
+    assert result.status_code == 200 and result.json()['gross_weight_kg'] == '1300.000'
+    cleared = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(packaging_weight=None)).json()
+    assert cleared['gross_weight_kg'] == '1200.000' and cleared['packaging_weight_kg'] is None
 
 
 def test_weight_matching_never_falls_back_to_net():
@@ -81,9 +72,9 @@ def test_line_rounding_matches_the_stored_three_decimal_precision():
         assert rules.line_weight(data)[0] == Decimal(expected)
 
 
-@pytest.mark.parametrize('gross,gate,reference', [(None, None, None), ('1000', None, '1000.000'), ('1000', '1100', '1100.000')])
-def test_delivery_matching_uses_only_gate_or_gross(ship, gross, gate, reference):
-    saved = ship.create(lines=[line()], gross_weight=gross, driver_name='Synthetic Driver',
+@pytest.mark.parametrize('packaging,gate,reference', [(None, None, '900.000'), ('100', None, '1000.000'), ('100', '1100', '1000.000')])
+def test_delivery_matching_uses_computed_gross_for_trip_notes(ship, packaging, gate, reference):
+    saved = ship.create(lines=[line()], packaging_weight=packaging, driver_name='Synthetic Driver',
                         driver_affiliation='external', vehicle_plate='TEST')
     assert go(ship, saved, 'ready').status_code == 200
     assert go(ship, saved, 'dispatch', gate_weight=gate).status_code == 200
@@ -129,8 +120,8 @@ def test_changed_legacy_quantity_or_unit_requires_a_new_unit_net_weight(ship, qu
     ship.db.commit()
     item = {**line(quantity), 'id': saved['lines'][0]['id'], 'unit': unit, 'unit_net_weight': None}
     result = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(lines=[item]))
-    assert result.status_code == 400 and result.json()['detail']['code'] == 'UNIT_NET_WEIGHT_REQUIRED'
-    assert ship.client.get(f"{ROOT}/{saved['id']}").json()['weight_total_kg'] == '900.000'
+    assert result.status_code == 200 and result.json()['weight_total_kg'] is None
+    assert go(ship, saved, 'ready').json()['detail']['code'] == 'UNIT_NET_WEIGHT_REQUIRED'
     item['unit_net_weight'] = '9'
     result = ship.client.patch(f"{ROOT}/{saved['id']}", json=dict(lines=[item]))
     assert result.status_code == 200, result.text

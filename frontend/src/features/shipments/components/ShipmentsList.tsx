@@ -23,6 +23,8 @@ const EMPTY: Required<ShipmentFilters> = { status: "", method: "", date_from: ""
 // "الشحنات": delivery notes, from preparation to receipt by the customer.
 export function ShipmentsList() {
   const t = useTranslations("shipping");
+  const trips = useTranslations("shipping.trips");
+  const canReadTrip = usePermission(S.TRIPS_READ);
   const errors = useTranslations("shipping.errors");
   const common = useTranslations("common");
   const messages = useTranslations("messages");
@@ -77,18 +79,19 @@ export function ShipmentsList() {
     {!error && rows?.length === 0 && <section className={s.panel}><h2 style={{ marginTop: 0 }}>{t("empty")}</h2><p className={s.muted} style={{ margin: 0 }}>{t("emptyHint")}</p></section>}
     {!error && rows && rows.length > 0 && <section className={s.panel}>
       <div className={s.tableWrap}><table className={s.table} aria-label={t("listTitle")}>
-        <thead><tr>{["number", "date", "customer", "method", "transport", "quantity", "status"].map(c => <th key={c}>{t(`fields.${c}`)}</th>)}</tr></thead>
+        <thead><tr>{["number", "date", "customer", "method", "transport", "quantity", "status"].map(c => <th key={c}>{t(`fields.${c}`)}</th>)}<th>{trips("trip")}</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}>
           <td><Link href={`/shipments/${r.id}`}><bdi>{r.shipment_no}</bdi></Link></td>
           <td>{fmt.date(r.shipment_date)}</td>
           <td>{customerName(r.customer_id, r.customer_name)}{r.customer_reference && <div className={s.muted}><bdi>{r.customer_reference}</bdi></div>}</td>
-          <td>{t(`methods.${r.delivery_method}`)}</td>
-          <td><bdi>{r.delivery_method === "carrier" ? (r.carrier_name ?? "—") : [r.driver_name, r.vehicle_plate].filter(Boolean).join(" — ") || "—"}</bdi>{r.delivery_method!=="carrier"&&r.driver_name&&<div><DriverAffiliation value={r.driver_affiliation}/></div>}</td>
+          <td>{r.delivery_method ? t(`methods.${r.delivery_method}`) : <span className={s.muted}>{trips("unassigned")}</span>}</td>
+          <td><bdi>{r.delivery_method === "carrier" ? (r.carrier_name ?? "—") : [r.driver_name, r.vehicle_plate].filter(Boolean).join(" — ") || "—"}</bdi>{r.delivery_method && r.delivery_method !== "carrier" && r.driver_name && <div><DriverAffiliation value={r.driver_affiliation}/></div>}</td>
           <td><bdi>{r.quantities.map(q => fmt.quantity(q.quantity, unit(q.unit))).join(" · ") || "—"}</bdi>
             {r.weight_total_kg && <div className={s.muted}><bdi>{fmt.quantity(r.weight_total_kg, unit("kg"))}</bdi></div>}</td>
           <td><ShipmentStatusBadge status={r.status} />
             {r.attempt > 1 && <div className={s.muted}>{t("attemptBadge", { n: String(r.attempt) })}</div>}
             {r.open_returns > 0 && <div className={s.muted}>{t("openReturnsHint", { count: String(r.open_returns) })}</div>}</td>
+          <td>{r.trip ? (canReadTrip ? <Link href={`/shipping/trips/${r.trip.id}`}>{r.trip.number}</Link> : r.trip.number) : trips("noTrip")}</td>
         </tr>)}</tbody>
       </table></div>
     </section>}

@@ -123,6 +123,10 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "DELETE /api/v1/shipping/trips/{trip_id}/notes/{shipment_id}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "DELETE /api/v1/workforce-members/{member_id}": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -979,6 +983,22 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "GET /api/v1/shipping/trips": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "GET /api/v1/shipping/trips/available-notes": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "GET /api/v1/shipping/trips/{trip_id}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "GET /api/v1/shipping/trips/{trip_id}/manifest.pdf": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "GET /api/v1/system/bootstrap/status": {
     "category": "platform_administration",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -1180,6 +1200,10 @@
     "isolation_coverage": "requires_route_specific_evidence"
   },
   "PATCH /api/v1/shipping/shipments/{shipment_id}": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "PATCH /api/v1/shipping/trips/{trip_id}": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
@@ -1915,6 +1939,10 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "POST /api/v1/shipping/orders/{order_id}/split-batches": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "POST /api/v1/shipping/returns": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -1983,6 +2011,26 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "POST /api/v1/shipping/trips": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/trips/{trip_id}/cancel": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/trips/{trip_id}/complete": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/trips/{trip_id}/depart": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "POST /api/v1/shipping/trips/{trip_id}/notes": {
+    "category": "tenant_resource_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
   "POST /api/v1/system/bootstrap/initialize": {
     "category": "platform_administration",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -2033,6 +2081,10 @@
   },
   "PUT /api/v1/shipping/policies": {
     "category": "tenant_collection_or_operation",
+    "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "PUT /api/v1/shipping/trips/{trip_id}/stops": {
+    "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   }
 }

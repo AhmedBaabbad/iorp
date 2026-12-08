@@ -28,6 +28,7 @@ RESOURCES: dict[str, tuple[str, ...]] = {
     "settings": ("update",),
     "policies": ("manage",),
     "fulfilment": ("override",),
+    "trips": ("read", "manage", "dispatch", "complete"),
 }
 
 
@@ -45,6 +46,7 @@ RETURNS_READ, RETURNS_CREATE, RETURNS_APPROVE, RETURNS_RECEIVE, RETURNS_CANCEL, 
 SETTINGS_UPDATE = code("settings", "update")
 POLICIES_MANAGE = code("policies", "manage")
 FULFILMENT_OVERRIDE = code("fulfilment", "override")
+TRIPS_READ, TRIPS_MANAGE, TRIPS_DISPATCH, TRIPS_COMPLETE = (code("trips", action) for action in RESOURCES["trips"])
 
 # action offered on a shipment -> the permission it needs.
 SHIPMENT_ACTIONS: dict[str, str] = {
@@ -60,6 +62,10 @@ RETURN_ACTIONS: dict[str, str] = {
 
 # Labels where "<action> <resource>" reads badly; everything else is composed by the catalog.
 LABELS: dict[str, tuple[str, str]] = {
+    TRIPS_READ: ("Read Trips", "عرض الرحلات"),
+    TRIPS_MANAGE: ("Manage Trips", "إدارة الرحلات"),
+    TRIPS_DISPATCH: ("Dispatch Trips", "إرسال الرحلات"),
+    TRIPS_COMPLETE: ("Complete Trips", "إكمال الرحلات"),
     POLICIES_MANAGE: ("Manage Shipping Policies", "إدارة سياسات الشحن"),
     FULFILMENT_OVERRIDE: ("Override Shipping Fulfilment", "تجاوز حدود تنفيذ الشحن"),
     SHIPMENTS_DISPATCH: ("Dispatch Shipments", "إخراج الشحنات من المصنع"),

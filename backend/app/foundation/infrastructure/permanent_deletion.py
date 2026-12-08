@@ -100,6 +100,8 @@ TABLE_KEYS.update({'commercial_complaint_attachments': 'complaints',
  'shipping_returns': 'returns',
  'shipping_shipment_events': 'shipmentHistory',
  'shipping_shipments': 'shipments',
+ 'shipping_trips': 'shipments',
+ 'shipping_trip_events': 'shipmentHistory',
  'shipping_vehicles': 'vehicles',
  'workforce_members': 'workforce'})
 

@@ -19,7 +19,7 @@ transit damage or "other", and whenever the warehouse sends them. Quality reads 
 from datetime import timedelta
 from decimal import Decimal
 
-from .rules import CARRIER, PICKUP, ShippingError
+from .rules import CARRIER, CUSTOMER_PICKUP, PICKUP, ShippingError
 
 DELIVERY, CUSTOMER = "delivery", "customer"
 KINDS = (DELIVERY, CUSTOMER)
@@ -77,7 +77,7 @@ def assert_reason(kind, reason, note) -> None:
 def responsibility(kind, reason, method) -> str:
     party = REASONS[kind][reason]
     if party is None:  # transit damage: whoever carried the goods
-        return CARRIER_PARTY if method == CARRIER else CUSTOMER_PARTY if method == PICKUP else FACTORY
+        return CARRIER_PARTY if method == CARRIER else CUSTOMER_PARTY if method in (PICKUP, CUSTOMER_PICKUP) else FACTORY
     return party
 
 

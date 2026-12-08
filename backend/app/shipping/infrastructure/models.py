@@ -85,10 +85,11 @@ class Shipment(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_organizations.id"), nullable=False, index=True)
     shipment_no: Mapped[str] = mapped_column(String(40), nullable=False)
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("shipping_trips.id", name="fk_shipping_shipments_trip_id"), index=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
     note_type: Mapped[str] = mapped_column(String(16), default="sale", server_default="sale")
     predates_order_link: Mapped[bool] = mapped_column(default=False, server_default=false())
-    delivery_method: Mapped[str] = mapped_column(String(20), nullable=False)
+    delivery_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
     shipment_date: Mapped[date] = mapped_column(nullable=False, index=True)
     # The customer: a registered one (customer_id) or only named; the name is always kept as printed.
     customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
@@ -124,6 +125,8 @@ class Shipment(Base):
     dispatched_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     dispatched_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_users.id"), nullable=True)
     gate_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)  # the factory weighbridge, at dispatch
+    packaging_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    other_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     gross_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)
     received_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)  # the customer's, at delivery
     failed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)  # the last failed delivery
@@ -136,6 +139,7 @@ class Shipment(Base):
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("foundation_users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False, default=utc_now, onupdate=utc_now)
+    current_trip: Mapped["Trip | None"] = relationship(lazy="selectin")
     lines: Mapped[list["ShipmentLine"]] = relationship(back_populates="shipment", cascade="all, delete-orphan",
                                                        order_by="ShipmentLine.line_no")
 
@@ -163,7 +167,8 @@ class ShipmentLine(Base):
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     unit: Mapped[str] = mapped_column(String(32), nullable=False)
     weight: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)
-    unit_net_weight: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)
+    unit_weight_from_order: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    unit_net_weight: Mapped[Decimal | None] = mapped_column(Numeric(17, 6), nullable=True)
     weight_unit: Mapped[str] = mapped_column(String(8), nullable=False, default="kg")
     # The production order (batch) the goods come from, for tracing a complaint back; its number is kept as printed.
     production_order_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
@@ -290,3 +295,4 @@ from app.core.files import register_file_table  # noqa: E402  (PROJECT-FILES-003
 register_file_table("shipping_attachments")
 
 from .directory_models import Driver, Vehicle, Carrier  # noqa: F401,E402
+from .trip_models import Trip, TripCounter, TripEvent, TripNote, TripStop  # noqa: F401,E402

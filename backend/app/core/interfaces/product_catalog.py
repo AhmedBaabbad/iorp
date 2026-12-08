@@ -27,6 +27,7 @@ class PropertyInfo:
     options: tuple[tuple[str, str, str], ...] = ()  # (value, label_ar, label_en)
     required: bool = False
     allows_range: bool = False
+    is_unit_weight: bool = False
 
 
 @dataclass(frozen=True)

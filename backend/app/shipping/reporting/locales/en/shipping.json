@@ -4,5 +4,6 @@
   "net_weight": "Line net weight",
   "net_total": "Total net weight",
   "gross_weight": "Gross weight",
-  "packaging_weight": "Packaging and remainder"
+  "packaging_weight": "Packaging",
+  "other_weight": "Other weight"
 }

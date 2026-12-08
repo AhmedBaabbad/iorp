@@ -89,7 +89,8 @@
     "delegations": "Approval delegations",
     "announcements": "Announcements",
     "notifications": "Notifications",
-    "transportDirectory": "Transport directory"
+    "transportDirectory": "Transport directory",
+    "shippingTrips": "Trips"
   },
   "userMenu": {
     "changePassword": "Change Password",

@@ -91,11 +91,15 @@ export function ProductFormFields({ editor }: { editor: ReturnType<typeof usePro
               <label className={s.field}>{t("template.key")}<input required dir="ltr" maxLength={60} value={p.key} placeholder="width_mm"
                 onChange={e => setProp(i, { key: e.target.value })} /></label>
               <label className={s.field}>{t("template.kind")}
-                <select value={p.kind} onChange={e => setProp(i, { kind: e.target.value as ProductProperty["kind"], allows_range: e.target.value === "number" && Boolean(p.allows_range) })}>
+                <select value={p.kind} onChange={e => setProp(i, { kind: e.target.value as ProductProperty["kind"], allows_range: e.target.value === "number" && Boolean(p.allows_range), is_unit_weight: e.target.value === "number" && p.is_unit_weight })}>
                   {PROPERTY_KINDS.map(k => <option key={k} value={k}>{t(`propertyKinds.${k}`)}</option>)}</select></label>
+              {p.kind === "number" && ["kg", "g", "ton", "t"].includes(p.unit ?? "") && <label className={s.field}>
+                <span>{t("template.unitWeight")}</span><input type="checkbox" checked={Boolean(p.is_unit_weight)}
+                  disabled={!p.is_unit_weight && v.properties.some(property => property.is_unit_weight)}
+                  onChange={e => setProp(i, {is_unit_weight: e.target.checked})} /></label>}
               {p.kind === "number" && <label className={s.field}><span>{t("template.allowsRange")}</span>
                 <input type="checkbox" checked={Boolean(p.allows_range)} onChange={e => setProp(i, { allows_range: e.target.checked })} /></label>}
-              {p.kind === "number" && <label className={s.field}>{t("template.unit")}<UnitSelect value={p.unit ?? ""} onChange={u => setProp(i, { unit: u || null })}
+              {p.kind === "number" && <label className={s.field}>{t("template.unit")}<UnitSelect value={p.unit ?? ""} onChange={u => setProp(i, { unit: u || null, is_unit_weight: ["kg", "g", "ton", "t"].includes(u) && p.is_unit_weight })}
                 ariaLabel={t("template.unit")} placeholder="—" required={false} /></label>}
             </div>
             {p.key && !KEY.test(p.key) && <p className={s.error} style={{ margin: 0 }}>{t("template.keyInvalid")}</p>}

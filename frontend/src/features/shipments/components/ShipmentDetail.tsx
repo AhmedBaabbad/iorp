@@ -3,8 +3,11 @@ import {RecordHistory} from "@/components/RecordHistory";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import { formatSpecification, formatThickness } from "@/lib/spec-value";
 
-import { TransportSelection, DriverAffiliation, type TransportValues } from "@/features/reference-directory/DirectorySelect";
+import { DriverAffiliation } from "@/features/reference-directory/DirectorySelect";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {TransportDialog} from "./TripTransportDialog";
+import {createTrip} from "../trips";
 import { MapLink } from "@/components/MapLink";
 import { useTranslations, useLocale } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -19,14 +22,14 @@ import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
 import { S } from "@/lib/shipping-permissions";
 import {
-  cancelShipment, closeShipment, deliverShipment, dispatchShipment, downloadDeliveryNote, failShipment, getShipment, readyShipment, reopenShipment,
-  rescheduleShipment, type DeliverBody, type DispatchBody, type RescheduleBody,
+  cancelShipment, closeShipment, deliverShipment, downloadDeliveryNote, failShipment, getShipment, readyShipment, reopenShipment,
+  rescheduleShipment, type DeliverBody, type RescheduleBody,
 } from "../api";
 import { DECIMAL, shippingErrorMessage, todayIso } from "../shipping-errors";
-import { DELIVERY_METHODS, DELIVERY_REASONS, type DeliveryMethod, type DeliveryReason, type Shipment } from "../types";
+import { DELIVERY_REASONS, type DeliveryReason, type Shipment } from "../types";
 import { Attachments } from "./Attachments";
 import { ReturnStatusBadge, ShipmentStatusBadge } from "./ShipmentStatusBadge";
-import { ListSelect, useListName, useProductName, useProducts } from "@/features/masterdata";
+import { useListName, useProductName, useProducts } from "@/features/masterdata";
 
 import { joinList } from "@/lib/utils";
 function Item({ label, children }: { label: string; children: ReactNode }) {
@@ -34,7 +37,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const LEFT = ["dispatched", "returned", "delivered", "partially_delivered", "not_delivered"];
-type Dialog = "dispatch" | "deliver" | "fail" | "reschedule" | "close" | "cancel";
+type Dialog = "create_trip" | "deliver" | "fail" | "reschedule" | "close" | "cancel";
 type LimitLine = {line_id: string; ordered: string; shipped: string; this_shipment: string; limit: string};
 
 // One delivery note: its parties, transport and lines, the next lifecycle step, what came back, the proof of delivery,
@@ -43,6 +46,9 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const d = useTranslations("directory");
   const t = useTranslations("shipping");
   const f = useTranslations("shipping.fulfilment");
+  const trips = useTranslations("shipping.trips");
+  const router = useRouter();
+  const canReadTrip = usePermission(S.TRIPS_READ);
   const errors = useTranslations("shipping.errors");
   const messages = useTranslations("messages");
   const fmt = useFormatter();
@@ -63,7 +69,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [showHistory, setShowHistory] = useState(false);  // asked for only when opened
-  const [limit, setLimit] = useState<{lines: LimitLine[]; action: "ready" | "dispatch"; body?: DispatchBody}>();
+  const [limit, setLimit] = useState<{lines: LimitLine[]}>();
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -71,14 +77,14 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   }, [shipmentId, errors]);
   useEffect(() => { void load(); }, [load]);
 
-  async function run(key: string, action: () => Promise<Shipment | void>, body?: DispatchBody) {
+  async function run(key: string, action: () => Promise<Shipment | void>) {
     setBusy(key); setError("");
     try { const result = await action(); if (result) setX(result); setDialog(null); setLimit(undefined); }
     catch (e) {
       const detail = (e as {details?: {detail?: {code?: string; lines?: LimitLine[]; override_allowed?: boolean}}})?.details?.detail;
-      if ((key === "ready" || key === "dispatch") && detail?.code === "OVER_TOLERANCE" && detail.lines?.length &&
+      if (key === "ready" && detail?.code === "OVER_TOLERANCE" && detail.lines?.length &&
           canOverride && detail.override_allowed) {
-        setLimit({lines: detail.lines, action: key, body});
+        setLimit({lines: detail.lines});
         setReasons({});
       }
       setError(shippingErrorMessage(e, errors, field => t(`fields.${field}`)));
@@ -88,7 +94,8 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const back = <Link href="/shipments" className={s.button}>{t("backToList")}</Link>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
-  const pickup = x.delivery_method === "pickup";
+  const pickup = x.delivery_method === "pickup" || x.delivery_method === "customer_pickup";
+  const transport = x.trip?.status === "planning" && x.trip.mode ? x.trip : x;
   const label = (key: string) => t(`fields.${key}`);
   const kg = (value: string | null) => (value ? fmt.quantity(value, unit("kg")) : "—");
   const numbers = (list: Shipment["returns"]) => joinList(list.map(r => r.return_no), locale);
@@ -107,7 +114,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
   const button = (action: Dialog, text: string, kind = s.primary) => x.actions.includes(action) &&
     <button type="button" className={`${s.button} ${kind}`} disabled={busy !== null} onClick={() => setDialog(action)}>{text}</button>;
 
-  return <PageFrame title={x.shipment_no} subtitle={`${customerName(x.customer_id, x.customer_name)} — ${t(`methods.${x.delivery_method}`)}`} action={back}>
+  return <PageFrame title={x.shipment_no} subtitle={customerName(x.customer_id, x.customer_name)} action={back}>
     {x.status === "draft" && x.missing_details.length > 0 && <p role="status" className={s.muted}>
       {t("missingHint", { fields: joinList(x.missing_details.map(label), locale) })}</p>}
     {x.status === "cancelled" && <p role="status" className={s.error}>{t("cancelledHint", { reason: x.cancel_reason ?? "" })}</p>}
@@ -122,7 +129,9 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
           <ShipmentStatusBadge status={x.status} />
           <span>{f(`noteTypes.${x.note_type ?? "sale"}`)}</span>
           {x.predates_order_link && <span className={s.badge}>{f("legacy")}</span>}
-          {x.batches?.map(batch => <span className={s.badge} key={batch.order_id}>{f("batch", {batch: batch.batch, order: batch.order_no})}</span>)}
+          {x.batches?.map(batch => <span className={s.badge} key={batch.order_id}>{batch.batch == null
+            ? trips("plannedBatch", {total: batch.total, order: batch.order_no})
+            : trips("batchRank", {batch: batch.batch, total: batch.total, order: batch.order_no})}</span>)}
           {x.attempt > 1 && <span className={`${s.badge} ${s.high}`}>{t("attemptBadge", { n: String(x.attempt) })}</span>}
         </span>
         <span className={s.actions}>
@@ -133,7 +142,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
             onClick={() => void run("ready", () => readyShipment(x.id))}>{t("actions.ready")}</button>}
           {x.actions.includes("reopen") && <button type="button" className={s.button} disabled={busy !== null}
             onClick={() => void run("reopen", () => reopenShipment(x.id))}>{t("actions.reopen")}</button>}
-          {button("dispatch", t("actions.dispatch"))}
+          {button("create_trip", trips("createForNote"))}
           {button("deliver", pickup ? t("actions.collected") : t("actions.deliver"))}
           {button("fail", t("actions.fail"), s.danger)}
           {button("reschedule", t("actions.reschedule"))}
@@ -147,7 +156,6 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
       <FormBox number={1} title={t("sections.basics")}>
         <dl className={s.grid} style={{ margin: 0 }}>
           <Item label={label("date")}>{fmt.date(x.shipment_date)}</Item>
-          <Item label={label("method")}>{t(`methods.${x.delivery_method}`)}</Item>
           <Item label={label("customer")}>{customerName(x.customer_id, x.customer_name)}{!x.customer_id && <div className={s.muted}>{t("namedCustomer")}</div>}</Item>
           <Item label={label("customer_reference")}><bdi>{x.customer_reference ?? "—"}</bdi></Item>
         </dl>
@@ -168,21 +176,25 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
           <Item label={label("delivery_address")}>{x.delivery_address ?? "—"}<div><MapLink locationUrl={x.location_url} address={x.delivery_address} city={x.delivery_city ? cityName(x.delivery_city) : null} country={x.delivery_country ? countryName(x.delivery_country) : null} /></div></Item>
         </dl>
       </FormBox>
-      <FormBox number={4} title={t("sections.transport")}>
+      <FormBox number={4} title={trips("tripTransport")}>
         <dl className={s.grid} style={{ margin: 0 }}>
+          <Item label={label("method")}>{x.delivery_method ? t(`methods.${x.delivery_method}`) : trips("unassigned")}</Item>
           {x.delivery_method === "carrier" ? <>
-            <Item label={label("carrier_name")}>{x.carrier_name ?? "—"}</Item>
-            <Item label={label("tracking_no")}><bdi dir="ltr">{x.tracking_no ?? "—"}</bdi></Item>
+            <Item label={label("carrier_name")}>{transport.carrier_name ?? "—"}</Item>
+            <Item label={label("tracking_no")}><bdi dir="ltr">{transport.tracking_no ?? "—"}</bdi></Item>
           </> : <>
-            <Item label={pickup ? label("collector_name") : label("driver_name")}>{x.driver_name ? <>{x.driver_name} — <DriverAffiliation value={x.driver_affiliation}/></> : "—"}</Item>
-            <Item label={label("driver_phone")}><bdi dir="ltr">{x.driver_phone ?? "—"}</bdi></Item>
-            {pickup && <Item label={label("driver_id_no")}><bdi dir="ltr">{x.driver_id_no ?? "—"}</bdi></Item>}
-            <Item label={label("vehicle_plate")}><bdi>{x.vehicle_plate ?? "—"}</bdi></Item>
-            <Item label={label("vehicle_type")}>{vehicleTypeName(x.vehicle_type)}</Item>
+            <Item label={pickup ? label("collector_name") : label("driver_name")}>{transport.driver_name ? <>{transport.driver_name} — <DriverAffiliation value={transport.driver_affiliation}/></> : "—"}</Item>
+            <Item label={label("driver_phone")}><bdi dir="ltr">{transport.driver_phone ?? "—"}</bdi></Item>
+            {pickup && <Item label={label("driver_id_no")}><bdi dir="ltr">{transport.driver_id_no ?? "—"}</bdi></Item>}
+            <Item label={label("vehicle_plate")}><bdi>{transport.vehicle_plate ?? "—"}</bdi></Item>
+            <Item label={label("vehicle_type")}>{vehicleTypeName(transport.vehicle_type)}</Item>
           </>}
           <Item label={label("dispatched_at")}>{x.dispatched_at ? `${fmt.dateTime(x.dispatched_at)} — ${x.dispatched_by_name ?? ""}` : "—"}</Item>
           <Item label={label("received_by_name")}>{x.received_by_name ? `${x.received_by_name} — ${fmt.dateTime(x.delivered_at!)}` : "—"}</Item>
         </dl>
+        {x.trip && <p>{canReadTrip ? <Link href={`/shipping/trips/${x.trip.id}`}>{x.trip.number}</Link> : x.trip.number}
+          {" "}<span className={s.badge}>{x.trip.shared ? trips("shared", {count: x.trip.customer_count}) : trips("dedicatedSingleCustomer")}</span>
+          {" "}{trips("stopRank", {stop: x.trip.stop, total: x.trip.stop_count})}</p>}
         {x.delivery_notes && <p style={{ whiteSpace: "pre-wrap" }}><span className={s.muted}>{label("delivery_notes")}: </span>{x.delivery_notes}</p>}
       </FormBox>
     </div>
@@ -212,11 +224,13 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
       <div className={box.totals}>
         <div className={box.total}><span className={s.muted}>{t("lineFields.quantity")}</span><strong><bdi>{x.quantities.map(q => fmt.quantity(q.quantity, unit(q.unit))).join(" · ") || "—"}</bdi></strong></div>
         <div className={box.total}><span className={s.muted}>{t("weights.net")}</span><strong><bdi dir="ltr">{kg(x.weight_total_kg)}</bdi></strong></div>
+        <div className={box.total}><span className={s.muted}>{t("weights.other")}</span><strong>{kg(x.other_weight_kg ?? null)}</strong></div>
         <div className={box.total}><span className={s.muted}>{t("weights.gross")}</span><strong><bdi dir="ltr">{kg(x.gross_weight_kg ?? null)}</bdi></strong></div>
         <div className={box.total}><span className={s.muted}>{t("weights.packaging")}</span><strong><bdi dir="ltr">{kg(x.packaging_weight_kg ?? null)}</bdi></strong></div>
       </div>
     </FormBox>
-    {(x.gate_weight_kg || x.received_weight_kg || x.gross_weight_kg) && <FormBox title={t("weightCheck.title")}>
+    {(x.gate_weight_kg || x.received_weight_kg || x.gross_weight_kg || (x.trip?.note_count ?? 0) > 1) && <FormBox title={t("weightCheck.title")}>
+      {x.trip && x.trip.note_count > 1 && <p>{trips("weighedWithTrip", {trip: x.trip.number})}</p>}
       <p className={s.muted}>{t(x.gate_weight_kg != null ? "weightCheck.gateReference" : x.gross_weight_kg != null ? "weightCheck.grossReference" : "weightCheck.noReference")}</p>
       <dl className={s.grid} style={{ margin: 0 }}>
         <Item label={label("gate_weight")}><bdi>{kg(x.gate_weight_kg)}</bdi></Item>
@@ -242,15 +256,17 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
     </FormBox>}
     <FormBox title={d("history")}>{x.history.filter(event => event.action === "fulfilment_override" || event.action === "quick_order").map((event, index) =>
       <p key={index}>{event.action === "fulfilment_override" ? f("overrideHistory") : f("quickHistory")} · {event.reason}</p>)}
+      {x.history.filter(event => ["trip_added", "trip_removed", "trip_departed"].includes(event.action)).map((event, index) =>
+        <p key={index}>{t(`events.${event.action}`)} · {event.reason}</p>)}
       {showHistory ? <RecordHistory entityType="shipment" entityId={shipmentId} namespace="shipping.recordHistory"/>
       : <div><button type="button" className={s.button} onClick={() => setShowHistory(true)}>{t("showHistory")}</button></div>}</FormBox>
     </div>
-    {dialog === "dispatch" && <DispatchDialog transport={x.delivery_method === "carrier" ? (x.carrier_name ?? "") : `${x.driver_name ?? ""} — ${x.vehicle_plate ?? ""}`}
-      busy={busy !== null} onClose={() => setDialog(null)} onConfirm={body => void run("dispatch", () => dispatchShipment(x.id, body), body)} />}
+    {dialog === "create_trip" && <TransportDialog shipmentId={x.id} onClose={() => setDialog(null)} onSave={async body => {
+      const trip = await createTrip(body); router.push(`/shipping/trips/${trip.id}`);
+    }} />}
     {limit && <OverrideDialog title={f("override")} busy={busy !== null} onClose={() => setLimit(undefined)} footer={
       <button type="button" className={s.button} disabled={busy !== null || limit.lines.some(line => !reasons[line.line_id]?.trim())}
-        onClick={() => void run(limit.action, () => limit.action === "ready" ? readyShipment(x.id, reasons)
-          : dispatchShipment(x.id, {...limit.body, overrides: reasons}), limit.body)}>{f("override")}</button>
+        onClick={() => void run("ready", () => readyShipment(x.id, reasons))}>{f("override")}</button>
     }>
       {limit.lines.map(line => <label className={s.field} key={line.line_id}>
         {t("lineNo", {no: String(x.lines.find(row => row.id === line.line_id)?.line_no ?? "")})}
@@ -282,28 +298,7 @@ function Modal({ title, busy, onClose, onSubmit, children }: { title: string; bu
 
 const optionalDecimal = (v: string) => !v.trim() || DECIMAL.test(v.trim());
 
-function DispatchDialog({ transport, busy, onClose, onConfirm }: { transport: string; busy: boolean; onClose: () => void;
-  onConfirm: (body: { gate_weight: string | null; gate_weight_unit: string }) => void }) {
-  const t = useTranslations("shipping");
-  const [weight, setWeight] = useState("");
-  const [weightUnit, setWeightUnit] = useState("kg");
-  const ok = optionalDecimal(weight);
-  return <Modal title={t("dispatchDialog.title")} busy={busy} onClose={onClose}
-    onSubmit={e => { e.preventDefault(); if (ok && !busy) onConfirm({ gate_weight: weight.trim() || null, gate_weight_unit: weightUnit }); }}>
-    <p className={s.muted}>{t("dispatchDialog.text", { transport })}</p>
-    <div className={s.grid}>
-      <label className={s.field}>{t("dispatchDialog.gateWeight")}<input inputMode="decimal" dir="ltr" value={weight} disabled={busy} onChange={e => setWeight(e.target.value)} /></label>
-      <label className={s.field}>{t("dispatchDialog.weightUnit")}
-        <UnitSelect value={weightUnit} onChange={v => setWeightUnit(v || "kg")} groups={["weight"]} ariaLabel={t("dispatchDialog.weightUnit")} /></label>
-    </div>
-    <div className={s.actions}>
-      <button type="button" className={s.button} disabled={busy} onClick={onClose} autoFocus>{t("cancel")}</button>
-      <button type="submit" className={`${s.button} ${s.primary}`} disabled={busy || !ok}>{t("actions.dispatch")}</button>
-    </div>
-  </Modal>;
-}
-
-function DeliverDialog({ shipment, busy, onClose, onConfirm }: { shipment: Shipment; busy: boolean; onClose: () => void; onConfirm: (body: DeliverBody) => void }) {
+export function DeliverDialog({ shipment, busy, onClose, onConfirm }: { shipment: Shipment; busy: boolean; onClose: () => void; onConfirm: (body: DeliverBody) => void }) {
   const t = useTranslations("shipping");
   const fmt = useFormatter();
   const units = useTranslations("common.units.units");
@@ -362,7 +357,7 @@ function DeliverDialog({ shipment, busy, onClose, onConfirm }: { shipment: Shipm
   </Modal>;
 }
 
-function FailDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () => void; onConfirm: (body: { reason: DeliveryReason; details: string | null }) => void }) {
+export function FailDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () => void; onConfirm: (body: { reason: DeliveryReason; details: string | null }) => void }) {
   const t = useTranslations("shipping");
   const [reason, setReason] = useState<DeliveryReason | "">("");
   const [details, setDetails] = useState("");
@@ -382,49 +377,18 @@ function FailDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () =
   </Modal>;
 }
 
-type Transport = Required<{ [K in keyof RescheduleBody]: string }>;
-
 function RescheduleDialog({ shipment, busy, onClose, onConfirm }: { shipment: Shipment; busy: boolean; onClose: () => void; onConfirm: (body: RescheduleBody) => void }) {
   const t = useTranslations("shipping");
-  const [transport,setTransport]=useState<TransportValues>({driver_id:shipment.driver_id,vehicle_id:shipment.vehicle_id,carrier_id:shipment.carrier_id,driver_affiliation:shipment.driver_affiliation});
-  const [v, setV] = useState<Transport>({
-    delivery_method: shipment.delivery_method, shipment_date: todayIso(), driver_name: shipment.driver_name ?? "", driver_phone: shipment.driver_phone ?? "",
-    driver_id_no: shipment.driver_id_no ?? "", vehicle_plate: shipment.vehicle_plate ?? "", vehicle_type: shipment.vehicle_type ?? "",
-    carrier_name: shipment.carrier_name ?? "", tracking_no: shipment.tracking_no ?? "",
-  });
-  const set = (field: keyof Transport, value: string) => setV(old => ({ ...old, [field]: value }));
-  const method = v.delivery_method as DeliveryMethod;
-  const ok = Boolean(v.shipment_date) && (method === "carrier" ? Boolean(transport.carrier_id || v.carrier_name.trim()) : Boolean((transport.driver_id || v.driver_name.trim()) && (transport.vehicle_id || v.vehicle_plate.trim())));
-  const input = (field: keyof Transport, text: string, extra: Record<string, unknown> = {}) =>
-    <label className={s.field}>{text}<input value={v[field]} disabled={busy} onChange={e => set(field, e.target.value)} {...extra} /></label>;
-  function submit(event: FormEvent) {
+  const [date, setDate] = useState(todayIso());
+  return <Modal title={t("rescheduleDialog.title")} busy={busy} onClose={onClose} onSubmit={event => {
     event.preventDefault();
-    if (!ok || busy) return;
-    onConfirm({...Object.fromEntries(Object.entries(v).map(([k, value]) => [k, value.trim() || null])),...transport} as RescheduleBody);
-  }
-  return <Modal title={t("rescheduleDialog.title")} busy={busy} onClose={onClose} onSubmit={submit}>
-    <p className={s.muted} style={{ margin: 0 }}>{t("rescheduleDialog.text", { n: String(shipment.attempt + 1) })}</p><TransportSelection value={transport} onChange={setTransport} carrier={method==="carrier"}/>
-    <div className={s.grid}>
-      <label className={s.field}>{t("fields.date")}<input type="date" required value={v.shipment_date} disabled={busy} onChange={e => set("shipment_date", e.target.value)} /></label>
-      <label className={s.field}>{t("fields.method")}
-        <select value={method} disabled={busy} onChange={e => set("delivery_method", e.target.value)}>
-          {DELIVERY_METHODS.map(m => <option key={m} value={m}>{t(`methods.${m}`)}</option>)}
-        </select></label>
-      {method === "carrier" ? <>
-        {input("carrier_name", t("fields.carrier_name"), { maxLength: 200, required: !transport.carrier_id, disabled:!!transport.carrier_id })}
-        {input("tracking_no", t("fields.tracking_no"), { maxLength: 80, dir: "ltr" })}
-      </> : <>
-        {input("driver_name", method === "pickup" ? t("fields.collector_name") : t("fields.driver_name"), { maxLength: 200, required: !transport.driver_id, disabled:!!transport.driver_id })}
-        {input("driver_phone", t("fields.driver_phone"), { maxLength: 30, dir: "ltr", inputMode: "tel" })}
-        {method === "pickup" && input("driver_id_no", t("fields.driver_id_no"), { maxLength: 40, dir: "ltr" })}
-        {input("vehicle_plate", t("fields.vehicle_plate"), { maxLength: 40, required: !transport.vehicle_id, disabled:!!transport.vehicle_id })}
-        <label className={s.field}>{t("fields.vehicle_type")}
-          <ListSelect list="vehicle_type" value={v.vehicle_type} disabled={busy} ariaLabel={t("fields.vehicle_type")} onChange={key => set("vehicle_type", key)} /></label>
-      </>}
-    </div>
+    if (date && !busy) onConfirm({shipment_date: date});
+  }}>
+    <p>{t("rescheduleDialog.text", {n: String(shipment.attempt + 1)})}</p>
+    <label className={s.field}>{t("fields.date")}<input type="date" required value={date} disabled={busy} onChange={event => setDate(event.target.value)} /></label>
     <div className={s.actions}>
       <button type="button" className={s.button} disabled={busy} onClick={onClose}>{t("cancel")}</button>
-      <button type="submit" className={`${s.button} ${s.primary}`} disabled={busy || !ok}>{t("rescheduleDialog.confirm")}</button>
+      <button type="submit" className={s.button} disabled={busy || !date}>{t("rescheduleDialog.confirm")}</button>
     </div>
   </Modal>;
 }

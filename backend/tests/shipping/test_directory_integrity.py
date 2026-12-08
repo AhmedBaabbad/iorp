@@ -1,7 +1,7 @@
 from uuid import UUID
 from sqlalchemy import event
 from tests.shipping.test_shipments import ship, ROOT  # noqa: F401
-from tests.shipping.test_transport_directory import add, DIRECTORY
+from tests.shipping.test_transport_directory import add, DIRECTORY, trip_response
 from tests.shipping.test_hr_drivers import employee
 from app.shipping.infrastructure.directory_models import Driver
 
@@ -12,8 +12,8 @@ def test_saved_driver_invalid_phone_is_not_copied_but_manual_phone_is_rejected(s
     row=ship.db.get(Driver,UUID(saved['id']))
     row.phone='legacy invalid'
     ship.db.commit()
-    assert ship.create(driver_id=saved['id'])['driver_phone'] is None
-    bad=ship.client.post(ROOT,json=ship.body(driver_name='Manual',driver_affiliation='external',driver_phone='invalid'))
+    assert trip_response(ship, driver_id=saved['id']).json()['driver_phone'] is None
+    bad=trip_response(ship, driver_name='Manual',driver_affiliation='external',driver_phone='invalid')
     assert bad.status_code==400 and bad.json()['detail']['code']=='PHONE_INVALID'
     for kind,values in [('drivers',dict(name='Bad',affiliation='external',identity_no='NEW')),('carriers',dict(name='Bad'))]:
         response=ship.client.post(f'{DIRECTORY}/{kind}',json={**values,'phone':'invalid'})

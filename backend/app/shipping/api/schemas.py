@@ -15,7 +15,7 @@ from app.shipping.domain import returns as R
 WeightUnit = Literal["g", "kg", "ton", "lb", "oz"]
 assert set(WeightUnit.__args__) == set(WEIGHT_UNITS), "keep in step with app.core.units.WEIGHT_UNITS"
 
-Method = Literal["pickup", "factory_delivery", "carrier"]
+Method = Literal["pickup", "factory_delivery", "carrier", "customer_pickup"]
 DeliveryReason = Literal["customer_refused", "site_closed", "no_receiver", "wrong_address", "transit_damage", "quality_issue", "other"]
 CustomerReason = Literal["quality_defect", "spec_mismatch", "wrong_item", "transit_damage", "excess_quantity", "customer_cancelled", "other"]
 assert set(DeliveryReason.__args__) == set(R.DELIVERY_REASONS) and set(CustomerReason.__args__) == set(R.CUSTOMER_REASONS)
@@ -48,7 +48,7 @@ class LineInput(_Input):
 
     quantity: Quantity = Field(gt=0, max_digits=14, decimal_places=3)
     unit: str = Field(min_length=1, max_length=32)
-    unit_net_weight: Quantity | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
+    unit_net_weight: Quantity | None = Field(default=None, ge=0, max_digits=17, decimal_places=6)
     weight_unit: WeightUnit = "kg"
     order_item_id: UUID | None = None
     override_reason: str | None = Field(default=None, min_length=1, max_length=2000)
@@ -63,13 +63,20 @@ class LineInput(_Input):
 
 
 class _Header(_Input):
+    packaging_weight: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
+    packaging_weight_unit: Literal["kg", "ton"] = "kg"
+    other_weight: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
+    other_weight_unit: Literal["kg", "ton"] = "kg"
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_legacy_transport(cls, values):
+        if isinstance(values, dict):
+            legacy = {'driver_id_no', 'vehicle_type', 'gross_weight', 'vehicle_plate', 'vehicle_id', 'carrier_id', 'tracking_no', 'driver_id', 'driver_phone', 'driver_name', 'gross_weight_unit', 'driver_affiliation', 'carrier_name', 'delivery_method'}
+            return {key: value for key, value in values.items() if key not in legacy}
+        return values
+
     note_type: NoteType = "sale"
-    gross_weight: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
-    gross_weight_unit: WeightUnit = "kg"
-    driver_id: UUID | None = None
-    vehicle_id: UUID | None = None
-    carrier_id: UUID | None = None
-    driver_affiliation: Literal['internal','external'] | None = None
     customer_contact_id: UUID | None = None
     delivery_site_id: UUID | None = None
     customer_id: UUID | None = None
@@ -83,24 +90,15 @@ class _Header(_Input):
     delivery_country: str | None = Field(default=None, max_length=120)
     delivery_city: str | None = Field(default=None, max_length=120)
     location_url: LocationURL | None = Field(default=None, max_length=500)
-    driver_name: str | None = Field(default=None, max_length=200)
-    driver_phone: str | None = Field(default=None, max_length=30)
-    driver_id_no: str | None = Field(default=None, max_length=40)
-    vehicle_plate: str | None = Field(default=None, max_length=40)
-    vehicle_type: str | None = Field(default=None, max_length=80)
-    carrier_name: str | None = Field(default=None, max_length=200)
-    tracking_no: str | None = Field(default=None, max_length=80)
     notes: str | None = Field(default=None, max_length=4000)
 
 
 class ShipmentCreate(_Header):
-    delivery_method: Method
     shipment_date: date
     lines: list[LineInput] = Field(default_factory=list, max_length=100)
 
 
 class ShipmentUpdate(_Header):
-    delivery_method: Method | None = None
     shipment_date: date | None = None
     notify_consignee: bool | None = None  # type: ignore[assignment]
     lines: list[LineInput] | None = Field(default=None, max_length=100)
@@ -139,11 +137,43 @@ class QuickOrderInput(_Input):
     line_ids: list[UUID] = Field(min_length=1, max_length=100)
 
 
+class SplitBatchLine(_Input):
+    order_item_id: UUID
+    quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+
+
+class SplitBatch(_Input):
+    date: date
+    lines: list[SplitBatchLine] = Field(min_length=1, max_length=100)
+
+
+class SplitBatchesInput(_Input):
+    batches: list[SplitBatch] = Field(min_length=2, max_length=100)
+
+
 Weight = Field(default=None, ge=0, max_digits=14, decimal_places=3)
 Prefix = Field(default=None, min_length=1, max_length=20, pattern=r"^[A-Za-z0-9_\-/]+$")
 
 
+class TripTransportInput(_Input):
+    driver_id: UUID | None = None
+    vehicle_id: UUID | None = None
+    carrier_id: UUID | None = None
+    driver_name: str | None = Field(default=None, max_length=200)
+    driver_phone: str | None = Field(default=None, max_length=30)
+    driver_id_no: str | None = Field(default=None, max_length=40)
+    driver_affiliation: Literal["internal", "external"] | None = None
+    vehicle_plate: str | None = Field(default=None, max_length=40)
+    vehicle_type: str | None = Field(default=None, max_length=80)
+    carrier_name: str | None = Field(default=None, max_length=200)
+    tracking_no: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=4000)
+
+
 class DispatchInput(FulfilmentOverridesInput):
+    mode: Literal["factory_delivery", "carrier", "customer_pickup"] | None = None
+    transport: TripTransportInput | None = None
+    received_by_name: str | None = Field(default=None, min_length=1, max_length=255)
     gate_weight: Decimal | None = Weight  # the factory weighbridge
     gate_weight_unit: WeightUnit = "kg"
 
@@ -235,6 +265,7 @@ class LineRead(BaseModel):
     quantity: Decimal
     unit: str
     weight: Decimal | None
+    unit_weight_from_order: bool = False
     unit_net_weight: Decimal | None = None
     weight_unit: str
     production_order_id: UUID | None = None
@@ -296,17 +327,38 @@ class WeightCheck(BaseModel):
     within_tolerance: bool
 
 
+class TripSummary(BaseModel):
+    mode: Method
+    driver_name: str | None = None
+    driver_phone: str | None = None
+    driver_id_no: str | None = None
+    vehicle_plate: str | None = None
+    vehicle_type: str | None = None
+    carrier_name: str | None = None
+    tracking_no: str | None = None
+    id: UUID
+    number: str
+    status: str
+    shared: bool
+    customer_count: int
+    stop: int
+    stop_count: int
+    note_count: int
+
+
 class ShipmentListItem(BaseModel):
+    trip: TripSummary | None = None
     note_type: NoteType = "sale"
     predates_order_link: bool = False
     gross_weight_kg: Decimal | None = None
     packaging_weight_kg: Decimal | None = None
+    other_weight_kg: Decimal | None = None
     driver_affiliation: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     shipment_no: str
     status: str
-    delivery_method: str
+    delivery_method: str | None
     shipment_date: date
     customer_id: UUID | None
     customer_name: str
@@ -329,7 +381,8 @@ class ShipmentListItem(BaseModel):
 class ShipmentBatch(BaseModel):
     order_id: UUID
     order_no: str
-    batch: int
+    batch: int | None
+    total: int
 
 
 class ShipmentRead(ShipmentListItem):

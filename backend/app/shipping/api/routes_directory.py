@@ -15,7 +15,7 @@ router = APIRouter(prefix='/shipping/directory', tags=['transport-directory'])
 READ = 'shipping:directory:read'
 WRITE = 'shipping:directory:write'
 QUICK = ['shipping:shipments:create', 'shipping:shipments:update', 'procurement:receipts:create', 'procurement:receipts:update']
-USE = [READ, WRITE, *QUICK, 'shipping:shipments:reschedule']
+USE = [READ, WRITE, *QUICK, 'shipping:shipments:reschedule', 'shipping:trips:manage']
 
 
 class CarrierInput(BaseModel):

@@ -20,7 +20,8 @@ export function lineNet(line: WeightLine): { value: number; unit: string } | nul
   if (!line.quantity.trim() || !Number.isFinite(Number(line.quantity))) return null;
   if (isWeightUnit(line.unit)) return { value: rounded(Number(line.quantity) * KILOGRAMS[line.unit]), unit: "kg" };
   if (!line.unit_net_weight.trim() || !Number.isFinite(Number(line.unit_net_weight))) return null;
-  return { value: rounded(Number(line.quantity) * Number(line.unit_net_weight)), unit: line.weight_unit };
+  const unitWeightKg = Math.round(Number(line.unit_net_weight) * KILOGRAMS[line.weight_unit] * 1e6) / 1e6;
+  return { value: rounded(Number(line.quantity) * unitWeightKg), unit: "kg" };
 }
 export function totalNetKg(lines: WeightLine[]): number {
   return rounded(lines.reduce((total, line) => { const net = lineNet(line); return total + (net ? net.value * KILOGRAMS[net.unit] : 0); }, 0));

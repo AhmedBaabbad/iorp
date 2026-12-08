@@ -93,10 +93,12 @@ register_quality_reports()
 # Shipping and delivery notes (SHIP-001).
 from app.shipping.reporting.document import register_delivery_note
 from app.shipping.reporting.return_document import register_return_note
+from app.shipping.reporting.manifest import register_manifest
 from app.procurement.reporting.receipt_document import register_receipt_document
 from app.procurement.reporting.po_document import register_purchase_order_document
 register_delivery_note()
 register_return_note()
+register_manifest()
 register_receipt_document()
 register_purchase_order_document()
 # Quality's gate on closing a production order (QUAL-001): production asks, it never imports quality.
@@ -328,6 +330,8 @@ app.include_router(quality_incoming_router, prefix=f"{settings.api_prefix}/quali
 app.include_router(quality_specifications_router, prefix=f"{settings.api_prefix}/quality")
 app.include_router(quality_certificates_router, prefix=f"{settings.api_prefix}/quality")
 app.include_router(shipping_router, prefix=f"{settings.api_prefix}/shipping")
+from app.shipping.api.routes_trips import router as shipping_trips_router
+app.include_router(shipping_trips_router, prefix=f"{settings.api_prefix}/shipping")
 from app.shipping.api.routes_dashboard import router as shipping_dashboard_router
 app.include_router(shipping_dashboard_router, prefix=f"{settings.api_prefix}/shipping")
 app.include_router(shipping_returns_router, prefix=f"{settings.api_prefix}/shipping")
