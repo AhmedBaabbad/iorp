@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import { ReferenceTextSelect } from "@/features/reference-directory/ReferenceTextSelect";
 
 
@@ -255,10 +256,10 @@ export function WorkforceMemberForm({ mode }: { mode: Mode }) {
                   {t("fields.workerType")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.workerType")}
                   style={sharedStyles.input}
                   value={values.worker_type}
-                  onChange={(event) => updateField("worker_type", event.target.value as WorkerType)}
+                  onChange={selectedValue => updateField("worker_type", selectedValue as WorkerType)}
                   disabled={isSubmitting}
                   required
                 >
@@ -267,7 +268,7 @@ export function WorkforceMemberForm({ mode }: { mode: Mode }) {
                       {enumLabel("workforceMember", "workerType", value)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               <label style={sharedStyles.field}>
@@ -275,11 +276,10 @@ export function WorkforceMemberForm({ mode }: { mode: Mode }) {
                   {t("fields.employmentType")}
                   <span style={styles.required} aria-hidden="true"> *</span>
                 </span>
-                <select
+                <RecordCombobox aria-label={t("fields.employmentType")}
                   style={sharedStyles.input}
                   value={values.employment_type}
-                  onChange={(event) =>
-                    updateField("employment_type", event.target.value as EmploymentType)
+                  onChange={selectedValue => updateField("employment_type", selectedValue as EmploymentType)
                   }
                   disabled={isSubmitting}
                   required
@@ -289,16 +289,16 @@ export function WorkforceMemberForm({ mode }: { mode: Mode }) {
                       {enumLabel("workforceMember", "employmentType", value)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               {mode === "edit" ? (
                 <label style={sharedStyles.field}>
                   <span style={sharedStyles.label}>{t("fields.status")}</span>
-                  <select
+                  <RecordCombobox aria-label={t("fields.status")}
                     style={sharedStyles.input}
                     value={values.status}
-                    onChange={(event) => updateField("status", event.target.value as WorkforceMemberStatus)}
+                    onChange={selectedValue => updateField("status", selectedValue as WorkforceMemberStatus)}
                     disabled={isSubmitting}
                   >
                     {statuses.map((value) => (
@@ -306,7 +306,7 @@ export function WorkforceMemberForm({ mode }: { mode: Mode }) {
                         {enumLabel("workforceMember", "status", value)}
                       </option>
                     ))}
-                  </select>
+                  </RecordCombobox>
                 </label>
               ) : null}
 

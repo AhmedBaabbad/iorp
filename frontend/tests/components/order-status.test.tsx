@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // Production order status panel and history: buttons come from the server, never from the client.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -56,7 +57,7 @@ describe("order status panel", () => {
     const dialog = screen.getByRole("dialog", { name: "Put PO-1 on hold" });
     const confirm = within(dialog).getByRole("button", { name: "Put on hold" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Heater fault" } });
+    changeControl(within(dialog).getByLabelText("Reason"), { target: { value: "Heater fault" } });
     await act(async () => { fireEvent.click(confirm); });
     expect(api.apiClient).toHaveBeenCalledWith("/production/production-orders/po1/transitions",
       { method: "POST", body: { action: "hold", reason: "Heater fault", expected_version: 3 } });
@@ -78,7 +79,7 @@ describe("order status panel", () => {
     fireEvent.click(within(dialog).getByLabelText(/zero output/));
     const confirm = within(dialog).getByRole("button", { name: "Close order" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);  // the reason is mandatory for zero output
-    fireEvent.change(within(dialog).getByLabelText("Why was nothing produced?"), { target: { value: "Line stopped" } });
+    changeControl(within(dialog).getByLabelText("Why was nothing produced?"), { target: { value: "Line stopped" } });
     await act(async () => { fireEvent.click(confirm); });
     expect(api.apiClient.mock.calls.every(([p]) => !String(p).endsWith("/result"))).toBe(true);
     expect(api.apiClient.mock.calls[0][1].body).toMatchObject({ action: "close", reason: "Line stopped", zero_output: true });
@@ -94,7 +95,7 @@ describe("order status panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close order" }));
     const dialog = screen.getByRole("dialog", { name: "Close PO-1" });
     fireEvent.click(await within(dialog).findByLabelText(/zero output/));
-    fireEvent.change(within(dialog).getByLabelText("Why was nothing produced?"), { target: { value: "Material never arrived" } });
+    changeControl(within(dialog).getByLabelText("Why was nothing produced?"), { target: { value: "Material never arrived" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Close order" })); });
     const call = api.apiClient.mock.calls.find(([p]) => String(p).endsWith("/transitions"));
     expect(call?.[1].body).toMatchObject({ action: "close", reason: "Material never arrived", expected_version: 3, zero_output: true });

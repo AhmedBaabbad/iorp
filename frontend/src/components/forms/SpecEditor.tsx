@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useLocale, useTranslations } from "next-intl";
 import { NumericSpecInput } from "./NumericSpecInput";
@@ -71,11 +72,11 @@ export function SpecEditor({ value, onChange, disabled, template }: {
           {props.map(p => (
             <label key={p.key} style={sharedStyles.field}><span style={sharedStyles.label}>{label(p)}</span>
               {p.kind === "choice" ? (
-                <select style={sharedStyles.input} value={values[p.key] ?? ""} disabled={disabled} required={p.required}
-                  onChange={(e) => emit({ ...values, [p.key]: e.target.value }, rows)}>
+                <RecordCombobox aria-label={label(p)} style={sharedStyles.input} value={values[p.key] ?? ""} disabled={disabled} required={p.required}
+                  onChange={selectedValue => emit({ ...values, [p.key]: selectedValue }, rows)}>
                   <option value="">—</option>
                   {(p.options ?? []).map(o => <option key={o.value} value={o.value}>{locale === "ar" ? o.label_ar : o.label_en}</option>)}
-                </select>
+                </RecordCombobox>
               ) : (
                 p.kind === "number" ? <NumericSpecInput style={sharedStyles.input} value={values[p.key] ?? ""}
                   disabled={disabled} required={p.required} allowsRange={p.allows_range}

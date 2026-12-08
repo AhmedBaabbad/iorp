@@ -101,11 +101,11 @@ export function NcrReportForm({ reportId }: { reportId?: string }) {
           <div className={s.grid}>
             {input("report_date", { type: "date", required: true })}
             <label className={s.field}>{t("fields.source_type")}
-              <select value={source} onChange={e => setSource(e.target.value as NcrSourceType)}>{NCR_SOURCES.map(o => <option key={o} value={o}>{t(`sources.${o}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("fields.source_type")} value={source} onChange={selectedValue => setSource(selectedValue as NcrSourceType)}>{NCR_SOURCES.map(o => <option key={o} value={o}>{t(`sources.${o}`)}</option>)}</RecordCombobox></label>
             <label className={s.field}>{t("fields.report_type")}
-              <select value={type} onChange={e => setType(e.target.value as NcrReportType)}>{NCR_TYPES.map(o => <option key={o} value={o}>{t(`types.${o}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("fields.report_type")} value={type} onChange={selectedValue => setType(selectedValue as NcrReportType)}>{NCR_TYPES.map(o => <option key={o} value={o}>{t(`types.${o}`)}</option>)}</RecordCombobox></label>
             <label className={s.field}>{t("fields.severity")}
-              <select value={severity} onChange={e => setSeverity(e.target.value as NcrSeverity)}>{SEVERITIES.map(o => <option key={o} value={o}>{t(`severities.${o}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("fields.severity")} value={severity} onChange={selectedValue => setSeverity(selectedValue as NcrSeverity)}>{SEVERITIES.map(o => <option key={o} value={o}>{t(`severities.${o}`)}</option>)}</RecordCombobox></label>
             {input("reference_code", { maxLength: 255, dir: "auto", placeholder: t("placeholders.reference") })}
           </div>
           <p className={s.muted}>{t(`sourceHints.${source}`)}</p>
@@ -124,8 +124,8 @@ export function NcrReportForm({ reportId }: { reportId?: string }) {
               {!v.supplier_id && input("supplier_name", { maxLength: 255 })}
               {input("supplier_reference", { maxLength: 120, dir: "auto", placeholder: t("placeholders.supplierReference") })}
               <label className={s.field}>{t("fields.supplier_action")}
-                <select value={supplierAction} onChange={e => setSupplierAction(e.target.value as (typeof SUPPLIER_ACTIONS)[number])}>
-                  {SUPPLIER_ACTIONS.map(o => <option key={o} value={o}>{t(`supplierActions.${o}`)}</option>)}</select></label>
+                <RecordCombobox aria-label={t("fields.supplier_action")} value={supplierAction} onChange={selectedValue => setSupplierAction(selectedValue as (typeof SUPPLIER_ACTIONS)[number])}>
+                  {SUPPLIER_ACTIONS.map(o => <option key={o} value={o}>{t(`supplierActions.${o}`)}</option>)}</RecordCombobox></label>
             </> : input("customer_name", { maxLength: 255 })}
             <label className={s.field}>{t("fields.owner")}
               <RecordCombobox aria-label={t("fields.owner")} value={v.owner_user_id} onChange={e => set("owner_user_id", e)}>
@@ -155,8 +155,8 @@ export function NcrReportForm({ reportId }: { reportId?: string }) {
               <label className={s.field}>{t("itemFields.quantity_affected")}<input inputMode="decimal" dir="ltr" value={item.quantity_affected} onChange={e => setItem(i, "quantity_affected", e.target.value)} /></label>
               <label className={s.field}>{t("itemFields.unit")}<UnitSelect value={item.unit} onChange={u => setItem(i, "unit", u)} ariaLabel={t("itemFields.unit")} placeholder="—" required={false} /></label>
               <label className={s.field}>{t("itemFields.disposition")}
-                <select value={item.disposition} onChange={e => setItem(i, "disposition", e.target.value)}>
-                  <option value="">{t("placeholders.undecided")}</option>{DISPOSITIONS.map(o => <option key={o} value={o}>{t(`dispositions.${o}`)}</option>)}</select></label>
+                <RecordCombobox aria-label={t("itemFields.disposition")} value={item.disposition} onChange={selectedValue => setItem(i, "disposition", selectedValue)}>
+                  <option value="">{t("placeholders.undecided")}</option>{DISPOSITIONS.map(o => <option key={o} value={o}>{t(`dispositions.${o}`)}</option>)}</RecordCombobox></label>
               <label className={s.field} style={{ gridColumn: "1 / -1" }}>{t("itemFields.issue_description")}
                 <textarea maxLength={4000} value={item.issue_description} onChange={e => setItem(i, "issue_description", e.target.value)} /></label>
             </div>
@@ -172,7 +172,7 @@ export function NcrReportForm({ reportId }: { reportId?: string }) {
             {COSTS.map(k => <label key={k} className={s.field}>{t(`fields.${k}`)}<input inputMode="decimal" dir="ltr" value={v[k]} onChange={e => set(k, e.target.value)} /></label>)}
             <label className={s.field}>{t("fields.claim_amount")}<input inputMode="decimal" dir="ltr" value={v.claim_amount} onChange={e => set("claim_amount", e.target.value)} /></label>
             <label className={s.field}>{t("fields.claim_status")}
-              <select value={claim} onChange={e => setClaim(e.target.value as (typeof CLAIM_STATUSES)[number])}>{CLAIM_STATUSES.map(o => <option key={o} value={o}>{t(`claims.${o}`)}</option>)}</select></label>
+              <RecordCombobox aria-label={t("fields.claim_status")} value={claim} onChange={selectedValue => setClaim(selectedValue as (typeof CLAIM_STATUSES)[number])}>{CLAIM_STATUSES.map(o => <option key={o} value={o}>{t(`claims.${o}`)}</option>)}</RecordCombobox></label>
           </div>
           {!moneyOk && <p className={s.error}>{t("moneyHint")}</p>}
         </section>

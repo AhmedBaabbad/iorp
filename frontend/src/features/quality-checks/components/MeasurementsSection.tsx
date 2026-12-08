@@ -208,11 +208,11 @@ function MeasurementRow({ m, draft, ar, editable, busy, onDraft }: { m: Measurem
           {t("readingsProgress", { count: String(count), required: String(m.readings_required) })}</div>
       </div>
       : <span className={s.actions}>
-        <select aria-label={t("resultFor", { name })} value={draft.result} disabled={busy} onChange={e => onDraft({ result: e.target.value })}>
+        <RecordCombobox aria-label={t("resultFor", { name })} value={draft.result} disabled={busy} onChange={selectedValue => onDraft({ result: selectedValue })}>
           <option value="">—</option>
           <option value="conforming">{t("conforming")}</option>
           <option value="nonconforming">{t("nonconforming")}</option>
-        </select>
+        </RecordCombobox>
         <input aria-label={t("observationFor", { name })} value={draft.observation} disabled={busy} maxLength={255} placeholder={t("observation")}
           onChange={e => onDraft({ observation: e.target.value })} style={{ width: 150 }} />
       </span>)

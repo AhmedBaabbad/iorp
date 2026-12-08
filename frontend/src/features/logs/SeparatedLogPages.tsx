@@ -88,18 +88,18 @@ export function SeparatedLogPage(props: Props) {
 
   const body = <>
     <section style={{ ...CARD, display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-      {kinds.length > 0 && <select style={{ ...sharedStyles.input, flex: "1 1 240px" }} aria-label={logs("kind")} value={kind}
-        onChange={(e) => { setKind(e.target.value); setPage(1); }}>
+      {kinds.length > 0 && <RecordCombobox style={{ ...sharedStyles.input, flex: "1 1 240px" }} aria-label={logs("kind")} value={kind}
+        onChange={selectedValue => { setKind(selectedValue); setPage(1); }}>
         {importantFirst && <option value={IMPORTANT}>{logs("importantOnly")}</option>}
         <option value={ALL}>{importantFirst ? logs("allEvents") : logs("allKinds")}</option>
         {kinds.map((k) => ({ k, label: operation(k) })).sort((a, b) => a.label.localeCompare(b.label, locale))
           .map(({ k, label }) => <option key={k} value={k}>{label}</option>)}
-      </select>}
-      {businessLog && <select style={{ ...sharedStyles.input, flex: "0 1 200px" }} aria-label={t("area")} value={area}
-        onChange={(e) => { setArea(e.target.value); setPage(1); }}>
+      </RecordCombobox>}
+      {businessLog && <RecordCombobox style={{ ...sharedStyles.input, flex: "0 1 200px" }} aria-label={t("area")} value={area}
+        onChange={selectedValue => { setArea(selectedValue); setPage(1); }}>
         <option value="">{t("allAreas")}</option>
         {AREAS.map((a) => <option key={a} value={a}>{t(`areas.${a}`)}</option>)}
-      </select>}
+      </RecordCombobox>}
       {businessLog && people.length > 0 && <RecordCombobox style={{ ...sharedStyles.input, flex: "0 1 200px" }} aria-label={t("person")} value={person}
         onChange={(e) => { setPerson(e); setPage(1); }}>
         <option value="">{t("allPeople")}</option>

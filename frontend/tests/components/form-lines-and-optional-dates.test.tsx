@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {useState} from "react";
@@ -22,7 +23,7 @@ it("keeps an optional date empty until it is asked for, and clears it when the t
   expect(screen.getByText("بدون تاريخ")).toBeTruthy();
   expect(screen.queryByLabelText("تاريخ التسليم")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox",{name:"تحديد تاريخ: تاريخ التسليم"}));
-  fireEvent.change(screen.getByLabelText("تاريخ التسليم"),{target:{value:"2026-12-10"}});
+  changeControl(screen.getByLabelText("تاريخ التسليم"),{target:{value:"2026-12-10"}});
   expect(onValue).toHaveBeenLastCalledWith("2026-12-10");
   fireEvent.click(screen.getByRole("checkbox",{name:"تحديد تاريخ: تاريخ التسليم"}));
   expect(onValue).toHaveBeenLastCalledWith("");

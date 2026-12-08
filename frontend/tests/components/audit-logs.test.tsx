@@ -74,6 +74,7 @@ it("a change shows its values before and after, and a permission by its name", a
 it("the activity log composes each operation and hides ids from its details", async () => {
   ui(<SeparatedLogPage scope="tenant" kind="activity" namespace="tenantActivity" permission="foundation:activity_log:read" />);
   expect(await screen.findByRole("cell", { name: "تغيير حالة أمر إنتاج" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("combobox", {name: "النوع"}));
   expect(screen.getByRole("option", { name: "إنشاء بند في قائمة مرجعية (المدن)" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "عرض التفاصيل" }));
   expect(screen.getByText("مسودة")).toBeTruthy();
@@ -90,7 +91,7 @@ it("the security log names the person and the device", async () => {
   expect(screen.getByText("10.0.0.5")).toBeTruthy();
   expect(screen.getByText("5 مرات، آخرها 2026-10-13T20:16")).toBeTruthy();  // repeated sign-ins counted on one entry
   expect(api.call).toHaveBeenCalledWith(expect.stringContaining("important=true"));  // opens on what matters
-  expect((screen.getByRole("combobox", { name: "النوع" }) as HTMLSelectElement).value).toBe("__important");
+  expect((screen.getByRole("combobox", { name: "النوع" }) as HTMLSelectElement).value).toBe("الأحداث المهمة فقط");
 });
 
 it("any operation the system may write reads as words, in both languages", () => {

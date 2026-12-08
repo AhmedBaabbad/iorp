@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeAll,expect,it,vi} from "vitest";
@@ -20,7 +21,7 @@ it("requires both Arabic and English names in the admin creation form",async()=>
   const en=screen.getByLabelText("الاسم بالإنجليزي") as HTMLInputElement;
   expect(ar.required&&en.required).toBe(true);
   expect(ar.maxLength).toBe(255);expect(en.maxLength).toBe(255);
-  fireEvent.change(ar,{target:{value:"أحمد"}});
+  changeControl(ar,{target:{value:"أحمد"}});
   expect(en.validity.valueMissing).toBe(true);
 });
 it("leaves an old user's English field empty and saves both trimmed names",async()=>{
@@ -29,7 +30,7 @@ it("leaves an old user's English field empty and saves both trimmed names",async
   render(<NextIntlClientProvider locale="ar" messages={messages}><UserNamesDialog user={old} onClose={vi.fn()} onSaved={saved}/></NextIntlClientProvider>);
   const en=screen.getByLabelText("الاسم بالإنجليزي") as HTMLInputElement;
   expect(en.value).toBe("");
-  fireEvent.change(en,{target:{value:" Ahmed "}});
+  changeControl(en,{target:{value:" Ahmed "}});
   fireEvent.submit(en.closest("form")!);
   await waitFor(()=>expect(api.update).toHaveBeenCalledWith("person",{full_name:"أحمد",full_name_en:"Ahmed"}));
   expect(saved).toHaveBeenCalled();

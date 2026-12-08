@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // QUOTE-DOC-002: the quotation language — the settings are written in it, and every quotation is printed in it.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -36,7 +37,7 @@ describe("quotation settings", () => {
     expect((screen.getByLabelText("المسمى") as HTMLInputElement).value).toBe("Sales Manager");
     expect(screen.getAllByLabelText("العنوان").map(i => (i as HTMLInputElement).value)).toEqual(["", "Delivery"]);
     expect(screen.getByText("غير مكتوب بهذه اللغة: لن يُطبع.")).toBeTruthy();  // the payment term has no English
-    fireEvent.change(screen.getByLabelText("المسمى"), { target: { value: "Sales Director" } });
+    changeControl(screen.getByLabelText("المسمى"), { target: { value: "Sales Director" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "حفظ الإعدادات" })); });
     const body = api.apiClient.mock.calls.find(([, o]) => o?.method === "PUT")![1].body as QuoteSettings;
     expect(body.document_language).toBe("en");

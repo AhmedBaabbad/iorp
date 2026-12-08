@@ -207,9 +207,9 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
                 onChange={(value) => set("requested_delivery_date", value)} />
             </div>
             <label className={s.field}>{t("fields.currency")}{priced ? " *" : ""}
-              <select value={values.currency} disabled={busy} onChange={(e) => set("currency", e.target.value as Values["currency"])}>
+              <RecordCombobox aria-label={t("fields.currency")} value={values.currency} disabled={busy} onChange={selectedValue => set("currency", selectedValue as Values["currency"])}>
                 {(["SAR", "USD"] as const).map((c) => <option key={c} value={c}>{currencies(c)}</option>)}
-              </select>
+              </RecordCombobox>
             </label>
           </div>
           {values.source === "quote" && <p className={s.muted} style={{ marginBottom: 0 }}>{t("quoteCopyHint")}</p>}

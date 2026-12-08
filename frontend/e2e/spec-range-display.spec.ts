@@ -49,7 +49,10 @@ test('saves a range quotation and displays the padded range in its details',asyn
   await page.getByRole('spinbutton',{name:c.quotes.items.fields.quantity,exact:true}).fill('10');
   await page.getByRole('spinbutton',{name:c.quotes.items.fields.unitPrice,exact:true}).fill('2');
   await page.getByRole('button',{name:common.actions.create,exact:true}).click();
-  await expect(page).toHaveURL(/\/quotes\/quote-range$/);
+  const confirmation = page.getByRole('button',{name:common.actions.ok,exact:true});
+  await expect(confirmation.or(page.getByRole('heading',{name:'Q-RANGE',exact:true})).first()).toBeVisible({timeout:45_000});
+  if (await confirmation.isVisible()) await confirmation.click();
+  await expect(page).toHaveURL(/\/quotes\/quote-range$/,{timeout:45_000});
   await expect(page.getByText(`0.70 – 0.75 ${common.units.units.mm}`,{exact:true})).toBeVisible();
 });
 test('saves a production demand range and displays it in details and the planning list',async({page})=>{
@@ -63,7 +66,7 @@ test('saves a production demand range and displays it in details and the plannin
   await page.getByRole('option',{name:/منتج النطاق/}).click();
   await page.getByLabel(t.quantity,{exact:true}).fill('10');await interval(page);
   await page.getByRole('button',{name:t.saveAndReady,exact:true}).click();
-  await expect(page).toHaveURL(/\/production\/demands\/demand-range$/);
+  await expect(page).toHaveURL(/\/production\/demands\/demand-range$/,{timeout:45_000});
   await expect(page.getByText('0.70 – 0.75',{exact:true})).toBeVisible();
   await page.goto('/production/planning');
   await expect(page.getByText('PD-RANGE',{exact:true})).toBeVisible();

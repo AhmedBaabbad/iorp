@@ -1,5 +1,6 @@
 "use client";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
+import {Combobox, type ComboOption} from "@/components/ui/Combobox";
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Definition, Schema, getDefinitions, getLookups, reportRequest } from './api';
@@ -9,6 +10,18 @@ export function resolveSchema(field: Schema, root: Schema): Schema {
   if (field.$ref) return { ...root.$defs?.[field.$ref.split('/').pop()!], ...field };
   if (field.anyOf) return { ...resolveSchema(field.anyOf.find(x => x.type !== 'null') ?? {}, root), ...field };
   return field;
+}
+
+function ReportMultiChoice({label, values, options, onChange}: {
+  label: string; values: string[]; options: ComboOption[]; onChange: (values: string[]) => void;
+}) {
+  const locale = useLocale();
+  const displayValue = new Intl.ListFormat(locale).format(options.filter(option => values.includes(option.id)).map(option => option.name));
+  function toggle(id: string) {
+    onChange(id ? options.filter(option => option.id === id ? !values.includes(id) : values.includes(option.id)).map(option => option.id) : []);
+  }
+  return <Combobox label={label} hideLabel options={options} selection={values} displayValue={displayValue}
+    onChange={toggle} />;
 }
 
 function Lookup({ kind, value, onChange, required, label, module }: { module: string; kind: string; value: string; onChange: (v: string) => void; required: boolean; label: string }) {
@@ -75,20 +88,21 @@ export function ReportForm({ definition, fixedParams = {} }: { definition: Defin
       const options = field.type === 'array' ? resolveSchema(field.items ?? {}, definition.params_schema).enum : field.enum;
       return <label className={s.field} key={key}><span>{title}{required ? ' *' : ''}</span>
         {field.lookup ? <Lookup module={reportModule} kind={field.lookup} value={String(value)} onChange={set} required={required} label={title} />
-          : options ? <select aria-label={title} multiple={field.type === 'array'} value={field.type === 'array' ? (Array.isArray(value) ? value : []) : String(value)}
-            onChange={e => set(field.type === 'array' ? Array.from(e.target.selectedOptions, o => o.value) : e.target.value)}>
+          : options && field.type === 'array' ? <ReportMultiChoice label={title} values={Array.isArray(value) ? value.map(String) : []}
+              options={options.map(id => ({id: String(id), name: option(id)}))} onChange={set} />
+          : options ? <RecordCombobox aria-label={title} required={required} value={String(value)} onChange={set}>
             {!required && field.type !== 'array' && field.default === undefined && <option value="">—</option>}
             {options.map(o => <option key={o} value={o}>{option(o)}</option>)}
-          </select>
+          </RecordCombobox>
             : field.type === 'boolean' ? <input type="checkbox" checked={Boolean(value)} onChange={e => set(e.target.checked)} />
               : <input required={required} type={field.format === 'date' ? 'date' : field.type === 'integer' ? 'number' : 'text'} value={String(value)} onChange={e => set(e.target.value)} />}
       </label>;
     })}
-      {(definition.audiences?.length ?? 0) > 1 && <label className={s.field}>{t('form.audience')}<select aria-label={t('form.audience')} value={String(values.audience)} onChange={e => setValues(v => ({ ...v, audience: e.target.value }))}>{definition.audiences?.map(a => <option key={a} value={a}>{t('values.'+a)}</option>)}</select></label>}
-      <label className={s.field}>{t('form.language')}<select value={String(values.lang)} onChange={e => setValues(v => ({ ...v, lang: e.target.value }))}>
-        <option value="ar">{t('form.arabic')}</option><option value="en">{t('form.english')}</option></select></label>
-      <label className={s.field}>{t('form.orientation')}<select value={String(values.orientation)} onChange={e => setValues(v => ({ ...v, orientation: e.target.value }))}>
-        <option value="portrait">{t('form.portrait')}</option><option value="landscape">{t('form.landscape')}</option></select></label>
+      {(definition.audiences?.length ?? 0) > 1 && <label className={s.field}>{t('form.audience')}<RecordCombobox aria-label={t('form.audience')} value={String(values.audience)} onChange={selectedValue => setValues(v => ({ ...v, audience: selectedValue }))}>{definition.audiences?.map(a => <option key={a} value={a}>{t('values.'+a)}</option>)}</RecordCombobox></label>}
+      <label className={s.field}>{t('form.language')}<RecordCombobox aria-label={t('form.language')} value={String(values.lang)} onChange={selectedValue => setValues(v => ({ ...v, lang: selectedValue }))}>
+        <option value="ar">{t('form.arabic')}</option><option value="en">{t('form.english')}</option></RecordCombobox></label>
+      <label className={s.field}>{t('form.orientation')}<RecordCombobox aria-label={t('form.orientation')} value={String(values.orientation)} onChange={selectedValue => setValues(v => ({ ...v, orientation: selectedValue }))}>
+        <option value="portrait">{t('form.portrait')}</option><option value="landscape">{t('form.landscape')}</option></RecordCombobox></label>
     </div>
     <fieldset className={s.toggles}><legend>{t('form.sections')}</legend>{available.map(section => <label key={section.key}>
       <input type="checkbox" checked={sections.includes(section.key)} onChange={e => setSections(old => e.target.checked ? [...old, section.key] : old.filter(k => k !== section.key))} />

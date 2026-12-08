@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { apiClient } from "@/lib/api-client";
@@ -71,9 +72,9 @@ export function TransportSelection({value,onChange,carrier=false,onRecord}:{
       {canQuick&&<div><button className={s.button} type="button" onClick={()=>setQuick(true)}>{t("addDriver")}</button></div>}
       {selected?.license_expiry&&selected.license_expiry<today&&<p role="status" className={s.error}>{t("licenseExpired")}</p>}
       {quick&&<QuickDriverDialog onClose={()=>setQuick(false)} onSelect={choose}/>}
-      {!value.driver_id&&<label className={s.field}>{t("driverAffiliation")}<select value={value.driver_affiliation??""} onChange={event=>onChange({...value,driver_affiliation:event.target.value||null})}>
+      {!value.driver_id&&<label className={s.field}>{t("driverAffiliation")}<RecordCombobox aria-label={t("driverAffiliation")} value={value.driver_affiliation??""} onChange={selectedValue => onChange({...value,driver_affiliation:selectedValue||null})}>
         <option value="">{t("chooseAffiliation")}</option><option value="internal">{t("internal")}</option><option value="external">{t("external")}</option>
-      </select></label>}
+      </RecordCombobox></label>}
     </>}
     {ownList&&<Combobox label={t("driverVehicle")} value={ownChosen&&!other?ownChosen.id:OTHER}
       options={[...own.map(item=>({...item,name:item.plate??item.name,detail:item.id===selected?.default_vehicle_id?t("defaultVehicle"):""})),{id:OTHER,name:t("otherVehicle")}]}

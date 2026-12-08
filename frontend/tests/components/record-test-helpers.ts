@@ -3,7 +3,7 @@ import {fireEvent,screen,waitFor,type ByRoleOptions} from "@testing-library/reac
 /** Select an identifier through the visible popup; native enum controls still use change. */
 export function changeControl(element:Element|Document|Window,init?:{target?:{value?:unknown;[key:string]:unknown};[key:string]:unknown}){
   if(element instanceof HTMLInputElement&&element.getAttribute("role")==="combobox"){
-    if(element.getAttribute("aria-expanded")!=="true")fireEvent.focus(element);
+    if(element.getAttribute("aria-expanded")!=="true")fireEvent.click(element);
     const option=document.getElementById(`${element.id}-${String(init?.target?.value??"")}`);
     if(option?.getAttribute("role")==="option"){fireEvent.click(option);return true;}
   }
@@ -16,7 +16,7 @@ export async function findRecordOption(name:ByRoleOptions["name"],options?:ByRol
   return waitFor(()=>{
     for(const input of screen.queryAllByRole("combobox")){
       if(input instanceof HTMLInputElement&&!input.disabled){
-        if(input.getAttribute("aria-expanded")!=="true")fireEvent.focus(input);
+        if(input.getAttribute("aria-expanded")!=="true")fireEvent.click(input);
         const option=screen.queryByRole("option",{name,...options});
         if(option)return option;
       }
@@ -27,7 +27,7 @@ export async function findRecordOption(name:ByRoleOptions["name"],options?:ByRol
 
 export function recordOptions(input:HTMLSelectElement|HTMLInputElement){
   if(input instanceof HTMLSelectElement)return Array.from(input.options);
-  if(input.getAttribute("aria-expanded")!=="true")fireEvent.focus(input);
+  if(input.getAttribute("aria-expanded")!=="true")fireEvent.click(input);
   return Array.from(document.getElementById(`${input.id}-options`)?.querySelectorAll('[role="option"]')??[])
     .map(option=>({textContent:option.textContent,value:option.id.slice(input.id.length+1)}));
 }

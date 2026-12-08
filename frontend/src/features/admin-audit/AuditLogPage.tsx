@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 /**
  * The organization's audit trail (ORG-AUDIT-002): who changed what in its administration — users, roles, permissions,
  * settings, delegations, announcements — when, and the values before and after. Read only; one server page at a time.
@@ -83,15 +84,15 @@ export function AuditLogPage() {
     <section style={{ ...CARD, display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
       <input style={{ ...sharedStyles.input, flex: "1 1 220px" }} aria-label={t("search")} placeholder={t("searchPlaceholder")} value={f.search}
         onChange={(e) => list.setFilter("search", e.target.value)} />
-      <select style={{ ...sharedStyles.input, flex: "0 1 200px" }} aria-label={t("allEntities")} value={f.entity_type}
-        onChange={(e) => list.setFilters({ entity_type: e.target.value, action: "" })}>
+      <RecordCombobox style={{ ...sharedStyles.input, flex: "0 1 200px" }} aria-label={t("allEntities")} value={f.entity_type}
+        onChange={selectedValue => list.setFilters({ entity_type: selectedValue, action: "" })}>
         <option value="">{t("allEntities")}</option>
         {ENTITIES.map((k) => <option key={k} value={k}>{entity(k)}</option>)}
-      </select>
-      <select style={{ ...sharedStyles.input, flex: "0 1 240px" }} aria-label={t("allActions")} value={f.action} onChange={(e) => list.setFilter("action", e.target.value)}>
+      </RecordCombobox>
+      <RecordCombobox style={{ ...sharedStyles.input, flex: "0 1 240px" }} aria-label={t("allActions")} value={f.action} onChange={selectedValue => list.setFilter("action", selectedValue)}>
         <option value="">{t("allActions")}</option>
         {actions.map((code) => <option key={code} value={code}>{operation(code)}</option>)}
-      </select>
+      </RecordCombobox>
       <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{logs("dateFrom")}
         <input style={sharedStyles.input} type="date" value={f.from} onChange={(e) => list.setFilter("from", e.target.value)} /></label>
       <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{logs("dateTo")}

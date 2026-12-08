@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // PROC-002: incoming inspection — received lots waiting for quality, and the decision that splits a lot.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -46,9 +47,9 @@ describe("incoming inspection", () => {
     const onConfirm = vi.fn();
     ui(<LotDecisionDialog check={{ qty_inspected: "100.000", unit: "kg" } as QualityCheckData} busy={false} onClose={() => {}} onConfirm={onConfirm} />);
     const decide = screen.getByRole("button", { name: "Record the decision" }) as HTMLButtonElement;
-    fireEvent.change(screen.getByLabelText(/Released for use/), { target: { value: "80" } });
+    changeControl(screen.getByLabelText(/Released for use/), { target: { value: "80" } });
     expect(decide.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Scrap/), { target: { value: "20" } });
+    changeControl(screen.getByLabelText(/^Scrap/), { target: { value: "20" } });
     expect(decide.disabled).toBe(false);
     expect(screen.getByText(/opens a non-conformance report about the supplier/)).toBeTruthy();
     fireEvent.click(decide);
@@ -58,11 +59,11 @@ describe("incoming inspection", () => {
 
   it("asks who approved a concession", () => {
     ui(<LotDecisionDialog check={{ qty_inspected: "100.000", unit: "kg" } as QualityCheckData} busy={false} onClose={() => {}} onConfirm={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText(/Use as is/), { target: { value: "100" } });
+    changeControl(screen.getByLabelText(/Use as is/), { target: { value: "100" } });
     const decide = screen.getByRole("button", { name: "Record the decision" }) as HTMLButtonElement;
     expect(decide.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Concession approved by"), { target: { value: "Quality manager" } });
-    fireEvent.change(screen.getByLabelText(/Notes \(required/), { target: { value: "Melt index slightly high" } });
+    changeControl(screen.getByLabelText("Concession approved by"), { target: { value: "Quality manager" } });
+    changeControl(screen.getByLabelText(/Notes \(required/), { target: { value: "Melt index slightly high" } });
     expect(decide.disabled).toBe(false);
   });
 });

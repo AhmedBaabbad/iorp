@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/Dialog";
+import { DialogFooter, Notice } from "@/components/ui/RecordLayout";
 import { useProductName } from "@/features/masterdata";
 import { useFormatter } from "@/hooks/useFormatter";
 import s from "@/features/production-demands/demands.module.css";
@@ -43,13 +44,13 @@ export function SplitBatchesDialog({orderId, items, onClose, onSaved}: {
     setBusy(true); setError("");
     void splitOrderBatches(orderId, batches.map(batch => ({...batch, lines: batch.lines.filter(line => Number(line.quantity) > 0)})))
       .then(onSaved).then(onClose).catch(error => setError(shippingErrorMessage(error, errors))).finally(() => setBusy(false));
-  }} footer={<button type="submit" className={s.button} disabled={!valid || busy}>{t("createBatches")}</button>}>
+  }} footer={<DialogFooter submitLabel={t("createBatches")} onCancel={onClose} busy={busy} disabled={!valid} />}>
     <label className={s.field}>{t("batchCount")}<input type="number" required min="2" max="100" value={count} onChange={event => {
       const n = Number(event.target.value);
       setCount(event.target.value);
       if (Number.isInteger(n) && n >= 2 && n <= 100) setBatches(preview(n));
     }}/></label>
-    {error && <p role="alert">{error}</p>}
+    {error && <Notice tone="danger" role="alert">{error}</Notice>}
     <div className={s.tableWrap}><table className={s.table}>
       <thead><tr><th>{t("batchColumn")}</th><th>{t("date")}</th>{items.map(item =>
         <th key={item.id}>{productName(item.product_type)} <bdi>{fmt.quantity(item.remaining, item.unit)}</bdi></th>

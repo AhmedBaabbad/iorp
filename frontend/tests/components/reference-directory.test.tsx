@@ -32,7 +32,7 @@ it('allows internal one-off entry without creating a driver or user account',asy
 it('selects a saved external driver and prevents changing its affiliation',async()=>{
   mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers/')?[{id:'d1',name:'Driver',affiliation:'external'}]:[]));
   render(<Form/>);
-  fireEvent.focus(screen.getByRole('combobox',{name:'Saved driver'}));
+  fireEvent.click(screen.getByRole('combobox',{name:'Saved driver'}));
   fireEvent.click(await findRecordOption(/Driver.*External/));
   expect(screen.queryByLabelText('Driver affiliation')).toBeNull();
   expect(screen.getByRole('status').textContent).toContain('"driver_id":"d1"');
@@ -47,7 +47,7 @@ it('keeps document snapshot fields when the same saved driver is selected again'
   mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers/options')?[{id:'same',name:'Current name',affiliation:'external'}]:[]));
   const copy=vi.fn(),change=vi.fn();
   render(<TransportSelection value={{driver_id:'same'}} onChange={change} onRecord={copy}/>);
-  fireEvent.focus(screen.getByRole('combobox',{name:'Saved driver'}));
+  fireEvent.click(screen.getByRole('combobox',{name:'Saved driver'}));
   fireEvent.click(await findRecordOption(/Current name/));
   expect(copy).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:/Enter manually for this transaction/}));
@@ -100,7 +100,7 @@ it('autofills only an empty vehicle and warns about expired licenses without blo
   mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers/')
     ?[{id:'d1',name:'Expired driver',affiliation:'external',default_vehicle_id:'suggested',license_expiry:'2000-01-01'}]:[]));
   render(<Form initial={{vehicle_id:'chosen'}}/>);
-  fireEvent.focus(screen.getByRole('combobox',{name:'Saved driver'}));
+  fireEvent.click(screen.getByRole('combobox',{name:'Saved driver'}));
   fireEvent.click(await findRecordOption(/Expired driver.*External/));
   expect(screen.getByText('Driver license expired')).toBeTruthy();
   expect(screen.getByText(/"vehicle_id":"chosen"/)).toBeTruthy();

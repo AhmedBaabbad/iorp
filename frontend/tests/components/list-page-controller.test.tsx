@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {act,cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
@@ -23,10 +24,10 @@ it("keeps page and page size in the URL and resets the page when searching",asyn
   expect(screen.getByText("Showing 51 to 100 of 120")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Page 3"}));
   await waitFor(()=>expect(controller.params.page).toBe("3"));
-  fireEvent.change(screen.getByRole("combobox"),{target:{value:"25"}});
+  changeControl(screen.getByRole("combobox"),{target:{value:"25"}});
   await waitFor(()=>expect(controller.params).toMatchObject({page:"1",page_size:"25"}));
   act(()=>listRouter.replace("/records?page=2&page_size=25"));
-  fireEvent.change(screen.getByPlaceholderText("Find records"),{target:{value:"gulf"}});
+  changeControl(screen.getByPlaceholderText("Find records"),{target:{value:"gulf"}});
   await waitFor(()=>expect(controller.params).toMatchObject({page:"1",page_size:"25",search:"gulf"}));
 });
 it("rejects a late response for an older filter and clamps an empty deleted page",async()=>{

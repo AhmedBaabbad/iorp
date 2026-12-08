@@ -72,7 +72,7 @@ it.each(["customer","shipment"])("adds a city inside the %s form without losing 
   fireEvent.click(within(dialog).getByRole("button",{name:"Save"}));
   await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
   expect((screen.getByLabelText("City") as HTMLInputElement).value).toBe("New city");
-  fireEvent.focus(screen.getByLabelText("Other city selector"));
+  fireEvent.click(screen.getByLabelText("Other city selector"));
   expect(screen.getByRole("option",{name:"New city"})).toBeTruthy();
   expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("Keep these notes");
   expect((screen.getByLabelText(form==="customer"?"Name in Arabic":"Customer name") as HTMLInputElement).value).toBe("Kept customer");
@@ -117,7 +117,7 @@ it("fixes the inline product kind and refreshes every product subscriber",async(
   function Form(){const[value,set]=useState("");const all=useProducts();return <><ProductSelect kind="material" value={value} onChange={set} ariaLabel="Material"/><output aria-label="Observed products">{all?.map(p=>p.name_en).join(',')}</output></>;}
   ui(<Form/>);await waitFor(()=>expect((screen.getByRole("button",{name:"+ Add a product"}) as HTMLButtonElement).disabled).toBe(false));fireEvent.click(screen.getByRole("button",{name:"+ Add a product"}));
   const dialog=await screen.findByRole("dialog");expect((within(dialog).getByLabelText("Kind") as HTMLSelectElement).disabled).toBe(true);
-  expect((within(dialog).getByLabelText("Kind") as HTMLSelectElement).value).toBe("material");
+  expect((within(dialog).getByLabelText("Kind") as HTMLSelectElement).value).toBe("Material");
   changeControl(within(dialog).getByLabelText("Name (Arabic)"),{target:{value:"مادة"}});changeControl(within(dialog).getByLabelText("Name (English)"),{target:{value:"Material"}});
   fireEvent.click(within(dialog).getByRole("button",{name:"Save"}));
   await waitFor(()=>expect(screen.getByLabelText("Observed products").textContent).toBe("Material"));
@@ -143,7 +143,7 @@ it("hides inline creation from users without permission",async()=>{
 it("guards a keyboard-only customer selection in a shipment",async()=>{
   ui(<ShipmentForm/>);
   const customer=screen.getByRole("combobox",{name:"Customer"});
-  fireEvent.focus(customer);await findRecordOption(/Customer.*C1/);
+  fireEvent.click(customer);await screen.findByRole("option", {name: /Customer.*C1/});
   fireEvent.keyDown(customer,{key:"ArrowDown"});fireEvent.keyDown(customer,{key:"Enter"});
   await waitFor(()=>expect((customer as HTMLInputElement).value).toContain("Customer"));
   const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);expect(event.defaultPrevented).toBe(true);

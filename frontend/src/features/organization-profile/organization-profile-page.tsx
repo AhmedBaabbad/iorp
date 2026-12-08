@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import type { CSSProperties, FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -40,11 +41,11 @@ export function OrganizationProfilePage() {
         <label style={field}><span>{t("fields.name")}</span><input style={input} value={profile.name} onChange={e=>set("name",e.target.value)} disabled={!canUpdate} /></label>
         <div style={field}><span>{t("fields.code")}</span><strong style={{ ...input, background: "var(--surface-muted)" }}>{profile.code}</strong><small>{t("codeImmutable")}</small></div>
         <label style={field}><span>{t("fields.industryType")}</span><input style={input} value={profile.industry_type ?? ""} onChange={e=>set("industry_type",e.target.value)} disabled={!canUpdate} /></label>
-        <label style={field}><span>{t("fields.timezone")}</span><select style={input} value={profile.timezone} onChange={e=>set("timezone",e.target.value)} disabled={!canUpdate}>{TIMEZONES.map(z=><option key={z} value={z}>{timezoneLabel(z)}</option>)}</select></label>
-        <label style={field}><span>{t("fields.defaultLocale")}</span><select style={input} value={profile.default_locale} onChange={e=>set("default_locale",e.target.value)} disabled={!canUpdate}><option value="ar">{t("localeOptions.ar")}</option><option value="en">{t("localeOptions.en")}</option></select></label>
+        <label style={field}><span>{t("fields.timezone")}</span><RecordCombobox aria-label={t("fields.timezone")} style={input} value={profile.timezone} onChange={selectedValue => set("timezone",selectedValue)} disabled={!canUpdate}>{TIMEZONES.map(z=><option key={z} value={z}>{timezoneLabel(z)}</option>)}</RecordCombobox></label>
+        <label style={field}><span>{t("fields.defaultLocale")}</span><RecordCombobox aria-label={t("fields.defaultLocale")} style={input} value={profile.default_locale} onChange={selectedValue => set("default_locale",selectedValue)} disabled={!canUpdate}><option value="ar">{t("localeOptions.ar")}</option><option value="en">{t("localeOptions.en")}</option></RecordCombobox></label>
         <label style={field}><span>{t("fields.maxSessions")}</span>
-          <select style={input} value={profile.max_sessions_per_user ?? 2} disabled={!canUpdate}
-            onChange={e=>setProfile({ ...profile, max_sessions_per_user: Number(e.target.value) })}>{[1, 2, 3, 4, 5].map(n=><option key={n} value={n}>{n}</option>)}</select>
+          <RecordCombobox aria-label={t("fields.maxSessions")} style={input} value={profile.max_sessions_per_user ?? 2} disabled={!canUpdate}
+            onChange={selectedValue => setProfile({ ...profile, max_sessions_per_user: Number(selectedValue) })}>{[1, 2, 3, 4, 5].map(n=><option key={n} value={n}>{n}</option>)}</RecordCombobox>
           <small style={{ color: "var(--text-muted)" }}>{t("fields.maxSessionsHint")}</small></label>
         <div style={field}><span>{t("fields.status")}</span><span style={{ ...input, ...badge[profile.status] }}>{t(`statuses.${profile.status}`)}</span><small>{t("statusManagedByPlatform")}</small></div>
       </div>{canUpdate && <button disabled={busy} style={{ ...input, marginTop: 20, background: "var(--text)", color: "var(--on-accent)" }}>{busy ? t("saving") : t("saveButton")}</button>}</form>

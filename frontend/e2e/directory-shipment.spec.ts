@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 // Browser-level UI contracts use a deterministic API fixture. Server behavior is verified by backend integration tests.
 async function fixture(page: Page) {
   const permissions=["commercial:customers:read","commercial:customers:update","commercial:interactions:read","commercial:followups:read",
-    "shipping:directory:read","shipping:directory:write","shipping:shipments:read","shipping:shipments:create","shipping:shipments:update","shipping:shipments:ready"];
+    "shipping:trips:read","shipping:trips:manage","shipping:directory:read","shipping:directory:write","shipping:shipments:read","shipping:shipments:create","shipping:shipments:update","shipping:shipments:ready"];
   const contacts=[{id:"contact1",name:"Stored receiver",role:"Purchasing manager",phone:"+966551234567",email:"receiver@example.com",active:true,is_default:true,version:1}];
   const sites=[{id:"site1",name:"Default site",address:"Default street 10",country:"sa",city:"riyadh",contact_id:"contact1",contact_name:"Stored receiver",location_url:"https://maps.example.test/site",active:true,is_default:true,version:1}];
   const drivers=[{id:"driver1",name:"Stored driver",affiliation:"external",phone:"+966557654321",identity_no:"ID-1",license_no:"LIC-1",license_expiry:"2035-01-01",default_vehicle_id:"vehicle1",carrier_id:null,active:true,version:1}];
@@ -32,7 +32,8 @@ async function fixture(page: Page) {
       else result=url.searchParams.has("page")?{items:data,total:data.length,pages:1,page:1,page_size:Number(url.searchParams.get("page_size")||50)}:data;
     }else if(path==="/shipping/shipments"&&body){
       shipment={...shipment,...body,lines:body.lines.map((line:Record<string,unknown>)=>({...line,id:"line1",line_no:1,weight:"100",weight_unit:"kg",production_order_no:null,delivered_quantity:null})),weight_total_kg:"100",gross_weight_kg:body.gross_weight??null,packaging_weight_kg:"0"};result=shipment;
-    }else if(path==="/shipping/shipments/s1")result=shipment;
+    }else if(path==="/shipping/trips")result={items:[],total:0,page:1,page_size:20,pages:1};
+    else if(path==="/shipping/shipments/s1")result=shipment;
     else if(path.includes("/interactions")||path.includes("/follow-ups")||path.includes("/followups"))result={items:[],pages:1,total:0};
     else if(path.includes("/notifications"))result={items:[],total:0,pages:1,unread_count:0,ack_required_count:0,unread:0,latest:[],pending_ack:[]};
     await route.fulfill({status:body?201:200,contentType:"application/json",body:JSON.stringify(result)});
@@ -40,7 +41,7 @@ async function fixture(page: Page) {
 }
 test.beforeEach(async({page})=>fixture(page));
 
-test("shows the last customer and vehicle outside clipped shipment sections", async ({page, isMobile}) => {
+test("shows the last customer and vehicle outside clipped shipment sections and trip dialogs", async ({page, isMobile}) => {
   const customers = Array.from({length: 24}, (_, i) => ({
     id: `customer-${i}`, customer_code: `C${i}`, name: `Customer ${i}`,
   }));
@@ -59,7 +60,9 @@ test("shows the last customer and vehicle outside clipped shipment sections", as
   await customer.press("Enter");
   await expect(customer).toHaveValue("Customer 23");
 
-  const vehicle = page.getByRole("combobox", {name: "Saved vehicle", exact: true});
+  await page.goto("/shipping/trips");
+  await page.getByRole("button", {name: "Create trip"}).click();
+  const vehicle = page.getByRole("dialog").getByRole("combobox", {name: "Saved vehicle", exact: true});
   await vehicle.click();
   const lastVehicle = page.getByRole("option", {name: /Truck 23/});
   if (isMobile) await lastVehicle.tap();
@@ -71,17 +74,14 @@ test("shows the last customer and vehicle outside clipped shipment sections", as
   await expect(page.getByRole("listbox")).toBeHidden();
 });
 
-test("creates a shipment with immediate saved contact, site and driver fields",async({page})=>{
+test("creates a shipment with immediate saved contact and site fields, and binds a driver in the trip dialog",async({page})=>{
   await page.goto("/shipments/new");
   await page.getByRole("combobox",{name:"Customer",exact:true}).click();
   await page.getByRole("option",{name:/Browser customer/}).click();
   await expect(page.getByRole("textbox",{name:"Delivery address",exact:true})).toHaveValue("Default street 10");
   await expect(page.getByLabel("Recipient",{exact:true})).toHaveValue("Stored receiver");
-  await page.getByRole("combobox",{name:"Saved driver",exact:true}).click();
-  await page.getByRole("option",{name:/Stored driver/}).click();
-  await expect(page.getByLabel("Driver phone",{exact:true})).toHaveValue("+966557654321");
-  await expect(page.getByLabel("Driver",{exact:true})).toHaveAttribute("readonly","");
-  await page.getByLabel("Description",{exact:true}).fill("Browser shipment");
+  await expect(page.getByRole("combobox",{name:"Saved driver",exact:true})).toHaveCount(0);
+  await page.getByRole("textbox",{name:"Product",exact:true}).fill("Browser shipment");
   await page.getByLabel("Quantity",{exact:true}).fill("40");
   await page.getByLabel("Net weight per unit",{exact:true}).fill("2.5");
   const saved=page.waitForResponse(response=>response.url().endsWith("/api/v1/shipping/shipments")&&response.request().method()==="POST");
@@ -89,9 +89,17 @@ test("creates a shipment with immediate saved contact, site and driver fields",a
   const response=await saved;
   expect(response.status()).toBe(201);
   expect((await response.json()).id).toBe("s1");
-  await expect(page).toHaveURL(/\/shipments\/s1/);
-  await page.getByRole("tab",{name:"Items and weights"}).click();
+  await expect(page).toHaveURL(/\/shipments\/s1/,{timeout:45_000});
+  await page.getByRole("tab",{name:"Lines & weights",exact:true}).click();
   await expect(page.getByRole("cell",{name:"2.5 kg",exact:true})).toBeVisible();
+  await page.goto("/shipping/trips");
+  await page.getByRole("button", {name: "Create trip"}).click();
+  await page.getByRole("combobox",{name:"Saved driver",exact:true}).click();
+  await page.getByRole("option",{name:/Stored driver/}).click();
+  await expect(page.getByLabel("Driver phone",{exact:true})).toHaveValue("+966557654321");
+  await expect(page.getByLabel("Driver",{exact:true})).toHaveAttribute("readonly","");
+  await page.getByRole("dialog").getByRole("button", {name: "Cancel",exact:true}).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
 });
 
 test("adds a customer contact and delivery site in record dialogs",async({page})=>{

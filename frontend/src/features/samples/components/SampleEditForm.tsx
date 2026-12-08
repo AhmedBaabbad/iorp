@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {useUnsavedFormChanges} from "@/hooks/useUnsavedChangesGuard";
 
 import Link from "next/link";
@@ -232,11 +233,10 @@ export function SampleEditForm() {
 
               <label style={sharedStyles.field}>
                 <span style={sharedStyles.label}>{t("fields.status")}</span>
-                <select
+                <RecordCombobox aria-label={t("fields.status")}
                   style={sharedStyles.input}
                   value={values.status}
-                  onChange={(event) =>
-                    updateField("status", event.target.value as SampleStatus)
+                  onChange={selectedValue => updateField("status", selectedValue as SampleStatus)
                   }
                   disabled={isSubmitting}
                 >
@@ -249,7 +249,7 @@ export function SampleEditForm() {
                       {getEnumLabel("sample", "status", s, tEnums)}
                     </option>
                   ))}
-                </select>
+                </RecordCombobox>
               </label>
 
               <label style={{ ...sharedStyles.field, alignSelf: "end" }}>

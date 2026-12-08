@@ -71,10 +71,10 @@ export function WasteRecordsList() {
           ariaLabel={t("fields.productionOrder")} />
       </label>
       <label className={s.field}>{t("fields.wasteCategory")}
-        <select value={filters.waste_category} onChange={e => set("waste_category", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.wasteCategory")} value={filters.waste_category} onChange={selectedValue => set("waste_category", selectedValue)}>
           <option value="">{t("filters.allCategories")}</option>
           {WASTE_CATEGORIES.map(c => <option key={c} value={c}>{categories(c)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.workCenter")}
         <RecordCombobox aria-label={t("fields.workCenter")} value={filters.work_center_id} onChange={e => set("work_center_id", e)}>

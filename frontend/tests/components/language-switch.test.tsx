@@ -1,5 +1,5 @@
 // PROJECT-FIX-002: a screen's words follow the chosen language (here the shift form, whose type list was English only).
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -17,6 +17,7 @@ const ui = (locale: "ar" | "en") => <NextIntlClientProvider locale={locale} mess
 
 it("changes every word when the language changes", () => {
   const { rerender } = render(ui("en"));
+  fireEvent.click(screen.getByRole("combobox", {name: "Type"}));
   expect(screen.getByRole("option", { name: "Morning" })).toBeTruthy();
   const english = document.body.textContent;
   rerender(ui("ar"));

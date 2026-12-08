@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 vi.mock("next/navigation",async()=> (await import("./list-navigation")).listNavigation);
 /** SAMPLES-002: the final outcome with each item's own outcome, and one evaluation sitting for several items. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -56,10 +57,10 @@ it('gives each open item its own result in one evaluation sitting', async () => 
   await ui(<SampleEvaluationsList sampleId="s1" items={items} onChanged={changed} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add Evaluation' }));
   expect(screen.queryByText(/Line 3/)).toBeNull(); // a cancelled item takes no result
-  fireEvent.change(screen.getByLabelText('Evaluation Result — Line 2 (12 mm)'), { target: { value: 'rejected' } });
-  fireEvent.change(screen.getByLabelText('Next Action — Line 2 (12 mm)'), { target: { value: 'close_request' } });
-  fireEvent.change(screen.getByLabelText('Comments — Line 1 (5 mm)'), { target: { value: 'Fits' } });
-  fireEvent.change(screen.getByLabelText('Comments — Line 2 (12 mm)'), { target: { value: 'Too thick' } });
+  changeControl(screen.getByLabelText('Evaluation Result — Line 2 (12 mm)'), { target: { value: 'rejected' } });
+  changeControl(screen.getByLabelText('Next Action — Line 2 (12 mm)'), { target: { value: 'close_request' } });
+  changeControl(screen.getByLabelText('Comments — Line 1 (5 mm)'), { target: { value: 'Fits' } });
+  changeControl(screen.getByLabelText('Comments — Line 2 (12 mm)'), { target: { value: 'Too thick' } });
   fireEvent.submit(screen.getByLabelText('Comments — Line 1 (5 mm)').closest('form')!);
   await waitFor(() => expect(api.batch).toHaveBeenCalled());
   expect(api.batch.mock.calls[0][0]).toBe('s1');

@@ -121,11 +121,11 @@ export function DelegationsPage() {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
       <input style={{ ...sharedStyles.input, flex: "1 1 220px" }} aria-label={t("search")} placeholder={t("searchPlaceholder")}
         value={list.filters.search} onChange={(e) => list.setFilter("search", e.target.value)} />
-      <select style={{ ...sharedStyles.input, flex: "0 1 240px" }} aria-label={t("columns.status")} value={list.filters.state}
-        onChange={(e) => list.setFilter("state", e.target.value)}>
+      <RecordCombobox style={{ ...sharedStyles.input, flex: "0 1 240px" }} aria-label={t("columns.status")} value={list.filters.state}
+        onChange={selectedValue => list.setFilter("state", selectedValue)}>
         <option value="">{t("allStates")}</option>
         {STATES.map((s) => <option key={s} value={s}>{t(`stateFilter.${s}`)}</option>)}
-      </select>
+      </RecordCombobox>
     </div>
 
     <section style={CARD}>

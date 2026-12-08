@@ -74,7 +74,7 @@ describe("recording defects", () => {
     const onCreated = vi.fn().mockResolvedValue(undefined);
     ui(<QualityDefectForm qualityCheckId="c1" recordedCategories={["dimension"]} onCreated={onCreated} onCancel={() => undefined} />);
     const first = screen.getByRole("group", { name: "Defect 1" });
-    fireEvent.focus(within(first).getByRole("combobox",{name:"Category"}));
+    fireEvent.click(within(first).getByRole("combobox",{name:"Category"}));
     expect(within(first).getByRole("option", { name: "Dimension" }).getAttribute("aria-disabled")).toBe("true");
     changeControl(within(first).getByLabelText("Description"), { target: { value: "Gauge low" } });
     fireEvent.click(screen.getByRole("button", { name: "Add another defect type" }));
@@ -115,9 +115,9 @@ describe("rejection defects", () => {
     changeControl(available, { target: { value: "scr" } });
     expect(screen.getAllByRole("option")).toHaveLength(1);
     fireEvent.click(screen.getByRole("option", { name: /Surface Defect.*Scratches/ }));
-    fireEvent.focus(available);
+    fireEvent.click(available);
     fireEvent.click(screen.getByRole("option", { name: /Thickness.*Gauge low/ }));
-    fireEvent.focus(available);
+    fireEvent.click(available);
     fireEvent.click(screen.getByRole("option", { name: /Color Deviation.*Light colour/ }));
     fireEvent.click(screen.getByRole("button", { name: "Remove Color Deviation" }));
     changeControl(screen.getByLabelText("Affected quantity for Thickness / Gauge"), { target: { value: "8" } });

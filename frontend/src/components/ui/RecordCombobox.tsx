@@ -31,6 +31,6 @@ export function RecordCombobox({value:controlledValue,defaultValue="",onChange,c
   const shown=!current&&held.current?.id===String(value??"")?[...options,held.current]:options;
   const label=ariaLabel??empty?.name??t("searchChoose");
   return <Combobox label={label} hideLabel id={id} ariaLabel={label} value={value==null?"":String(value)} options={shown}
-    onChange={next=>{setLocalValue(next);onChange?.(next);}} disabled={disabled} required={required} style={style} className={className} autoFocus={autoFocus}
-    placeholder={empty?.name} title={title} name={name} onSearch={onSearch} loading={loading}/>;
+    onChange={next=>{if(next!==String(value??"")){setLocalValue(next);onChange?.(next);}}} disabled={disabled} required={required} style={style} className={className} autoFocus={autoFocus}
+    clearable={Boolean(empty) || Boolean(onSearch)} placeholder={empty?.name} title={title} name={name} onSearch={onSearch} loading={loading}/>;
 }

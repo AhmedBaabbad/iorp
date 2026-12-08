@@ -371,10 +371,10 @@ export function QuoteForm() {
                 {t("fields.currency")}
                 <span style={styles.required} aria-hidden="true"> *</span>
               </span>
-              <select
+              <RecordCombobox aria-label={t("fields.currency")}
                 style={sharedStyles.input}
                 value={values.currency}
-                onChange={(event) => updateField("currency", event.target.value)}
+                onChange={selectedValue => updateField("currency", selectedValue)}
                 disabled={isSubmitting || !validityLoaded}
                 required
               >
@@ -383,7 +383,7 @@ export function QuoteForm() {
                     {tCurrency(currency)}
                   </option>
                 ))}
-              </select>
+              </RecordCombobox>
             </label>
 
             <DiscountAllField disabled={isSubmitting || !validityLoaded}

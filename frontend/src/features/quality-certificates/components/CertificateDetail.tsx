@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {bilingualText} from "@/lib/bilingual-text";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
@@ -170,9 +171,9 @@ function CertificateFields({ c, busy, onSave }: { c: Certificate; busy: boolean;
       {text("sample_size", { maxLength: 120 })}
       {text("sampling_reference", { maxLength: 120, dir: "ltr" })}
       <label className={s.field}>{t("fields.retainedSample")}
-        <select value={v.retained_sample ? "yes" : "no"} disabled={busy} onChange={e => set("retained_sample", e.target.value === "yes")}>
+        <RecordCombobox aria-label={t("fields.retainedSample")} value={v.retained_sample ? "yes" : "no"} disabled={busy} onChange={selectedValue => set("retained_sample", selectedValue === "yes")}>
           <option value="no">{t("no")}</option><option value="yes">{t("yes")}</option>
-        </select>
+        </RecordCombobox>
       </label>
       {v.retained_sample && text("retention_ref", { maxLength: 80, dir: "ltr" })}
     </div>

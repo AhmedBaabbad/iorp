@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor,act,within} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeAll,beforeEach,expect,it,vi} from "vitest";
@@ -47,14 +48,14 @@ function confirm(){
   fireEvent.click(screen.getByRole("button",{name:"Delete permanently"}));
   expect(screen.getByText("This deletion cannot be undone.")).toBeTruthy();
   expect((screen.getAllByRole("button",{name:"Delete permanently"})[1] as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByRole("textbox",{name:"Reason"}),{target:{value:"Created by mistake"}});
-  fireEvent.change(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:user.full_name}});
+  changeControl(screen.getByRole("textbox",{name:"Reason"}),{target:{value:"Created by mistake"}});
+  changeControl(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:user.full_name}});
 }
 it("requires reason and the exact trimmed full name and closes before returning to the list",async()=>{
   ui(<PermanentUserDelete user={user}/>);confirm();
-  fireEvent.change(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:"wrong@example.com"}});
+  changeControl(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:"wrong@example.com"}});
   expect((screen.getAllByRole("button",{name:"Delete permanently"})[1] as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:` ${user.full_name} `}});
+  changeControl(screen.getByRole("textbox",{name:/Type the user/}),{target:{value:` ${user.full_name} `}});
   expect((screen.getAllByRole("button",{name:"Delete permanently"})[1] as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getAllByRole("button",{name:"Delete permanently"})[1]);
   await waitFor(()=>expect(mocks.remove).toHaveBeenCalledWith(user.id,"Created by mistake"));
@@ -88,8 +89,8 @@ it.each(["ar","en"])("reports missing user in %s and returns from details to the
   const dictionary=((locale==="ar"?ar:en).administration as {users:{permanentDelete:Record<string,string>}}).users.permanentDelete;
   fireEvent.click(screen.getByRole("button",{name:dictionary.button}));
   const dialog=screen.getByRole("dialog");
-  fireEvent.change(dialog.querySelector("textarea")!,{target:{value:"Created by mistake"}});
-  fireEvent.change(dialog.querySelector("input")!,{target:{value:user.full_name}});
+  changeControl(dialog.querySelector("textarea")!,{target:{value:"Created by mistake"}});
+  changeControl(dialog.querySelector("input")!,{target:{value:user.full_name}});
   fireEvent.submit(dialog);
   await waitFor(()=>expect(mocks.error).toHaveBeenCalledWith(dictionary.notFound));
   expect(screen.queryByRole("dialog")).toBeNull();expect(mocks.push).toHaveBeenCalledWith("/admin/users");
@@ -159,9 +160,9 @@ it("offers deletion for an activated signed-in account and confirms its name rat
   ui(<PermanentUserDelete showBlock user={{...user,activation_pending:false,last_seen_at:"2026-11-25T10:00:00Z",delete_block:null}}/>);
   confirm();
   const dialog=screen.getByRole("dialog");
-  fireEvent.change(within(dialog).getByRole("textbox",{name:/Type the user/}),{target:{value:user.email}});
+  changeControl(within(dialog).getByRole("textbox",{name:/Type the user/}),{target:{value:user.email}});
   expect((within(dialog).getByRole("button",{name:"Delete permanently"}) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(within(dialog).getByRole("textbox",{name:/Type the user/}),{target:{value:user.full_name}});
+  changeControl(within(dialog).getByRole("textbox",{name:/Type the user/}),{target:{value:user.full_name}});
   fireEvent.click(within(dialog).getByRole("button",{name:"Delete permanently"}));
   await waitFor(()=>expect(mocks.success).toHaveBeenCalled());
   expect(mocks.push).toHaveBeenCalledWith("/admin/users");

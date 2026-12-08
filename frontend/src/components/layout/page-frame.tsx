@@ -195,7 +195,7 @@ const staticNavGroups: StaticNavGroup[] = [
       { href: "/shipments", labelKey: "links.shipments", permission: S.SHIPMENTS_READ },
       { href: "/shipping/trips", labelKey: "links.shippingTrips", permission: S.TRIPS_READ },
       { href: "/shipment-returns", labelKey: "links.shipmentReturns", permission: S.RETURNS_READ },
-      { href: "/shipping/policies", labelKey: "links.shippingPolicies", permission: S.POLICIES_MANAGE },
+      { href: "/shipping/policies", labelKey: "links.shippingPolicies", anyPermissions: [S.POLICIES_MANAGE, S.SETTINGS_UPDATE] },
     ],
   },
   {
@@ -547,6 +547,7 @@ function formatSectionLabel(section: string | undefined, t: (key: string) => str
     Quality: "sections.quality",
     NCR: "sections.ncr",
     CAPA: "sections.capa",
+    Shipping: "sections.shipping",
     Administration: "sections.administration",
   };
 

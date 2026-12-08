@@ -84,24 +84,24 @@ export function DowntimeEventsList() {
           ariaLabel={t("fields.productionOrder")} />
       </label>
       <label className={s.field}>{t("fields.category")}
-        <select value={filters.category} onChange={e => set("category", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.category")} value={filters.category} onChange={selectedValue => set("category", selectedValue)}>
           <option value="">{t("filters.allCategories")}</option>
           {ALL_CATEGORIES.map(c => <option key={c} value={c}>{categories(c)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.type")}
-        <select value={filters.planned} onChange={e => set("planned", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.type")} value={filters.planned} onChange={selectedValue => set("planned", selectedValue)}>
           <option value="">{t("filters.allTypes")}</option>
           <option value="false">{t("types.loss")}</option>
           <option value="true">{t("types.planned")}</option>
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
           <option value="">{t("filters.allStatuses")}</option>
           <option value="open">{statuses("open")}</option>
           <option value="closed">{statuses("closed")}</option>
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("filters.dateFrom")}<input type="date" value={filters.date_from} onChange={e => set("date_from", e.target.value)} /></label>
       <label className={s.field}>{t("filters.dateTo")}<input type="date" value={filters.date_to} min={filters.date_from || undefined} onChange={e => set("date_to", e.target.value)} /></label>

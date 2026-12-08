@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
@@ -29,9 +30,9 @@ export function SortChoice({ sort, onSort }: { sort: ListSort; onSort: (value: L
   }
   return <label style={{ ...sharedStyles.field, flex: "0 1 220px" }}>
     <span style={sharedStyles.label}>{t("label")}</span>
-    <select style={sharedStyles.input} value={sort} onChange={(e) => choose(e.target.value as ListSort)}>
+    <RecordCombobox aria-label={t("label")} style={sharedStyles.input} value={sort} onChange={selectedValue => choose(selectedValue as ListSort)}>
       <option value="newest">{t("newest")}</option>
       <option value="date">{t("date")}</option>
-    </select>
+    </RecordCombobox>
   </label>;
 }

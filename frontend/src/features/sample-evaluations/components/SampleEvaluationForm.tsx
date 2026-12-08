@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useTranslations } from "next-intl";
 import type { CSSProperties, FormEvent } from "react";
@@ -115,15 +116,15 @@ function EvaluationSitting({ sampleId, onCreated, items }: SampleEvaluationFormP
           {row.selected ? <>
             <div style={styles.formGrid}>
               <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("fields.resultStatus")}</span>
-                <select style={sharedStyles.input} aria-label={`${t("fields.resultStatus")} — ${name}`} value={row.result_status} disabled={isSubmitting} required
-                  onChange={event => change(item.id, { result_status: event.target.value as SampleEvaluationResultStatus })}>
+                <RecordCombobox style={sharedStyles.input} aria-label={`${t("fields.resultStatus")} — ${name}`} value={row.result_status} disabled={isSubmitting} required
+                  onChange={selectedValue => change(item.id, { result_status: selectedValue as SampleEvaluationResultStatus })}>
                   {RESULTS.map(value => <option key={value} value={value}>{getEnumLabel("sampleEvaluation", "resultStatus", value, tEnums)}</option>)}
-                </select></label>
+                </RecordCombobox></label>
               <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("fields.nextAction")}</span>
-                <select style={sharedStyles.input} aria-label={`${t("fields.nextAction")} — ${name}`} value={row.next_action} disabled={isSubmitting} required
-                  onChange={event => change(item.id, { next_action: event.target.value as SampleEvaluationNextAction })}>
+                <RecordCombobox style={sharedStyles.input} aria-label={`${t("fields.nextAction")} — ${name}`} value={row.next_action} disabled={isSubmitting} required
+                  onChange={selectedValue => change(item.id, { next_action: selectedValue as SampleEvaluationNextAction })}>
                   {ACTIONS.map(value => <option key={value} value={value}>{getEnumLabel("sampleEvaluation", "nextAction", value, tEnums)}</option>)}
-                </select></label>
+                </RecordCombobox></label>
             </div>
             <label style={sharedStyles.field}><span style={sharedStyles.label}>{t("fields.comments")}</span>
               <textarea style={sharedStyles.textarea} aria-label={`${t("fields.comments")} — ${name}`} value={row.comments} disabled={isSubmitting} required
@@ -197,13 +198,12 @@ function EvaluationCorrection({
 
         <label style={sharedStyles.field}>
           <span style={sharedStyles.label}>{t("fields.resultStatus")}</span>
-          <select
+          <RecordCombobox aria-label={t("fields.resultStatus")}
             style={sharedStyles.input}
             value={values.result_status}
-            onChange={(event) =>
-              updateField(
+            onChange={selectedValue => updateField(
                 "result_status",
-                event.target.value as SampleEvaluationResultStatus,
+                selectedValue as SampleEvaluationResultStatus,
               )
             }
             disabled={isSubmitting}
@@ -218,16 +218,15 @@ function EvaluationCorrection({
             <option value="needs_modification">
               {getEnumLabel("sampleEvaluation", "resultStatus", "needs_modification", tEnums)}
             </option>
-          </select>
+          </RecordCombobox>
         </label>
 
         <label style={sharedStyles.field}>
           <span style={sharedStyles.label}>{t("fields.nextAction")}</span>
-          <select
+          <RecordCombobox aria-label={t("fields.nextAction")}
             style={sharedStyles.input}
             value={values.next_action}
-            onChange={(event) =>
-              updateField("next_action", event.target.value as SampleEvaluationNextAction)
+            onChange={selectedValue => updateField("next_action", selectedValue as SampleEvaluationNextAction)
             }
             disabled={isSubmitting}
             required
@@ -244,7 +243,7 @@ function EvaluationCorrection({
             <option value="further_review">
               {getEnumLabel("sampleEvaluation", "nextAction", "further_review", tEnums)}
             </option>
-          </select>
+          </RecordCombobox>
         </label>
       </div>
 

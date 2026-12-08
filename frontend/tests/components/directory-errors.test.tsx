@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 vi.mock("next/navigation",async()=> (await import("./list-navigation")).listNavigation);
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -46,8 +47,8 @@ it.each(["vehicles","carriers"])("refreshes driver reference names after saving 
   expect(await drivers.findByRole('cell',{name:'Driver'})).toBeTruthy();
   expect(drivers.queryByRole('cell',{name:resource==='vehicles'?'New vehicle':'New carrier'})).toBeNull();
   fireEvent.click(within(screen.getByTestId('other-panel')).getByRole('button',{name:'Add'}));
-  fireEvent.change(screen.getByLabelText('Name'),{target:{value:resource==='vehicles'?'New vehicle':'New carrier'}});
-  if(resource==='vehicles')fireEvent.change(screen.getByLabelText('Plate'),{target:{value:'ABC 123'}});
+  changeControl(screen.getByLabelText('Name'),{target:{value:resource==='vehicles'?'New vehicle':'New carrier'}});
+  if(resource==='vehicles')changeControl(screen.getByLabelText('Plate'),{target:{value:'ABC 123'}});
   fireEvent.click(screen.getByRole('button',{name:'Save'}));
   expect(await drivers.findByRole('cell',{name:resource==='vehicles'?'New vehicle':'New carrier'})).toBeTruthy();
 });
@@ -62,7 +63,7 @@ it.each(Object.entries(en.errors))("renders the specific %s message",async(code,
   </NextIntlClientProvider>);
   await waitFor(()=>expect(mocks.api).toHaveBeenCalledWith("/shipping/directory/carriers?page=1&page_size=50"));
   fireEvent.click(screen.getByRole("button",{name:"Add"}));
-  fireEvent.change(screen.getByLabelText("Name"),{target:{value:"Carrier"}});
+  changeControl(screen.getByLabelText("Name"),{target:{value:"Carrier"}});
   fireEvent.click(screen.getByRole("button",{name:"Save"}));
   expect((await screen.findByRole("alert")).textContent).toContain(message);
   if(code==="DIRECTORY_CHANGED"){

@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // SALES-001: the internal sales order and the quotation lifecycle — confirmed orders are locked, actions come from the
 // server, every step is in the history, and production takes part of a confirmed order's lines.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -85,7 +86,7 @@ describe("sales order detail", () => {
     api.apiClient.mockImplementation(answer(order({ fulfilment: "none", transferred_quantities: {}, allowed_actions: ["transfer", "revise", "cancel"] })));
     ui(<CommercialOrderDetail />);
     fireEvent.click(await screen.findByRole("button", { name: "Back to draft" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Customer changed the width" } });
+    changeControl(screen.getByRole("textbox"), { target: { value: "Customer changed the width" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Back to draft" }).at(-1)!);
     await waitFor(() => expect(call("/commercial/orders/o1/revise", "POST")?.[1]?.body).toEqual({ reason: "Customer changed the width" }));
     expect(await screen.findByText("Revision 2")).toBeTruthy();
@@ -155,10 +156,10 @@ describe("production demand from a sales order", () => {
     ui(<DemandFromSalesOrder />);
     const input = await screen.findByLabelText("Quantity sent now for line 1") as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe("400"));
-    fireEvent.change(input, { target: { value: "500" } });
+    changeControl(input, { target: { value: "500" } });
     fireEvent.submit(input.closest("form")!);  // past the browser's own max check
     expect((await screen.findByRole("alert")).textContent).toContain("more than what remains");
-    fireEvent.change(input, { target: { value: "250" } });
+    changeControl(input, { target: { value: "250" } });
     fireEvent.click(screen.getByRole("button", { name: "Create production demand" }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/production/demands/d1"));
     const body = call("/production/demands/from-sales-order", "POST")?.[1]?.body;

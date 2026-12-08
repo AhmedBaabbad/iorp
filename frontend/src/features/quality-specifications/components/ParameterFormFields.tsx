@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {TestMethodSelect} from "./TestMethodSelect";
 import {useState} from "react";
 import {useTranslations} from "next-intl";
@@ -16,9 +17,9 @@ export function ParameterFormFields({draft,set}:{draft:ParameterDraft;set:(field
         <label className={s.field}>{t("fields.nameAr")}<input required maxLength={120} value={draft.name_ar} onChange={e => set("name_ar", e.target.value)} /></label>
         <label className={s.field}>{t("fields.nameEn")}<input required maxLength={120} dir="ltr" value={draft.name_en} onChange={e => set("name_en", e.target.value)} /></label>
         <label className={s.field}>{t("fields.kind")}
-          <select value={draft.kind} onChange={e => set("kind", e.target.value)}>
+          <RecordCombobox aria-label={t("fields.kind")} value={draft.kind} onChange={selectedValue => set("kind", selectedValue)}>
             <option value="numeric">{t("kinds.numeric")}</option><option value="attribute">{t("kinds.attribute")}</option>
-          </select>
+          </RecordCombobox>
         </label>
         {draft.kind === "numeric" && <label className={s.field}>{t("fields.unit")}<input maxLength={16} dir="ltr" value={draft.unit} onChange={e => set("unit", e.target.value)} /></label>}
         <TestMethodSelect method_ar={draft.method_ar} method_en={draft.method_en} label={t("fields.method")} labelAr={t("fields.method_ar")} labelEn={t("fields.method_en")} onChange={method=>{set("method_ar",method.method_ar);set("method_en",method.method_en);}}/>

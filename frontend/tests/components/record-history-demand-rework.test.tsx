@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeAll,beforeEach,expect,it,vi} from "vitest";
@@ -35,8 +36,8 @@ it("keeps edited values after a failed save and normalizes ranges only on save",
   api.save.mockRejectedValueOnce(new Error("unavailable"));const close=vi.fn(),saved=vi.fn();
   ui(<DemandItemDialog demandId="d1" item={item} salesOrder={false} onClose={close} onSaved={saved}/>);
   const thickness=screen.getByLabelText("Thickness");
-  fireEvent.change(thickness,{target:{value:"0.70"}});expect((thickness as HTMLInputElement).value).toBe("0.70");
-  fireEvent.change(thickness,{target:{value:"0.70-0.75"}});
+  changeControl(thickness,{target:{value:"0.70"}});expect((thickness as HTMLInputElement).value).toBe("0.70");
+  changeControl(thickness,{target:{value:"0.70-0.75"}});
   fireEvent.click(screen.getByRole("button",{name:"Save"}));await screen.findByRole("alert");
   expect(close).not.toHaveBeenCalled();expect((thickness as HTMLInputElement).value).toBe("0.70-0.75");
   fireEvent.click(screen.getByRole("button",{name:"Save"}));await waitFor(()=>expect(close).toHaveBeenCalledOnce());
@@ -52,7 +53,7 @@ it("keeps sales order product, unit and specifications locked",()=>{
 it("saves a sales-order item quantity without resending locked legacy null fields",async()=>{
   const close=vi.fn();
   ui(<DemandItemDialog demandId="d1" item={{...item,product_type:null,target_spec_json:null}} salesOrder onClose={close} onSaved={vi.fn()}/>);
-  fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'40'}});
+  changeControl(screen.getByLabelText('Quantity'),{target:{value:'40'}});
   fireEvent.click(screen.getByRole('button',{name:'Save'}));
   await waitFor(()=>expect(close).toHaveBeenCalledOnce());
   expect(api.quantity).toHaveBeenCalledWith('d1','i1','40',null);
@@ -61,7 +62,7 @@ it("saves a sales-order item quantity without resending locked legacy null field
 
 it("edits historical properties outside the current template without losing a stored range",async()=>{
   ui(<DemandItemDialog demandId="d1" item={{...item,target_spec_json:{...item.target_spec_json,color:"blue"}}} salesOrder={false} onClose={vi.fn()} onSaved={vi.fn()}/>);
-  fireEvent.change(screen.getByLabelText("Value"),{target:{value:"red"}});
+  changeControl(screen.getByLabelText("Value"),{target:{value:"red"}});
   fireEvent.click(screen.getByRole("button",{name:"Save"}));
   await waitFor(()=>expect(api.save).toHaveBeenCalledWith("d1",expect.objectContaining({target_spec_json:{color:"red",thickness:{min:.7,max:.75}}}),"i1"));
 });

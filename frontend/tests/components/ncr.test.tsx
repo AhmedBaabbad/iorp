@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // QUAL-NCR-002: non-conformance reports — opening one with its items, the stages (containment, root cause, actions,
 // verification), the corrective actions list, and their follow-up (QUAL-CAPA-001).
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -57,17 +58,17 @@ describe("non-conformance report form", () => {
   it("opens a report for a supplier's material with what it affects", async () => {
     api.apiClient.mockImplementation((path: string, o?: { method?: string }) => Promise.resolve(o?.method === "POST" ? report() : []));
     ui(<NcrReportForm />);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Wet PP granules" } });
-    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Moisture above specification" } });
-    fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "Gulf Polymers" } });
-    fireEvent.change(screen.getByLabelText("Action with the supplier"), { target: { value: "scar" } });
+    changeControl(screen.getByLabelText("Title"), { target: { value: "Wet PP granules" } });
+    changeControl(screen.getByLabelText("Description"), { target: { value: "Moisture above specification" } });
+    changeControl(screen.getByLabelText("Supplier"), { target: { value: "Gulf Polymers" } });
+    changeControl(screen.getByLabelText("Action with the supplier"), { target: { value: "scar" } });
     expect(screen.getByText(/The supplier must find the cause/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "PP granules" } });
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
-    fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "ton" } });
-    fireEvent.change(screen.getByLabelText("Problem"), { target: { value: "Moisture 0.12 %" } });
-    fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "return_to_supplier" } });
-    fireEvent.change(screen.getByLabelText("Material cost"), { target: { value: "9000" } });
+    changeControl(screen.getByLabelText("Item"), { target: { value: "PP granules" } });
+    changeControl(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+    changeControl(screen.getByLabelText("Unit"), { target: { value: "ton" } });
+    changeControl(screen.getByLabelText("Problem"), { target: { value: "Moisture 0.12 %" } });
+    changeControl(screen.getByLabelText("Decision"), { target: { value: "return_to_supplier" } });
+    changeControl(screen.getByLabelText("Material cost"), { target: { value: "9000" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open the report" })); });
     expect(sent("/quality/non-conformance-reports", "POST")).toMatchObject({ source_type: "incoming_material", severity: "major", title: "Wet PP granules",
       supplier_name: "Gulf Polymers", supplier_action: "scar", cost_material: "9000", customer_name: null,
@@ -85,7 +86,7 @@ describe("non-conformance report stages", () => {
     expect(screen.getByText("1. التسجيل").getAttribute("aria-current")).toBe("step");
     fireEvent.click(screen.getByRole("button", { name: "تسجيل الاحتواء" }));
     const dialog = screen.getByRole("dialog", { name: "الاحتواء" });
-    fireEvent.change(within(dialog).getByLabelText("الاحتواء"), { target: { value: "Lot quarantined" } });
+    changeControl(within(dialog).getByLabelText("الاحتواء"), { target: { value: "Lot quarantined" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "تسجيل الاحتواء" })); });
     expect(sent("/quality/non-conformance-reports/n1/contain", "POST")).toEqual({ containment: "Lot quarantined" });
     expect(await screen.findByRole("button", { name: "تسجيل السبب الجذري" })).toBeTruthy();
@@ -96,12 +97,12 @@ describe("non-conformance report stages", () => {
     ui(<NcrReportDetail ncrReportId="n1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Record root cause" }));
     const dialog = screen.getByRole("dialog", { name: "Root cause" });
-    fireEvent.change(within(dialog).getByLabelText("Cause category (6M)"), { target: { value: "material" } });
-    fireEvent.change(within(dialog).getByLabelText("Root cause"), { target: { value: "Silo not dried" } });
+    changeControl(within(dialog).getByLabelText("Cause category (6M)"), { target: { value: "material" } });
+    changeControl(within(dialog).getByLabelText("Root cause"), { target: { value: "Silo not dried" } });
     fireEvent.click(within(dialog).getByLabelText(/no corrective action is needed/));
     const close = within(dialog).getByRole("button", { name: "Record and close" }) as HTMLButtonElement;
     expect(close.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Why no corrective action is needed"), { target: { value: "Isolated lot" } });
+    changeControl(within(dialog).getByLabelText("Why no corrective action is needed"), { target: { value: "Isolated lot" } });
     await act(async () => { fireEvent.click(close); });
     expect(sent("/quality/non-conformance-reports/n1/investigate", "POST")).toEqual({ root_cause_category: "material", root_cause_method: null,
       root_cause: "Silo not dried", action_required: false, no_action_justification: "Isolated lot" });
@@ -113,7 +114,7 @@ describe("non-conformance report stages", () => {
     const first = ui(<NcrReportDetail ncrReportId="n1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
     const dialog = screen.getByRole("dialog", { name: "Mark the action done" });
-    fireEvent.change(within(dialog).getByLabelText(/Evidence/), { target: { value: "Release record shows the dryer check" } });
+    changeControl(within(dialog).getByLabelText(/Evidence/), { target: { value: "Release record shows the dryer check" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Mark done" })); });
     expect(sent("/quality/non-conformance-reports/n1/actions/a1/complete", "POST")).toEqual({ evidence: "Release record shows the dryer check" });
     first.unmount();
@@ -125,7 +126,7 @@ describe("non-conformance report stages", () => {
     const confirm = within(verify).getByRole("button", { name: "Verify effectiveness" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);  // why it was not effective
     fireEvent.click(within(verify).getByLabelText("Effective — close the report"));
-    expect((within(verify).getByLabelText(/Review again after/) as HTMLSelectElement).value).toBe("90");
+    expect((within(verify).getByLabelText(/Review again after/) as HTMLSelectElement).value).toBe("90 days");
     await act(async () => { fireEvent.click(confirm); });
     expect(sent("/quality/non-conformance-reports/n1/verify", "POST")).toEqual({ effective: true, notes: null, review_days: 90 });
   });
@@ -162,7 +163,7 @@ describe("corrective action follow-up", () => {
     expect(within(dialog).getByText("The report reopens to its corrective actions.")).toBeTruthy();
     const confirm = within(dialog).getByRole("button", { name: "Record the review" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Why it was not effective"), { target: { value: "Wet granules on lot SUP-7802" } });
+    changeControl(within(dialog).getByLabelText("Why it was not effective"), { target: { value: "Wet granules on lot SUP-7802" } });
     await act(async () => { fireEvent.click(confirm); });
     expect(sent("/quality/non-conformance-reports/n1/review-effectiveness", "POST")).toEqual({ effective: false, notes: "Wet granules on lot SUP-7802" });
   });
@@ -173,7 +174,7 @@ describe("corrective action follow-up", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Verify effectiveness" }));
     const verify = screen.getByRole("dialog", { name: "Verify effectiveness" });
     fireEvent.click(within(verify).getByLabelText("Effective — close the report"));
-    fireEvent.change(within(verify).getByLabelText(/Review again after/), { target: { value: "0" } });
+    changeControl(within(verify).getByLabelText(/Review again after/), { target: { value: "0" } });
     await act(async () => { fireEvent.click(within(verify).getByRole("button", { name: "Verify effectiveness" })); });
     expect(sent("/quality/non-conformance-reports/n1/verify", "POST")).toEqual({ effective: true, notes: null, review_days: 0 });
   });

@@ -1,3 +1,4 @@
+import {recordOptions} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeAll,expect,it,vi} from "vitest";
@@ -16,10 +17,11 @@ afterEach(cleanup);
 it("offers only official units on a new demand and applies the product default",()=>{
   const {container}=render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><DemandForm/></NextIntlClientProvider>);
   fireEvent.click(screen.getByRole("button",{name:"Add Item"}));
-  const unit=screen.getByRole("combobox",{name:"Unit"}) as HTMLSelectElement;
-  expect(unit.tagName).toBe("SELECT");
-  expect(Array.from(unit.options).map(option=>option.value).filter(Boolean).sort()).toEqual([...UNITS].sort());
+  const unit=screen.getByRole("combobox",{name:"Unit"}) as HTMLInputElement;
+  expect(unit.getAttribute("role")).toBe("combobox");
+  expect(recordOptions(unit).map(option=>option.value).filter(Boolean).sort()).toEqual([...UNITS].sort());
+  fireEvent.keyDown(unit,{key:"Escape"});
   expect(container.querySelector('datalist,input[list="demand-units"]')).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Choose film"}));
-  expect(unit.value).toBe("kg");
+  expect(unit.value).toBe("Kilogram (kg)");
 });

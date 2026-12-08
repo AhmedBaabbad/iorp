@@ -56,7 +56,8 @@ describe("purchase order form", () => {
   it("writes a local order in riyals with 15% VAT", async () => {
     api.apiClient.mockImplementation(answer);
     ui(<OrderForm supplierId="s1" />);
-    await findRecordOption("Gulf Polymers — SUP-0001");
+    fireEvent.click(screen.getByRole("combobox", {name: /^Supplier$/}));
+    fireEvent.click(await screen.findByRole("option", {name: "Gulf Polymers — SUP-0001"}));
     await findRecordOption("PP homopolymer H030 — MAT-0001");
     expect((screen.getByLabelText("Apply VAT (15%)") as HTMLInputElement).checked).toBe(true);
     changeControl(screen.getByLabelText("Material"), { target: { value: "m1" } });
@@ -75,7 +76,8 @@ describe("purchase order form", () => {
   it("an import in dollars has no VAT unless chosen", async () => {
     api.apiClient.mockImplementation(answer);
     ui(<OrderForm supplierId="s1" />);
-    await findRecordOption("Gulf Polymers — SUP-0001");
+    fireEvent.click(screen.getByRole("combobox", {name: /^Supplier$/}));
+    fireEvent.click(await screen.findByRole("option", {name: "Gulf Polymers — SUP-0001"}));
     changeControl(screen.getByLabelText("Currency"), { target: { value: "USD" } });
     expect((screen.getByLabelText("Apply VAT (15%)") as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText(/an import from abroad/)).toBeTruthy();
@@ -129,7 +131,8 @@ describe("goods receipt against a purchase order", () => {
     expect(screen.getByText(/order line 1/)).toBeTruthy();
     expect(screen.queryByLabelText("Purchase reference")).toBeNull();
     changeControl(screen.getByLabelText("Quantity"), { target: { value: "11950" } });
-    await findRecordOption("Gulf Polymers — SUP-0001");
+    fireEvent.click(screen.getByRole("combobox", {name: /^Supplier$/}));
+    fireEvent.click(await screen.findByRole("option", {name: "Gulf Polymers — SUP-0001"}));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
     expect(sent("/procurement/receipts", "POST")).toMatchObject({ supplier_id: "s1", purchase_order_id: "o1",
       lines: [{ material_id: "m1", quantity: "11950", unit: "kg", po_line_id: "l1" }] });

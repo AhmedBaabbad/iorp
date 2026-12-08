@@ -377,16 +377,16 @@ export function FollowUpsListPage() {
         {canAssign ? (
           <label style={sharedStyles.field}>
             <span style={sharedStyles.label}>{t("filters.assignmentStatus")}</span>
-            <select
+            <RecordCombobox aria-label={t("filters.assignmentStatus")}
               style={{ ...sharedStyles.input, maxWidth: "220px" }}
               value={unassignedOnly ? "unassigned" : "all"}
-              onChange={(event) => {
-                paging.set("unassigned",event.target.value === "unassigned");
+              onChange={selectedValue => {
+                paging.set("unassigned",selectedValue === "unassigned");
               }}
             >
               <option value="all">{t("filters.assignmentStatus")}</option>
               <option value="unassigned">{t("filters.unassignedOnly")}</option>
-            </select>
+            </RecordCombobox>
           </label>
         ) : null}
       </div>
@@ -556,11 +556,10 @@ export function FollowUpsListPage() {
                                 </label>
                                 <label style={sharedStyles.field}>
                                   <span style={sharedStyles.label}>{t("fields.priority")}</span>
-                                  <select
+                                  <RecordCombobox aria-label={t("fields.priority")}
                                     style={sharedStyles.input}
                                     value={editValues.priority}
-                                    onChange={(event) =>
-                                      updateEditField("priority", event.target.value as FollowUpPriority)
+                                    onChange={selectedValue => updateEditField("priority", selectedValue as FollowUpPriority)
                                     }
                                     disabled={isSavingEdit}
                                   >
@@ -569,7 +568,7 @@ export function FollowUpsListPage() {
                                         <PriorityOptionLabel priority={priority} />
                                       </option>
                                     ))}
-                                  </select>
+                                  </RecordCombobox>
                                 </label>
                                 <label style={sharedStyles.field}>
                                   <span style={sharedStyles.label}>{t("fields.reason")}</span>

@@ -68,22 +68,22 @@ export function QualityChecksList() {
         <input type="search" value={filters.search} placeholder={t("filters.searchPlaceholder")} onChange={e => set("search", e.target.value)} />
       </label>
       <label className={s.field}>{t("fields.status")}
-        <select value={filters.status} onChange={e => set("status", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.status")} value={filters.status} onChange={selectedValue => set("status", selectedValue)}>
           <option value="">{t("filters.allStatuses")}</option>
           {CHECK_STATUSES.map(v => <option key={v} value={v}>{enums(`status.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.checkType")}
-        <select value={filters.check_type} onChange={e => set("check_type", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.checkType")} value={filters.check_type} onChange={selectedValue => set("check_type", selectedValue)}>
           <option value="">{t("filters.allTypes")}</option>
           {CHECK_TYPES.map(v => <option key={v} value={v}>{enums(`checkType.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("fields.result")}
-        <select value={filters.result} onChange={e => set("result", e.target.value)}>
+        <RecordCombobox aria-label={t("fields.result")} value={filters.result} onChange={selectedValue => set("result", selectedValue)}>
           <option value="">{t("filters.allResults")}</option>
           {CHECK_RESULTS.map(v => <option key={v} value={v}>{enums(`result.${v}`)}</option>)}
-        </select>
+        </RecordCombobox>
       </label>
       <label className={s.field}>{t("filters.defectType")}
         <RecordCombobox aria-label={t("filters.defectType")} value={filters.defect_category} onChange={e => set("defect_category", e)}>

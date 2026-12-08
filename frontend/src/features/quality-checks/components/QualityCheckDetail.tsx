@@ -191,10 +191,10 @@ function CloseDialog({ check, busy, onClose, onConfirm }: { check: QualityCheckD
       <button type="submit" className={`${s.button} ${s.primary}`} disabled={!valid || busy}>{t("actions.closeInspection")}</button></>}>
     <p className={s.muted} style={{ margin: 0 }}>{t("closeDialog.text")}</p>
     <label className={s.field}>{t("fields.result")}
-      <select required value={result} disabled={busy} onChange={e => setResult(e.target.value as QualityCheckResult)} autoFocus>
+      <RecordCombobox aria-label={t("fields.result")} required value={result} disabled={busy} onChange={selectedValue => setResult(selectedValue as QualityCheckResult)} autoFocus>
         <option value="">{t("selectResult")}</option>
         {CHECK_RESULTS.map(v => <option key={v} value={v}>{enums(v)}</option>)}
-      </select>
+      </RecordCombobox>
     </label>
     <div className={s.grid}>
       <label className={s.field}>{t("fields.qtyInspected")}{unit}

@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // QUAL-COA-001: certificates of analysis — prepared from a closed inspection, completed, approved and numbered.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -48,7 +49,7 @@ describe("certificate", () => {
     ui(<CertificateDetail certificateId="c1" />);
     expect(await screen.findByText("5 (4.9 – 5.1, n=3)")).toBeTruthy();
     expect(screen.getByText("4.8 – 5.2")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Customer PO"), { target: { value: "UCIC-PO-4471" } });
+    changeControl(screen.getByLabelText("Customer PO"), { target: { value: "UCIC-PO-4471" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
     expect(call("/quality/quality-certificates/c1", "PATCH")).toMatchObject({ customer_po: "UCIC-PO-4471", customer_name: "UCIC Company", batch_no: "PO-2026-000001-L1" });
     fireEvent.click(screen.getByRole("button", { name: "Approve and issue" }));
@@ -73,7 +74,7 @@ describe("certificates on an inspection", () => {
       path.includes("/sources") ? { certifiable: true, blocker: null, customers: [{ id: "cu1", name: "UCIC Company" }] }
         : o?.method === "POST" ? certificate() : { items: [], total: 0, page: 1, page_size: 100, pages: 0 }));
     ui(<CheckCertificatesSection checkId="k1" />);
-    fireEvent.change(await screen.findByLabelText("Customer PO"), { target: { value: "PO-1" } });
+    changeControl(await screen.findByLabelText("Customer PO"), { target: { value: "PO-1" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Prepare certificate" })); });
     expect(call("/quality/quality-certificates", "POST")).toEqual({ quality_check_id: "k1", customer_id: "cu1", customer_po: "PO-1" });
     expect(nav.push).toHaveBeenCalledWith("/quality-certificates/c1");

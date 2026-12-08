@@ -297,3 +297,19 @@ def test_write_return_note_samples(ship):
             r = ship.client.get(f"{path}/document.pdf", params=dict(lang=lang))
             assert r.status_code == 200, r.text
             (out / f"{name}.pdf").write_bytes(r.content)
+
+
+def test_a_return_names_product_lines_by_their_product_key(ship):
+    from uuid import UUID
+    from app.shipping.infrastructure.models import ShipmentLine
+    s = on_the_road(ship)
+    first, second = s["lines"]
+    ship.db.get(ShipmentLine, UUID(first["id"])).product_type = "strap"  # a line picked from a product
+    ship.db.commit()
+    done = go(ship, s, "deliver", received_by_name="Khalid", refusal_reason="quality_issue",
+              lines=[dict(line_id=first["id"], delivered_quantity="70"), dict(line_id=second["id"], delivered_quantity="30")])
+    assert done.status_code == 200, done.text
+    [ret] = returns_of(ship, s)
+    detail = ship.client.get(f"{RETURNS}/{ret['id']}").json()
+    by_line = {line["shipment_line_id"]: line["id"] for line in detail["lines"]}
+    assert detail["line_products"] == {by_line[first["id"]]: "strap"}  # the typed-description line needs no product

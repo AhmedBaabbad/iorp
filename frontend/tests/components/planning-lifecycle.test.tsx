@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // PROD-PLAN-003 planning UI: queue views, progress, allocation history, release and cancel.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -108,7 +109,10 @@ describe("planning queue", () => {
     expect((await screen.findAllByText("Select demand items to allocate")).length).toBeGreaterThan(0);
 
     // Show fully planned demands as well: no longer the queue proper, so no allocation panel.
-    fireEvent.click(screen.getByRole("checkbox", { name: "Planned" }));
+    const statuses = screen.getByRole("combobox", {name: "Statuses shown"});
+    fireEvent.click(statuses);
+    fireEvent.click(screen.getByRole("option", {name: "Planned"}));
+    expect(screen.queryByRole("listbox")).toBeNull();
     expect(await screen.findByText("PD-PLANNED")).toBeTruthy();
     const last = planningCalls().at(-1)!;
     expect(viewOf(last)).toBe("all");
@@ -116,7 +120,8 @@ describe("planning queue", () => {
     expect(nav.replace).toHaveBeenLastCalledWith("/production/planning?statuses=ready_for_planning%2Cpartially_planned%2Cplanned", { scroll: false });
     expect(screen.queryAllByText("Select demand items to allocate")).toHaveLength(0);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Default" })[0]);
+    fireEvent.click(statuses);
+    fireEvent.click(screen.getByRole("option", {name: "Default"}));
     await waitFor(() => expect(viewOf(planningCalls().at(-1)!)).toBe("active"));
     expect(nav.replace).toHaveBeenLastCalledWith("/production/planning", { scroll: false });
   });
@@ -162,7 +167,7 @@ describe("demand planning / allocations", () => {
     const dialog = screen.getByRole("dialog", { name: "Return allocation from PO-2026-000001 to planning" });
     const confirm = within(dialog).getByRole("button", { name: "Return to planning" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "  Wrong line  " } });
+    changeControl(within(dialog).getByLabelText("Reason"), { target: { value: "  Wrong line  " } });
     await act(async () => { fireEvent.click(confirm); });
     expect(api.apiClient).toHaveBeenCalledWith("/production/allocations/a1/release", { method: "POST", body: { reason: "Wrong line" } });
     expect(onChanged).toHaveBeenCalled();
@@ -190,7 +195,7 @@ describe("demand planning / allocations", () => {
     api.apiClient.mockRejectedValue(new ApiClientError("conflict", 409, { detail: { code: "LAST_ACTIVE_ALLOCATION" } }));
     ui(<DemandAllocations demand={demand()} />);
     fireEvent.click(screen.getByRole("button", { name: "Return to planning" }));
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "x" } });
+    changeControl(screen.getByLabelText("Reason"), { target: { value: "x" } });
     await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Return to planning" })); });
     expect(screen.getByRole("alert").textContent).toContain("last active allocation");
   });

@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 // RBAC-002: a button of the customers module shows only to who may use it (the server checks again).
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -45,7 +46,7 @@ describe("customer interactions", () => {
     ui(<CustomerInteractionsSection customerId="c1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const subject = screen.getByDisplayValue("First call");
-    fireEvent.change(subject, { target: { value: "First call (corrected)" } });
+    changeControl(subject, { target: { value: "First call (corrected)" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(api.apiClient.mock.calls.some(([p, o]) => p === "/commercial/customers/c1/interactions/i1" && o?.method === "PATCH"
       && o.body.subject === "First call (corrected)")).toBe(true));

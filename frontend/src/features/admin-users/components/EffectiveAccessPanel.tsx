@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import { useEnumLabel } from "@/i18n/enum-helpers";
 import { useLocale, useTranslations } from "next-intl";
@@ -71,13 +72,13 @@ export function EffectiveAccessPanel({ userId, self = false }: Props) {
     </div>
     <div className={css.filters}>
       <input aria-label={t("searchPlaceholder")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      <select aria-label={t("moduleFilter")} value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
+      <RecordCombobox aria-label={t("moduleFilter")} value={moduleFilter} onChange={selectedValue => setModuleFilter(selectedValue)}>
         <option value="all">{t("filterAll")}</option>
         {modules.map((module) => <option key={module} value={module}>{moduleLabel(module)}</option>)}
-      </select>
-      <select aria-label={t("showFilter")} value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}>
+      </RecordCombobox>
+      <RecordCombobox aria-label={t("showFilter")} value={visibility} onChange={selectedValue => setVisibility(selectedValue as Visibility)}>
         <option value="all">{t("filterAll")}</option><option value="granted">{t("filterGranted")}</option><option value="missing">{t("filterMissing")}</option>
-      </select>
+      </RecordCombobox>
     </div>
     {visibility !== "missing" ? <div className={css.moduleList}>
       {grantedModules.length ? grantedModules.map(([module, permissions]) => <details className={css.module} key={module} open={normalized ? true : undefined}>

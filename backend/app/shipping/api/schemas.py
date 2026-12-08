@@ -529,6 +529,7 @@ class ReturnListItem(BaseModel):
 
 class ReturnRead(ReturnListItem):
     details: str | None
+    line_products: dict[UUID, str] = {}  # return line id -> product key, for lines picked from a product
     carrier_claim_ref: str | None
     delivery_method: str = ""
     delivered_at: ISODatetime | None = None

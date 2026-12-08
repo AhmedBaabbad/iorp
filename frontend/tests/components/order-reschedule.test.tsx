@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {NextIntlClientProvider} from "next-intl";
 import {afterEach,beforeAll,beforeEach,expect,it,vi} from "vitest";
@@ -36,9 +37,9 @@ it("locks the start once started, requires a reason and saves only the end",asyn
   const close=vi.fn(),changed=vi.fn();ui(<OrderRescheduleDialog order={order()} onClose={close} onChanged={changed}/>);
   expect((screen.getByLabelText("Planned start date") as HTMLInputElement).disabled).toBe(true);
   expect(screen.getByText(/planned start date is locked/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
+  changeControl(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
   expect((screen.getByRole("button",{name:"Save"}) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Material delayed"}});
+  changeControl(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Material delayed"}});
   expect(screen.getByText(/Planned finish change:/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Save"}));
   await waitFor(()=>expect(close).toHaveBeenCalledOnce());
@@ -49,8 +50,8 @@ it("allows planning both dates before start and keeps values after a failed save
   api.reschedule.mockRejectedValue(new ApiClientError("blocked",409,{detail:{code:"PLANNED_START_LOCKED"}}));
   const close=vi.fn();ui(<OrderRescheduleDialog order={order({status:"released",lifecycle:{...order().lifecycle!,actual_start_at:null}})} onClose={close}/>);
   const start=screen.getByLabelText("Planned start date") as HTMLInputElement;expect(start.disabled).toBe(false);
-  fireEvent.change(start,{target:{value:"2026-10-02"}});
-  fireEvent.change(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Material delayed"}});
+  changeControl(start,{target:{value:"2026-10-02"}});
+  changeControl(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Material delayed"}});
   fireEvent.click(screen.getByRole("button",{name:"Save"}));
   expect((await screen.findByRole("alert")).textContent).toContain("already started");
   expect(close).not.toHaveBeenCalled();expect(start.value).toBe("2026-10-02");
@@ -62,8 +63,8 @@ async function selectOverdue(){
   expect(await screen.findByText("Overdue")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Add to this order"}));
   fireEvent.click(screen.getByLabelText("Extend the planned finish date"));
-  fireEvent.change(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
-  fireEvent.change(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Additional demand"}});
+  changeControl(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
+  changeControl(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Additional demand"}});
   fireEvent.click(screen.getByRole("button",{name:"Confirm allocation"}));
 }
 it("extends before attaching inside the existing-order dialog",async()=>{
@@ -90,8 +91,8 @@ it.each([true,false])("extends from the order before adding a demand (success: %
   ui(<OrderLines order={order()}/>);
   fireEvent.click(await findRecordOption(/PD-LATE/));
   fireEvent.click(screen.getByLabelText("Extend the planned finish date"));
-  fireEvent.change(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
-  fireEvent.change(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Additional demand"}});
+  changeControl(screen.getByLabelText("Planned finish date"),{target:{value:"2030-01-10"}});
+  changeControl(screen.getByLabelText("Reason for rescheduling"),{target:{value:"Additional demand"}});
   fireEvent.click(screen.getByRole("button",{name:"Add to order"}));
   await waitFor(()=>expect(api.reschedule).toHaveBeenCalledOnce());
   if(success)await waitFor(()=>expect(api.add).toHaveBeenCalledWith("po1","item1","50"));

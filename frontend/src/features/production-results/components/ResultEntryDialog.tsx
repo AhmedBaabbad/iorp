@@ -51,9 +51,9 @@ export function ResultEntryDialog({ view, entry, busy, error, onSave, onClose }:
     footer={<><button type="button" className={s.button} disabled={busy} onClick={onClose}>{t("actions.cancel")}</button>
       <button type="submit" className={`${s.button} ${s.primary}`} disabled={!valid || busy}>{t("actions.save")}</button></>}>
     <label className={s.field}>{t("fields.disposition")}
-      <select value={disposition} disabled={busy} onChange={e => { setDisposition(e.target.value as Disposition); setSampleLoss(null); }}>
+      <RecordCombobox aria-label={t("fields.disposition")} value={disposition} disabled={busy} onChange={selectedValue => { setDisposition(selectedValue as Disposition); setSampleLoss(null); }}>
         {DISPOSITIONS.map(d => <option key={d} value={d}>{t(`dispositions.${d}`)}</option>)}
-      </select>
+      </RecordCombobox>
     </label>
     <p className={s.muted} style={{ margin: 0 }}>{t(`dispositionHints.${disposition}`)}</p>
     {multi && <label className={s.field}>{t("fields.item")}

@@ -138,9 +138,9 @@ export function SpecificationForm({ specId }: { specId?: string }) {
             <div className={s.grid}>
               {numeric ? <>
                 <label className={s.field}>{t("fields.targetSource")}
-                  <select value={line.target_source} onChange={e => setLine(index, { target_source: e.target.value as TargetSource })}>
+                  <RecordCombobox aria-label={t("fields.targetSource")} value={line.target_source} onChange={selectedValue => setLine(index, { target_source: selectedValue as TargetSource })}>
                     {TARGET_SOURCES.map(v => <option key={v} value={v}>{t(`targetSources.${v}`)}</option>)}
-                  </select>
+                  </RecordCombobox>
                 </label>
                 {line.target_source === "order_line" && <>
                   <Combobox label={t("fields.orderSpecKey")} required value={line.order_spec_key} disabled={busy||locked}

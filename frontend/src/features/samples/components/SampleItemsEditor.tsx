@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 /** SAMPLES-002: the items of a sample (5 mm, 12 mm…), each with its product, specification and quantity. */
 import { normalizeSpecDraft, type SpecTemplateProperty } from "@/lib/spec-rows";
 import { useTranslations } from "next-intl";
@@ -121,11 +122,11 @@ function ItemCard({ draft, position, requested, disabled, canCancel, onlyItem, u
     </div> : null}
     {!saved && revisable.length > 0 ? <label style={sharedStyles.field}>
       <span style={sharedStyles.label}>{t("revises")}</span>
-      <select style={sharedStyles.input} value={draft.revises_item_id ?? ""} disabled={disabled}
-        onChange={event => update(key, { revises_item_id: event.target.value || null })}>
+      <RecordCombobox aria-label={t("revises")} style={sharedStyles.input} value={draft.revises_item_id ?? ""} disabled={disabled}
+        onChange={selectedValue => update(key, { revises_item_id: selectedValue || null })}>
         <option value="">{t("revisesNone")}</option>
         {revisable.map(item => <option key={item.id} value={item.id}>{t("lineWith", { line: item.line_no, label: labels.get(item.id) ?? "" })}</option>)}
-      </select>
+      </RecordCombobox>
       <small style={sharedStyles.meta}>{t("revisesHint")}</small>
     </label> : null}
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

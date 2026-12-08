@@ -117,7 +117,9 @@ describe("recording a stop", () => {
   it("groups causes into availability losses and planned stops, and requires a machine", async () => {
     ui(<DowntimeEventForm />, "ar");
     const cause = await screen.findByLabelText("السبب");
-    const groups = Array.from(cause.querySelectorAll("optgroup")).map(g => [g.label, Array.from(g.querySelectorAll("option")).map(o => o.textContent)]);
+    fireEvent.click(cause);
+    const options = Array.from(screen.getByRole("listbox").querySelectorAll('[role="option"]'));
+    const groups = ["فقد في التوافر", "توقف مخطط"].map(group => [group, options.filter(option => option.querySelector("small")?.textContent === group).map(option => option.querySelector("span")?.textContent)]);
     expect(groups).toEqual([["فقد في التوافر", ["عطل", "تغيير المنتج والضبط", "نقص المواد", "انتظار المشغّل", "مشكلة جودة", "المرافق (كهرباء، هواء، ماء)", "أخرى"]],
       ["توقف مخطط", ["صيانة مخططة", "استراحة أو اجتماع", "لا يوجد عمل مجدول"]]]);
     expect((screen.getByRole("button", { name: "تسجيل توقف" }) as HTMLButtonElement).disabled).toBe(true);

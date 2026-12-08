@@ -62,7 +62,7 @@ describe("waste list", () => {
     const table = await screen.findByRole("table", { name: "قائمة سجلات الهدر" });
     expect(within(table).getByText("هالك بدء التشغيل والضبط")).toBeTruthy();
     expect(within(table).getByRole("link", { name: "PO-1" }).getAttribute("href")).toBe("/production-orders/po1");
-    const types = Array.from((screen.getByLabelText("نوع الهدر") as HTMLSelectElement).options).map(o => o.textContent);
+    const types = recordOptions(screen.getByLabelText("نوع الهدر") as HTMLInputElement).map(o => o.textContent);
     expect(types.slice(1)).toEqual(["هالك بدء التشغيل والضبط", "هالك تغيير المنتج", "هالك العملية (قص وحواف)", "هالك عيب المادة الخام",
       "هالك عطل الماكينة", "هالك المناولة والكسر", "هالك التلوث", "هالك آخر"]);
     expect(types.some(t => t?.includes("خسارة"))).toBe(false);
@@ -169,7 +169,7 @@ describe("waste unit from the central list", () => {
     const unit = await screen.findByRole("combobox", { name: "Unit" }) as HTMLSelectElement;
     expect(await screen.findByText(/written as “بالة”/)).toBeTruthy();
     expect(unit.value).toBe("");
-    expect(Array.from(unit.options).some(o => o.value === "roll")).toBe(true);
+    expect(recordOptions(unit).some(o => o.value === "roll")).toBe(true);
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
     changeControl(unit, { target: { value: "roll" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));

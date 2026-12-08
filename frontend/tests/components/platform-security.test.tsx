@@ -1,3 +1,4 @@
+import {changeControl} from "./record-test-helpers";
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { it, expect, vi, afterEach } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
@@ -18,8 +19,8 @@ it.each(['en', 'ar'])('verifies exact action without persisting credentials in %
   render(<NextIntlClientProvider locale={locale} messages={{ platform: labels }}><PlatformStepUpDialog /></NextIntlClientProvider>);
   let promise: Promise<string>;
   act(() => { promise = requestStepUp({ method: 'PUT', path: '/platform/organizations/id/storage', body: { quota_bytes: 12345 }, token: 'session' }); });
-  fireEvent.change(screen.getByLabelText(labels.security.password), { target: { value: 'password' } });
-  fireEvent.change(screen.getByLabelText(labels.security.code), { target: { value: '123456' } });
+  changeControl(screen.getByLabelText(labels.security.password), { target: { value: 'password' } });
+  changeControl(screen.getByLabelText(labels.security.code), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: labels.security.verify }));
   await expect(promise!).resolves.toBe('single-use-proof');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -34,7 +35,7 @@ it('does not authorize when verification fails and supports cancellation', async
   let promise: Promise<string>;
   act(() => { promise = requestStepUp({ method: 'DELETE', path: '/platform/administrators/id' }); });
   const rejected = expect(promise!).rejects.toThrow();
-  fireEvent.change(screen.getByLabelText(en.security.password), { target: { value: 'password' } });
+  changeControl(screen.getByLabelText(en.security.password), { target: { value: 'password' } });
   fireEvent.click(screen.getByRole('button', { name: en.security.verify }));
   expect(await screen.findByRole('alert')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: en.security.cancel }));
@@ -48,12 +49,12 @@ it.each(['en', 'ar'])('requires saved recovery codes before enrollment confirmat
     secret:'SYNTHETIC-SETUP-KEY', recovery_codes:['synthetic-recovery-code'],
   } : path.endsWith('/confirm') ? { login_required:true } : {enabled:false}));
   render(<NextIntlClientProvider locale={locale} messages={{platform:labels}}><PlatformSecurityPage /></NextIntlClientProvider>);
-  fireEvent.change(screen.getByLabelText(labels.security.password),{target:{value:'password'}});
+  changeControl(screen.getByLabelText(labels.security.password),{target:{value:'password'}});
   fireEvent.click(screen.getByRole('button',{name:labels.security.enroll}));
   expect(await screen.findByText('SYNTHETIC-SETUP-KEY')).toBeTruthy();
   expect((screen.getByRole('button',{name:labels.security.verify}) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByLabelText(labels.security.saved));
-  fireEvent.change(screen.getByLabelText(labels.security.code),{target:{value:'123456'}});
+  changeControl(screen.getByLabelText(labels.security.code),{target:{value:'123456'}});
   fireEvent.click(screen.getByRole('button',{name:labels.security.verify}));
   await screen.findByText(labels.security.loginAgain);
   expect(screen.queryByText('SYNTHETIC-SETUP-KEY')).toBeNull();

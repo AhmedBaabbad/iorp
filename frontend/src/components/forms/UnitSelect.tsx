@@ -1,4 +1,5 @@
 "use client";
+import { RecordCombobox } from "@/components/ui/RecordCombobox";
 
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
@@ -20,13 +21,13 @@ export function UnitSelect({ value, onChange, disabled, groups, allowed, require
   // Chosen by its full name, with the short form every document prints: "مليمتر (مم)", "Millimetre (mm)".
   const label = (code: string) => (t(`names.${code}`) === t(`units.${code}`) ? t(`names.${code}`) : `${t(`names.${code}`)} (${t(`units.${code}`)})`);
   return (
-    <select className={className} style={className ? style : { ...sharedStyles.input, ...style }} value={value} aria-label={ariaLabel}
-      onChange={(event) => onChange(event.target.value)} disabled={disabled} required={required}>
+    <RecordCombobox className={className} style={className ? style : { ...sharedStyles.input, ...style }} value={value} aria-label={ariaLabel}
+      onChange={selectedValue => onChange(selectedValue)} disabled={disabled} required={required}>
       <option value="">{placeholder ?? t("choose")}</option>
       {legacy ? <option value={value}>{value}</option> : null}
       {shown.map((group) => shown.length > 1
         ? <optgroup key={group} label={t(`groups.${group}`)}>{UNIT_GROUPS[group].map((code) => allowed && !allowed.includes(code) ? null : <option key={code} value={code}>{label(code)}</option>)}</optgroup>
         : UNIT_GROUPS[group].map((code) => allowed && !allowed.includes(code) ? null : <option key={code} value={code}>{label(code)}</option>))}
-    </select>
+    </RecordCombobox>
   );
 }
