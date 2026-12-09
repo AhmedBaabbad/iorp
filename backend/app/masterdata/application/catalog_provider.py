@@ -30,6 +30,11 @@ class MasterDataCatalog:
             PropertyInfo(q.key, q.name_ar, q.name_en, q.kind, q.unit, tuple((o["value"], o["label_ar"], o["label_en"]) for o in q.options or ()), q.required, q.allows_range, q.is_unit_weight)
             for q in p.properties), p.default_unit) for p in rows}
 
+    def names_by_id(self, db, organization_id, ids, lang) -> dict:
+        rows = db.execute(select(Product.id, Product.name_ar, Product.name_en).where(
+            Product.organization_id == organization_id, Product.id.in_(list(ids)))).all()
+        return {row.id: ProductInfo(None, row.name_ar, row.name_en, True, ()).name(lang) for row in rows}
+
     def sample_products(self, db, organization_id):
         keys=db.scalars(select(Product.key).where(Product.organization_id==organization_id,Product.active.is_(True)).order_by(Product.code)).all()
         found=self.products(db,organization_id,keys)

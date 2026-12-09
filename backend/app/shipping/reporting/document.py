@@ -1,4 +1,5 @@
 from app.core.specifications import format_spec_value, thickness_value
+from app.core.interfaces.customer_delivery import localized_customer_names
 """The delivery note (SHIP-001, SHIP-004), rendered by the reporting core with the company's external identity. Nothing is stored."""
 from uuid import UUID
 import json
@@ -39,7 +40,7 @@ def _num(value):
 def _product_name(line, catalog, lang):
     """The line's product in the note's language (SHIP-PR1b); a legacy line prints its typed description."""
     product = catalog.get(line.product_type) if line.product_type else None
-    return product.name(lang) if product else line.description
+    return (product.name(lang) if product else None) or line.description
 
 
 def _other_spec(line, catalog, lang):
@@ -74,8 +75,9 @@ def build(db, tenant, params, selected) -> ReportData:
     zone = ZoneInfo(db.scalar(select(orgs.timezone).where(orgs.id == tenant.organization_id)) or "UTC")
     moment = lambda v: v.astimezone(zone).strftime("%d / %m / %Y  %H:%M") if v else ""  # noqa: E731
     names = user_names(db, tenant.organization_id, [s.created_by_user_id])
-    party = [(tr("العميل", "Customer"), s.customer_name), (tr("مرجع العميل / أمر الشراء", "Customer reference / PO"), s.customer_reference or "—"),
-             (tr("المستلم", "Recipient"), s.consignee_name or s.customer_name), (tr("جوال المستلم", "Recipient phone"), s.consignee_phone or "—"),
+    customer_name = localized_customer_names(db, tenant.organization_id, [s.customer_id], params.lang).get(s.customer_id, s.customer_name)
+    party = [(tr("العميل", "Customer"), customer_name), (tr("مرجع العميل / أمر الشراء", "Customer reference / PO"), s.customer_reference or "—"),
+             (tr("المستلم", "Recipient"), s.consignee_name or customer_name), (tr("جوال المستلم", "Recipient phone"), s.consignee_phone or "—"),
              (tr("المدينة", "City"), list_names(db, tenant.organization_id, "city", [s.delivery_city], params.lang).get(s.delivery_city) or "—"), (tr("عنوان التسليم", "Delivery address"), s.delivery_address or "—")]
     method = rules.effective_method(s)
     transport_row = s.current_trip if s.current_trip and s.current_trip.status == "planning" else s

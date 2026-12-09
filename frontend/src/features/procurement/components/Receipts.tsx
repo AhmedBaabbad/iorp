@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
@@ -320,7 +321,7 @@ export function ReceiptDetail({ receiptId }: { receiptId: string }) {
     setBusy(key); setError("");
     try { const result = await action(); if (result) setX(result); setCancelling(false); } catch (e) { setError(procurementErrorMessage(e, errors)); } finally { setBusy(null); }
   }
-  const back = <Link href="/goods-receipts" className={s.button}>{t("receipts.back")}</Link>;
+  const back = <BackLink href="/goods-receipts">{t("receipts.back")}</BackLink>;
   if (loading) return <PageFrame title={t("receipts.detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("receipts.detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("receipts.notFound")}</p></PageFrame>;
   const ncrLink = (lot: string | null, item: string) => `/non-conformance-reports/new?supplier=${x.supplier_id}&reference=${encodeURIComponent(

@@ -5,7 +5,6 @@
   <header class="dn-banner">
     <div class="dn-title">
       <h1>{{ 'إشعار تسليم' if ar else 'DELIVERY NOTE' }}</h1>
-      <p>{{ 'Delivery Note' if ar else 'إشعار تسليم' }}</p>
       {% if watermark %}<span class="dn-flag">{{ watermark }}</span>{% endif %}
       {% if d.attempt > 1 %}<span class="dn-flag">{{ ('المحاولة ' if ar else 'Attempt ') ~ d.attempt }}</span>{% endif %}
     </div>

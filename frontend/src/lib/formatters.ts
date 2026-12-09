@@ -134,9 +134,11 @@ export function formatNumber(
   const numberValue = typeof value === "string" ? Number.parseFloat(value) : value;
   if (Number.isNaN(numberValue)) return NO_VALUE;
 
+  // A number is shown as entered: an integer stays whole, an entered decimal is never rounded away (5.5 stays 5.5).
   return new Intl.NumberFormat("en-US", {
     useGrouping: true,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
   }).format(numberValue);
 }
 

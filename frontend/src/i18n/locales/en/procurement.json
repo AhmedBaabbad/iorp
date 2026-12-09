@@ -80,7 +80,7 @@
     "detailsSection": "Supplier details",
     "formSubtitle": "Numbered SUP-NNNN; pending until it is evaluated.",
     "suppliesPlaceholder": "e.g. PP homopolymer, masterbatch",
-    "back": "Back to suppliers",
+    "back": "Back to suppliers list",
     "detailTitle": "Supplier",
     "notFound": "Supplier not found",
     "setStatus": "Change standing",
@@ -288,7 +288,7 @@
     "noIncoterm": "None (local delivery)",
     "termsFromSettings": "The general terms of every purchase order are printed from the procurement settings.",
     "create": "Save draft",
-    "back": "Purchase orders",
+    "back": "Back to purchase orders list",
     "detailTitle": "Purchase order",
     "notFound": "This purchase order was not found.",
     "actions": {

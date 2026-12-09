@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -116,9 +117,7 @@ export function ShiftDetail() {
               {common("actions.edit")}
             </Link>
           ) : null}
-          <Link href="/shifts" style={sharedStyles.secondaryButton}>
-            {t("backToList")}
-          </Link>
+          <BackLink href="/shifts">{t("backToList")}</BackLink>
         </div>
       }
     >

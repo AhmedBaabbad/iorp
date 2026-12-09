@@ -49,9 +49,34 @@ def _permission_names(details) -> dict:
     return {c: dict(ar=PERMISSION_BY_CODE[c].name_ar, en=PERMISSION_BY_CODE[c].name_en) for c in codes if c in PERMISSION_BY_CODE}
 
 
-def _view(entry: A) -> dict:
+def _target_user_id(entry: A) -> UUID | None:
+    if entry.entity_type == "user" and entry.entity_id:
+        try:
+            return UUID(str(entry.entity_id))
+        except ValueError:
+            return None
+    return None
+
+
+def _user_names(db, organization_id, entries, *, lang=None):
+    """Live names in the viewer's language for the people, customers and products the entries are about."""
+    from app.foundation.application.entity_names import live_entity_names
+    ids = {row.actor_id for row in entries}
+    ids.update(_target_user_id(row) for row in entries)
+    names = dict(FoundationUserDirectory().names(db, organization_id, ids, lang=lang))
+    names.update(live_entity_names(db, organization_id, entries, lang))
+    return names
+
+
+def _entity_name(entry: A, names: dict):
+    from app.foundation.application.entity_names import entity_name
+    return names.get(_target_user_id(entry)) or entity_name(entry, names)
+
+
+def _view(entry: A, names: dict) -> dict:
     return dict(id=entry.id, created_at=entry.created_at, action=entry.action, entity_type=entry.entity_type, entity_id=entry.entity_id,
-                entity_name=entry.entity_name, actor_id=entry.actor_id, actor_name=entry.actor_name, details=entry.details,
+                entity_name=_entity_name(entry, names), actor_id=entry.actor_id,
+                actor_name=names.get(entry.actor_id, entry.actor_name), details=entry.details,
                 permission_names=_permission_names(entry.details))
 
 
@@ -64,8 +89,8 @@ def list_tenant_audit(entity_type: str | None = Query(None, pattern=ENTITY_PATTE
     query = _filtered(current.tenant.organization_id, entity_type=entity_type, action=action, actor_id=actor_id,
                       date_from=date_from, date_to=date_to, search=search)
     rows, total = paginate(db, query.order_by(A.created_at.desc(), A.id.desc()), params)
-    names = FoundationUserDirectory().names(db, current.tenant.organization_id, [r.actor_id for r in rows])
-    return page_of([{**_view(r), "actor_name": names.get(r.actor_id, r.actor_name)} for r in rows], total, params)
+    names = _user_names(db, current.tenant.organization_id, rows)
+    return page_of([_view(r, names) for r in rows], total, params)
 
 
 @router.get("/export")
@@ -79,9 +104,9 @@ def export_tenant_audit(locale: str = Query("ar", pattern="^(ar|en)$"), entity_t
     stream = StringIO(newline="")
     writer = csv.writer(stream)
     writer.writerow(["الوقت", "العملية", "نوع السجل", "على", "بواسطة"] if ar else ["Time", "Action", "Record", "On", "By"])
-    names = FoundationUserDirectory().names(db, current.tenant.organization_id, [entry.actor_id for entry in rows], lang=locale)
+    names = _user_names(db, current.tenant.organization_id, rows, lang=locale)
     for entry in rows:
-        values = [entry.created_at.isoformat(), action_label(entry.action, locale), entity_label(entry.entity_type, locale), entry.entity_name,
+        values = [entry.created_at.isoformat(), action_label(entry.action, locale), entity_label(entry.entity_type, locale), _entity_name(entry, names),
                   names.get(entry.actor_id, entry.actor_name) or ("النظام" if ar else "The system")]
         writer.writerow([("'" + str(v)) if v is not None and str(v).startswith(("=", "+", "-", "@")) else v for v in values])
     filename = f"organization-audit-{datetime.now(timezone.utc).date().isoformat()}.csv"
@@ -94,4 +119,4 @@ def get_tenant_audit(entry_id: UUID, current: CurrentUserContext = Depends(READ)
     entry = db.scalar(select(A).where(A.id == entry_id, A.organization_id == current.tenant.organization_id))
     if entry is None:
         raise HTTPException(status_code=404, detail="Audit entry not found.")
-    return {**_view(entry), "actor_name": FoundationUserDirectory().names(db, current.tenant.organization_id, [entry.actor_id]).get(entry.actor_id, entry.actor_name)}
+    return _view(entry, _user_names(db, current.tenant.organization_id, [entry]))

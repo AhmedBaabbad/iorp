@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryButton} from "@/components/RecordHistoryButton";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { Dialog } from "@/components/ui/Dialog";
@@ -69,7 +70,7 @@ export function NcrReportDetail({ ncrReportId }: { ncrReportId: string }) {
     catch (e) { setError(ncrErrorMessage(e, errors)); } finally { setBusy(null); }
   }
 
-  const back = <Link href="/non-conformance-reports" className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href="/non-conformance-reports">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const open = !["closed", "cancelled"].includes(x.status);

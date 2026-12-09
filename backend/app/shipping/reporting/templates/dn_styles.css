@@ -49,3 +49,11 @@
 .dn-sign small{display:block;color:var(--muted)}
 .dn-sign i{display:block;border-bottom:1px dotted var(--muted);height:30px}
 .dn-sign-hint{margin:4px 0 0;text-align:center;color:var(--muted);font-size:7.6pt}
+.manifest .dn-columns{align-items:start}
+.manifest .dn-sign{break-inside:avoid}
+.manifest .dn-sign h3,.manifest .dn-sign p{margin:5px 0}
+.manifest .dn-items thead{display:table-header-group}
+.manifest .manifest-receiver{width:25%;vertical-align:middle}
+.manifest-sign-line{min-height:16pt;border-bottom:1px dotted var(--muted);margin-bottom:5pt}
+.manifest-totals th[scope="row"]{width:50%;background:var(--soft);color:var(--text);white-space:normal}
+.manifest-totals th,.manifest-totals td{border-bottom:1px solid var(--line)}

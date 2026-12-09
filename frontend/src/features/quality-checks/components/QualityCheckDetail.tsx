@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -69,7 +70,7 @@ export function QualityCheckDetail({ qualityCheckId }: { qualityCheckId: string 
     finally { setBusy(false); }
   }
 
-  const back = <Link href={check?.production_order_id ? `/quality-checks?order=${check.production_order_id}` : "/quality-checks"} className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href={check?.production_order_id ? `/quality-checks?order=${check.production_order_id}` : "/quality-checks"}>{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!check) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const unit = check.unit ?? "";

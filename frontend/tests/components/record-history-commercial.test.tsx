@@ -7,7 +7,7 @@ import {Tabs} from "@/components/ui/Tabs";
 const api=vi.hoisted(()=>({history:vi.fn()}));
 vi.mock("@/hooks/useFormatter",()=>({useFormatter:()=>({dateTime:(v:string)=>`DT(${v})`,date:(v:string)=>`D(${v})`})}));
 vi.mock("@/lib/api-client",async original=>({...await original<object>(),apiClient:api.history}));
-vi.mock("@/features/masterdata",()=>({useProducts:()=>[{key:"pp_strap",properties:[{key:"width_mm",name_ar:"العرض",name_en:"Width",kind:"number"}]}]}));
+vi.mock("@/features/masterdata",()=>({useListName:()=>(key?:string|null)=>key??"—",useProducts:()=>[{key:"pp_strap",properties:[{key:"width_mm",name_ar:"العرض",name_en:"Width",kind:"number"}]}]}));
 type Messages=Awaited<ReturnType<typeof loadMessages>>;
 let en:Messages,ar:Messages;
 beforeAll(async()=>{en=await loadMessages("en");ar=await loadMessages("ar");});

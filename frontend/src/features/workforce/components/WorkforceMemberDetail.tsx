@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 
 import Link from "next/link";
@@ -373,9 +374,7 @@ export function WorkforceMemberDetail() {
                 {common("actions.delete")}
               </button>
             ) : null}
-            <Link href="/workforce" style={sharedStyles.secondaryButton}>
-              {t("backToList")}
-            </Link>
+            <BackLink href="/workforce">{t("backToList")}</BackLink>
           </div>
         }
       >

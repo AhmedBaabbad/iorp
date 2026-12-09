@@ -1,7 +1,7 @@
 "use client";
 import {UserNamesDialog} from "./UserNamesDialog";
+import { BackLink } from "@/components/ui/RecordLayout";
 
-import Link from "next/link";
 import { UserPresence } from "./UserPresence";
 import { UserOffboarding } from "./UserOffboarding";
 import { PermanentUserDelete } from "./PermanentUserDelete";
@@ -229,7 +229,7 @@ export function AdminUserDetail() {
               </section> : null}
             </aside>
           </div>
-          <Link href="/admin/users" className={css.back}>← {t("backToList")}</Link>
+          <BackLink href="/admin/users">{t("backToList")}</BackLink>
         </div>
       )}
     </PageFrame>

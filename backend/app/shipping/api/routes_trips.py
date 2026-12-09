@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
 from app.core.pagination import PageParams, page_of, page_params, paginate
+from app.core.interfaces.customer_delivery import localized_customer_names, matching_customer_ids
 from app.core.reporting.routes import generate_response
 from app.core.units import to_kilograms
 from app.dependencies import get_current_tenant, get_current_user, get_db, permission_check, require_permission
@@ -15,7 +16,7 @@ from app.shipping.api.routes_shipments import attempt
 from app.shipping.api.schemas import FulfilmentOverridesInput, ReasonInput, TripTransportInput, _Input
 from app.shipping.application.trip_service import TripService
 from app.shipping.domain import permissions as P, rules
-from app.shipping.infrastructure.models import Shipment, Trip
+from app.shipping.infrastructure.models import Shipment, Trip, TripStop
 from sqlalchemy import select
 
 
@@ -78,19 +79,28 @@ def list_trips(status: TripStatus | None = None, date_from: date | None = None, 
         query = query.where(Trip.trip_date <= date_to)
     if search.strip():
         text = search.strip()
+        customer_ids = matching_customer_ids(s.db, s.org, text)
+        stops = select(TripStop.trip_id).where(
+            TripStop.organization_id == s.org,
+            TripStop.customer_name.icontains(text, autoescape=True) | TripStop.customer_id.in_(customer_ids),
+        )
         query = query.where(Trip.trip_no.icontains(text, autoescape=True) | Trip.driver_name.icontains(text, autoescape=True)
-                            | Trip.vehicle_plate.icontains(text, autoescape=True) | Trip.carrier_name.icontains(text, autoescape=True))
+                            | Trip.vehicle_plate.icontains(text, autoescape=True) | Trip.carrier_name.icontains(text, autoescape=True)
+                            | Trip.id.in_(stops))
     rows, total = paginate(s.db, query.order_by(Trip.trip_date.desc(), Trip.id.desc()), page)
     return page_of([s.view(trip) for trip in rows], total, page)
 
 
 @router.get("/available-notes", dependencies=[Depends(require_permission(P.TRIPS_MANAGE))])
 def available_notes(search: str = Query(default="", max_length=60), s=Depends(service)):
-    rows = s.db.scalars(select(Shipment).where(
+    customer_ids = matching_customer_ids(s.db, s.org, search)
+    rows = list(s.db.scalars(select(Shipment).where(
         Shipment.organization_id == s.org, Shipment.status == rules.READY, Shipment.trip_id.is_(None),
-        Shipment.shipment_no.icontains(search, autoescape=True) | Shipment.customer_name.icontains(search, autoescape=True),
-    ).order_by(Shipment.shipment_date, Shipment.shipment_no).limit(50))
-    return [dict(id=note.id, number=note.shipment_no, customer_name=note.customer_name) for note in rows]
+        Shipment.shipment_no.icontains(search, autoescape=True) | Shipment.customer_name.icontains(search, autoescape=True)
+        | Shipment.customer_id.in_(customer_ids),
+    ).order_by(Shipment.shipment_date, Shipment.shipment_no).limit(50)))
+    names = localized_customer_names(s.db, s.org, (note.customer_id for note in rows))
+    return [dict(id=note.id, number=note.shipment_no, customer_name=names.get(note.customer_id, note.customer_name)) for note in rows]
 
 
 @router.post("", status_code=201, dependencies=[Depends(require_permission(P.TRIPS_MANAGE))])

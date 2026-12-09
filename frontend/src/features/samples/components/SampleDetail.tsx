@@ -1,5 +1,7 @@
 "use client";
 import { customerDisplayName } from "@/lib/customer-name";
+import { localName } from "@/lib/local-name";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { SamplePropertyValues } from "./SampleProperties";
@@ -122,9 +124,7 @@ export function SampleDetail({ sampleId }: SampleDetailProps) {
       title={sample?.sample_code ?? t("detailTitle")}
       subtitle={t("detailSubtitle")}
       action={
-        <Link href="/samples" style={sharedStyles.secondaryButton}>
-          {t("backToList")}
-        </Link>
+        <BackLink href="/samples">{t("backToList")}</BackLink>
       }
     >
       {isLoading ? (
@@ -205,7 +205,7 @@ function SampleItemsTable({ sample }: { sample: SampleData }) {
         </span>
       </div>
       <p style={styles.detailValue}>
-        {item.product_definition ? (locale === "ar" ? item.product_definition.name_ar : item.product_definition.name_en) : item.product_type}
+        {item.product_definition ? localName(item.product_definition, locale) : item.product_type}
         {sample.is_sample_requested && item.quantity ? <> — {fmt.quantity(item.quantity, item.unit)}</> : null}
         {item.revises_item_id ? <> — {t("items.revisesLine", { line: lines.get(item.revises_item_id) ?? "—" })}</> : null}
       </p>

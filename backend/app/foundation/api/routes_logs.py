@@ -49,9 +49,11 @@ def _security_views(db, organization_id, rows) -> list[dict]:
 
 
 def _activity_views(db, organization_id, rows) -> list[dict]:
+    from app.foundation.application.entity_names import entity_name, live_entity_names
     names = _names(db, organization_id, [r.actor_id for r in rows])
+    targets = live_entity_names(db, organization_id, rows)
     return [dict(id=r.id, created_at=r.created_at, action=r.action, entity_type=r.entity_type, entity_id=r.entity_id,
-                 entity_name=r.entity_name, actor_id=r.actor_id, actor_name=names.get(r.actor_id, r.actor_name), details=r.details)
+                 entity_name=entity_name(r, targets), actor_id=r.actor_id, actor_name=names.get(r.actor_id, r.actor_name), details=r.details)
             for r in rows]
 
 

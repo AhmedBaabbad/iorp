@@ -15,6 +15,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.interfaces import notifications as N
+from app.commercial.infrastructure.models import Customer
 from app.core.security import hash_password
 from app.core.tenancy import TenantContext
 from app.foundation.domain.enums import UserStatus
@@ -92,6 +93,24 @@ def test_a_role_given_tells_its_holder_who_gave_it_and_nobody_else(o):
     assert o.client.post(f"{API}/{note['id']}/read", headers=o.login(o.admin)).status_code == 404
     assert o.client.post(f"{API}/{note['id']}/read", headers=o.login(planner)).json()["read"] is True
     assert o.summary(planner)["unread"] == 0
+
+
+def test_inbox_localizes_notice_actor_and_shipping_customer_by_id(o):
+    reader = o.user("Notice reader")
+    customer = Customer(organization_id=o.org.id, customer_code="NOTICE", name="العميل",
+                        name_ar="العميل", name_en="Live customer")
+    o.db.add(customer)
+    o.db.flush()
+    notice = N.Notice("shipping.return.awaiting_approval", N.WORK,
+                      {"number": "RT-1", "customer": "Old customer", "customer_id": customer.id},
+                      "/shipment-returns/example", resource_type="shipment_return", resource_id=uuid4())
+    N.notify(o.db, o.org.id, N.Audience.to(reader.id), notice, o.admin.id)
+    o.admin.full_name_en = "Live actor"
+    o.db.commit()
+    headers = {**o.login(reader), "X-IORP-Language": "en"}
+    item = o.client.get(f"{API}/summary", headers=headers).json()["latest"][0]
+    assert item["actor_name"] == "Live actor"
+    assert item["params"] == {"number": "RT-1", "customer": "Live customer"}
 
 
 def test_several_permission_changes_make_one_unread_notice_for_the_role_members(o):

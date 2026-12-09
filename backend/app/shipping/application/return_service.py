@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.pagination import newest_first, paginate
+from app.core.interfaces.customer_delivery import localized_customer_names, matching_customer_ids
 from app.core.interfaces import approvals
 from app.core.units import to_kilograms
 from app.core.utils import utc_now
@@ -87,8 +88,10 @@ class ReturnService:
             query = query.where(ShipmentReturn.requested_at < date_to)
         if search:
             notes = select(Shipment.id).where(Shipment.organization_id == self.org, Shipment.shipment_no.icontains(search, autoescape=True))
+            customers = matching_customer_ids(self.db, self.org, search)
             query = query.where(ShipmentReturn.return_no.icontains(search, autoescape=True) | ShipmentReturn.customer_name.icontains(search, autoescape=True)
-                                | ShipmentReturn.customer_reference.icontains(search, autoescape=True) | ShipmentReturn.shipment_id.in_(notes))
+                                | ShipmentReturn.customer_reference.icontains(search, autoescape=True) | ShipmentReturn.shipment_id.in_(notes)
+                                | ShipmentReturn.customer_id.in_(customers))
         query = query.order_by(*newest_first(ShipmentReturn, ShipmentReturn.requested_at, page.sort if page is not None else "newest"))
         if page is not None:
             return paginate(self.db, query, page)
@@ -97,6 +100,7 @@ class ReturnService:
     def views(self, found, can, detail=False) -> list[dict]:
         shipments = {s.id: s for s in self.db.scalars(select(Shipment).where(Shipment.id.in_({r.shipment_id for r in found})))} if found else {}
         names = user_names(self.db, self.org, [u for r in found for u in (r.created_by_user_id, r.decided_by_user_id, r.received_by_user_id)])
+        customer_names = localized_customer_names(self.db, self.org, (r.customer_id for r in found))
         quality = QualityReads(self.db, self.org).of([r.id for r in found if r.status == R.RECEIVED and r.quality_required])
         out = []
         for r in found:
@@ -106,7 +110,8 @@ class ReturnService:
             quantities: dict = {}
             for line in r.lines:
                 quantities[line.unit] = quantities.get(line.unit, ZERO) + line.quantity
-            view = dict(shipment_no=shipment.shipment_no, delivery_method=rules.effective_method(shipment), delivered_at=shipment.delivered_at,
+            view = dict(customer_name=customer_names.get(r.customer_id, r.customer_name),
+                        shipment_no=shipment.shipment_no, delivery_method=rules.effective_method(shipment), delivered_at=shipment.delivered_at,
                         created_by_name=names.get(r.created_by_user_id), decided_by_name=names.get(r.decided_by_user_id),
                         received_by_name=names.get(r.received_by_user_id),
                         quantities=[dict(unit=u, quantity=q) for u, q in quantities.items()],

@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
+import { useFloatingLayer } from "./floating-layer";
 import css from "./records.module.css";
 
 export type ComboOption = { id: string; name: string; detail?: string; disabled?: boolean };
@@ -26,44 +27,7 @@ export function Combobox<T extends ComboOption>({ label, value, options, onChang
     document.addEventListener("pointerdown", close); return () => document.removeEventListener("pointerdown", close);
   }, []);
   useEffect(()=>{input.current?.setCustomValidity(required&&!hasValue?t("searchChoose"):"");},[required,hasValue,t]);
-  useLayoutEffect(() => {
-    const anchor = control.current, popup = list.current;
-    if (!open || !anchor || !popup) return;
-    const viewport = window.visualViewport;
-    const position = () => {
-      const rect = anchor.getBoundingClientRect();
-      const top = viewport?.offsetTop ?? 0;
-      const bottom = top + (viewport?.height ?? window.innerHeight);
-      const gap = 4, margin = 8, preferredHeight = 300;
-      const below = bottom - margin - rect.bottom - gap;
-      const above = rect.top - gap - top - margin;
-      const opensAbove = below < Math.min(preferredHeight, popup.scrollHeight + 2) && above > below;
-      const maxHeight = Math.max(0, Math.min(preferredHeight, opensAbove ? above : below));
-      Object.assign(popup.style, {
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
-        maxHeight: `${maxHeight}px`,
-        top: `${opensAbove ? rect.top - gap - Math.min(maxHeight, popup.scrollHeight + 2) : rect.bottom + gap}px`,
-      });
-    };
-    popup.showPopover?.();
-    position();
-    window.addEventListener("scroll", position, true);
-    window.addEventListener("resize", position);
-    viewport?.addEventListener("resize", position);
-    viewport?.addEventListener("scroll", position);
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(position);
-    observer?.observe(anchor);
-    observer?.observe(popup);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("scroll", position, true);
-      window.removeEventListener("resize", position);
-      viewport?.removeEventListener("resize", position);
-      viewport?.removeEventListener("scroll", position);
-      popup.hidePopover?.();
-    };
-  }, [open]);
+  useFloatingLayer(open, control, list, true);
   useLayoutEffect(() => {
     const popup = list.current;
     const active = index < 0 ? undefined : popup?.children[index];

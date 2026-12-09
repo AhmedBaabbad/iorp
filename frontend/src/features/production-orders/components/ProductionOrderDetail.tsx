@@ -1,5 +1,6 @@
 "use client";
 import { SpecList } from "@/features/commercial-orders/components/sales-lifecycle";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { OrderAllocations } from "./OrderAllocations";
@@ -163,9 +164,7 @@ export function ProductionOrderDetail() {
       title={order?.production_order_number ?? t("detailTitle")}
       subtitle={order ? productName(order.product_type) : t("detailSubtitle")}
       action={
-        <Link href="/production-orders" style={sharedStyles.secondaryButton}>
-          {t("backToList")}
-        </Link>
+        <BackLink href="/production-orders">{t("backToList")}</BackLink>
       }
     >
       {created && <p role="status">{allocationText("success")}</p>}

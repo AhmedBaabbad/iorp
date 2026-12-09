@@ -2,6 +2,7 @@
 
 Every value is worded in the report's language (complaint_wording), people are named, and times are the organization's.
 """
+from app.commercial.domain.customer_names import document_customer_name
 from datetime import date, timezone
 from uuid import UUID
 from pydantic import Field, model_validator
@@ -53,8 +54,8 @@ def build(db, tenant, params, selected):
     ar = lang == 'ar'
     sections = []
     if 'register' in selected:
-        names = dict(db.execute(select(Customer.id, Customer.name).where(Customer.organization_id == tenant.organization_id,
-                                                                       Customer.id.in_({r.customer_id for r in rows}))).all()) if rows else {}
+        names = {c.id: document_customer_name(c, lang) for c in db.scalars(select(Customer).where(
+            Customer.organization_id == tenant.organization_id, Customer.id.in_({r.customer_id for r in rows})))} if rows else {}
         sections.append(TableSection(key='register', title='سجل الشكاوى' if ar else 'Complaint register',
             columns=['الرقم', 'العميل', 'الموضوع', 'الحالة', 'موعد الحل'] if ar else ['Number', 'Customer', 'Subject', 'Status', 'Resolution due'],
             rows=[[r.number, names.get(r.customer_id, ''), r.title, word(r.status, lang), _day(r.due_date)] for r in rows]))

@@ -19,6 +19,9 @@ from sqlalchemy.orm import Session
 from app.core.dashboard import (
     Attention, Card, Dashboard, Period, RankItem, Ranking, Series, Window, as_day, breakdown, card, count_by_day, points, rate, window,
 )
+from app.core.interfaces.customer_delivery import localized_customer_names
+from app.core.interfaces.reference_lists import names as list_names
+from app.core.request_language import current_lang
 from app.shipping.domain import permissions as S
 from app.shipping.domain import returns as R
 from app.shipping.domain import rules
@@ -52,6 +55,8 @@ class ShippingDashboard:
                                       Shipment.customer_name, Shipment.customer_id, Shipment.delivery_city)
                                .where(Shipment.organization_id == self.org,
                                       (Shipment.dispatched_at >= since) | (Shipment.delivered_at >= since) | (Shipment.failed_at >= since))).all()
+        customer_names = localized_customer_names(self.db, self.org, (row.customer_id for row in rows))
+        city_names = list_names(self.db, self.org, "city", (row.delivery_city for row in rows), current_lang())
         dispatched, weight, delivered, failed = defaultdict(int), defaultdict(lambda: ZERO), defaultdict(int), defaultdict(int)
         by_customer, by_city = defaultdict(lambda: ZERO), defaultdict(int)
         settled_ok, settled_all = defaultdict(int), defaultdict(int)
@@ -61,7 +66,7 @@ class ShippingDashboard:
                 dispatched[day] += 1
                 weight[day] += Decimal(gate or 0)
                 if w.start <= day < w.end:
-                    by_customer[(customer, customer_id)] += Decimal(gate or 0)
+                    by_customer[(customer_names.get(customer_id, customer), customer_id)] += Decimal(gate or 0)
                     by_city[city or "—"] += 1
             if delivered_at and status in RECEIVED:
                 delivered[as_day(delivered_at)] += 1
@@ -83,7 +88,7 @@ class ShippingDashboard:
         board.cards.append(card("failed", w, failed, good_when="down", href="/shipments"))
         board.series.append(Series(key="dispatched", points=points(w, dispatched)))
         board.series.append(Series(key="delivered", points=points(w, delivered)))
-        board.breakdowns.append(breakdown("deliveries_by_city", list(by_city.items()), limit=8))
+        board.breakdowns.append(breakdown("deliveries_by_city", list(by_city.items()), labels=city_names, limit=8))
         top = sorted(by_customer.items(), key=lambda kv: kv[1], reverse=True)[:6]
         board.rankings.append(Ranking(key="top_customers", unit="kg", items=[
             RankItem(label=name, value=v, href=f"/customers/{customer_id}" if customer_id else None) for (name, customer_id), v in top]))
@@ -95,12 +100,13 @@ class ShippingDashboard:
         board.cards.append(Card(key="in_transit", style="count", value=Decimal(statuses.get(rules.DISPATCHED, 0)), href="/shipments"))
         board.breakdowns.append(breakdown("open_by_status", [(s, statuses.get(s, 0)) for s in (rules.DRAFT, rules.READY, rules.DISPATCHED,
                                                                                                rules.NOT_DELIVERED)], style="funnel"))
-        waiting = self.db.execute(select(Shipment.id, Shipment.shipment_no, Shipment.customer_name, Shipment.status, Shipment.shipment_date,
+        waiting = self.db.execute(select(Shipment.id, Shipment.shipment_no, Shipment.customer_name, Shipment.customer_id, Shipment.status, Shipment.shipment_date,
                                          Shipment.dispatched_at)
                                   .where(Shipment.organization_id == self.org,
                                          Shipment.status.in_((rules.READY, rules.DISPATCHED, rules.NOT_DELIVERED)))
                                   .order_by(Shipment.shipment_date)).all()
-        for shipment_id, number, customer, status, planned, dispatched_at in waiting:
+        customer_names = localized_customer_names(self.db, self.org, (row.customer_id for row in waiting))
+        for shipment_id, number, customer, customer_id, status, planned, dispatched_at in waiting:
             if status == rules.NOT_DELIVERED:
                 kind, severity = "failed_delivery", "danger"
             elif status == rules.READY and planned <= w.today:
@@ -109,7 +115,7 @@ class ShippingDashboard:
                 kind, severity = "long_in_transit", "warning"
             else:
                 continue
-            board.attention.append(Attention(kind=kind, id=str(shipment_id), label=number, detail=customer, date=planned,
+            board.attention.append(Attention(kind=kind, id=str(shipment_id), label=number, detail=customer_names.get(customer_id, customer), date=planned,
                                              href=f"/shipments/{shipment_id}", severity=severity))
 
     def _returns(self, w: Window, board: Dashboard) -> None:
@@ -122,11 +128,12 @@ class ShippingDashboard:
             if w.start <= as_day(at) < w.end:
                 by_reason[reason] += 1
         board.breakdowns.append(breakdown("returns_by_reason", list(by_reason.items()), style="donut"))
-        waiting = self.db.execute(select(ShipmentReturn.id, ShipmentReturn.return_no, ShipmentReturn.customer_name, ShipmentReturn.status,
+        waiting = self.db.execute(select(ShipmentReturn.id, ShipmentReturn.return_no, ShipmentReturn.customer_name, ShipmentReturn.customer_id, ShipmentReturn.status,
                                          ShipmentReturn.requested_at)
                                   .where(ShipmentReturn.organization_id == self.org, ShipmentReturn.status.in_((R.REQUESTED, R.APPROVED)))
                                   .order_by(ShipmentReturn.requested_at)).all()
-        for return_id, number, customer, status, at in waiting:
+        customer_names = localized_customer_names(self.db, self.org, (row.customer_id for row in waiting))
+        for return_id, number, customer, customer_id, status, at in waiting:
             board.attention.append(Attention(kind="return_to_decide" if status == R.REQUESTED else "return_to_receive", id=str(return_id),
-                                             label=number, detail=customer, date=as_day(at), href=f"/shipment-returns/{return_id}",
+                                             label=number, detail=customer_names.get(customer_id, customer), date=as_day(at), href=f"/shipment-returns/{return_id}",
                                              severity="warning" if status == R.REQUESTED else "info"))

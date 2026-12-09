@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.interfaces import audit_trail
+from app.core.interfaces.customer_delivery import localized_customer_names
 from app.core.interfaces.transport_directory import apply_transport
 from app.core.utils import utc_now
 from app.shipping.domain import rules
@@ -276,7 +277,7 @@ class TripService:
             customers[stop.trip_id].add(customer_key(stop))
         return len(customers), sum(len(keys) > 1 for keys in customers.values())
 
-    def view(self, trip, *, detail=False):
+    def view(self, trip, *, detail=False, lang=None):
         stops = self.stops(trip)
         members = self.members(trip)
         count = len({customer_key(stop) for stop in stops})
@@ -288,6 +289,7 @@ class TripService:
                       **{key: getattr(trip, key) for key in TRANSPORT_FIELDS})
         if not detail:
             return result
+        customer_names = localized_customer_names(self.db, self.org, (stop.customer_id for stop in stops), lang)
         grouped = defaultdict(list)
         for member, note in members:
             totals = rules.totals(note.lines)
@@ -310,7 +312,7 @@ class TripService:
         check = rules.weight_check(gross, None, trip.gate_weight_kg,
                                    settings(self.db, self.org).weight_tolerance_pct) if trip.gate_weight_kg is not None else None
         result.update(
-            stops=[dict(id=stop.id, sequence=position, customer_name=stop.customer_name, notes=grouped[stop.id])
+            stops=[dict(id=stop.id, sequence=position, customer_name=customer_names.get(stop.customer_id, stop.customer_name), notes=grouped[stop.id])
                    for position, stop in enumerate(stops, 1)],
             quantities={unit: str(value) for unit, value in totals["quantities"].items()},
             net_weight=str(totals["weight_kg"]) if totals["weight_kg"] is not None else None,

@@ -17,7 +17,9 @@ describe.each(["ar", "en"] as const)("quantity formatting (%s)", locale => {
     expect(formatQuantity("100.000", "kg", locale)).toBe(locale === "ar" ? "100 كجم" : "100 kg");
   });
 
-  it("leaves integer number formatting unchanged", () => {
-    expect(formatNumber(2.5, locale)).toBe("3");
+  it("shows numbers as entered: whole stays whole, an entered decimal is never rounded away", () => {
+    expect(formatNumber(5, locale)).toBe("5");
+    expect(formatNumber("50.000", locale)).toBe("50");
+    expect(formatNumber(2.5, locale)).toBe("2.5");
   });
 });

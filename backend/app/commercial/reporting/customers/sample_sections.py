@@ -1,3 +1,4 @@
+from app.commercial.domain.customer_names import document_customer_name
 from app.core.interfaces.specification_columns import specification_columns
 from app.core.specifications import format_spec_value
 """Read-only commercial sample sections, bounded by the report's authorized customer set."""
@@ -40,7 +41,7 @@ def build_sample_sections(db, tenant, params, selected, customers, tz):
         if isinstance(v, list): return '\n'.join(readable(x) for x in v)
         return str(v)
 
-    names = {c.id: c.name for c in customers}
+    names = {c.id: document_customer_name(c, params.lang) for c in customers}
     query = select(Sample).join(Customer, Sample.customer_id == Customer.id).where(
         Customer.organization_id == tenant.organization_id, Sample.customer_id.in_(names))
     if params.date_from:

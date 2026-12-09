@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 /**
  * Announcements (PROJECT-NOTIFY-001): a message written by a holder of notifications:announcements:send to named users,
@@ -123,7 +124,7 @@ export function AnnouncementForm() {
 
   const label = (key: string) => <span style={sharedStyles.label}>{t(`fields.${key}`)}</span>;
   return <PageFrame title={t("new")} subtitle={t("newSubtitle")}
-    action={<Link href="/admin/announcements" style={sharedStyles.secondaryButton}>{t("backToList")}</Link>}>
+    action={<BackLink href="/admin/announcements">{t("backToList")}</BackLink>}>
     {error && <div role="alert" style={sharedStyles.error}>{error}</div>}
     <section style={CARD}><form onSubmit={send} style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
       <label style={{ ...sharedStyles.field, gridColumn: "1 / -1" }}>{label("title")}
@@ -186,7 +187,7 @@ export function AnnouncementDetail({ id }: { id: string }) {
   return <PageFrame title={data?.title ?? t("title")} subtitle={data ? t("author", { name: data.author_name, date: fmt.dateTime(data.created_at) }) : undefined}
     action={<div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {data?.can_withdraw && <button type="button" style={sharedStyles.secondaryButton} onClick={() => void withdraw()}>{t("withdraw")}</button>}
-      <Link href="/admin/announcements" style={sharedStyles.secondaryButton}>{t("backToList")}</Link></div>}>
+      <BackLink href="/admin/announcements">{t("backToList")}</BackLink></div>}>
     {error && <div role="alert" style={sharedStyles.error}>{error}</div>}
     {!data ? !error && <p>{t("loading")}</p> : <div style={{ display: "grid", gap: 16 }}>
       <section style={CARD}>

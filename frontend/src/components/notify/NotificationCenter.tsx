@@ -5,11 +5,13 @@
  * requiring acknowledgement in front of its reader until they confirm.
  */
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useNotify } from "@/components/notify/Notifications";
+import { useFloatingLayer } from "@/components/ui/floating-layer";
 import { IconBell, IconClipboardCheck, IconDelegation, IconInbox, IconLock, IconMegaphone, IconShield } from "@/components/layout/nav-icons";
 import { useFormatter } from "@/hooks/useFormatter";
 import {
@@ -81,6 +83,11 @@ type Tab = "all" | "unread" | "important";
 
 /** The bell at the top of every page: the unread count, and the latest notifications in a panel. */
 export function NotificationBell() {
+  const pathname = usePathname();
+  return <PathNotificationBell key={pathname} />;
+}
+
+function PathNotificationBell() {
   const t = useTranslations("notifications");
   const notify = useNotify();
   const summary = useNotificationSummary();
@@ -88,7 +95,9 @@ export function NotificationBell() {
   const [tab, setTab] = useState<Tab>("all");
   const [ring, setRing] = useState(false);
   const last = useRef(summary.unread);
-  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFloatingLayer(open, trigger, panel, false, 640);
   const close = useCallback(() => setOpen(false), []);
   const openItem = useOpenNotification(close);
 
@@ -98,23 +107,26 @@ export function NotificationBell() {
   }, [summary.unread]);
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    const away = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") { close(); trigger.current?.focus(); }
+      } else if (!trigger.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node)) close();
     };
-    document.addEventListener("mousedown", away);
+    document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", away);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", away); };
-  }, [open]);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
+  }, [close, open]);
 
   const shown = summary.latest.filter((n) => tab === "all" || (tab === "unread" ? !n.read && !n.settled : n.severity !== "info"));
   const count = summary.unread > 99 ? "99+" : String(summary.unread);
-  return <div className={css.wrap} ref={box}>
-    <button type="button" className={`${css.bell} ${open ? css.bellActive : ""}`} aria-haspopup="dialog" aria-expanded={open}
+  return <div className={css.wrap}>
+    <button ref={trigger} type="button" className={`${css.bell} ${open ? css.bellActive : ""}`} aria-haspopup="dialog" aria-expanded={open}
       aria-label={`${t("bell")} — ${t("unreadCount", { count: summary.unread })}`} onClick={() => setOpen((v) => !v)}>
       <span className={ring ? css.ring : undefined} style={{ display: "inline-grid" }}><IconBell size={21} /></span>
       {summary.unread > 0 && <span className={css.count} aria-hidden="true">{count}</span>}
     </button>
-    {open && <div className={css.panel} role="dialog" aria-label={t("title")}>
+    {open && createPortal(<div ref={panel} className={css.panel} role="dialog" aria-label={t("title")}>
       <div className={css.panelHead}>
         <div>
           <h2 className={css.panelTitle}>{t("title")}</h2>
@@ -123,7 +135,16 @@ export function NotificationBell() {
         <button type="button" className={css.linkButton} disabled={summary.unread === 0}
           onClick={() => void markAllRead().then(() => notify.done("readAll")).catch(() => {})}>{t("markAllRead")}</button>
       </div>
-      <div className={css.tabs} role="tablist">
+      <div className={css.tabs} role="tablist" onKeyDown={event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        const tabs = ["all", "unread", "important"] as const;
+        const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+        const step = (event.key === "ArrowRight") !== rtl ? 1 : -1;
+        const next = (tabs.indexOf(tab) + tabs.length + step) % tabs.length;
+        event.preventDefault();
+        setTab(tabs[next]);
+        event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+      }}>
         {(["all", "unread", "important"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k}
           className={`${css.tab} ${tab === k ? css.tabOn : ""}`} onClick={() => setTab(k)}>{t(`filters.${k}`)}</button>)}
       </div>
@@ -133,7 +154,7 @@ export function NotificationBell() {
           : shown.map((n) => <NotificationRow key={n.id} item={n} onOpen={(item) => void openItem(item)} />)}
       </div>
       <Link href="/notifications" className={css.panelFoot} onClick={close}>{t("viewAll")}</Link>
-    </div>}
+    </div>, document.body)}
   </div>;
 }
 

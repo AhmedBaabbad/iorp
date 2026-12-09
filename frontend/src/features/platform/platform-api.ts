@@ -27,6 +27,7 @@ import type {
 export type PlatformAuditEvent = {
   id: string; occurred_at: string; event_type: string; category: string; outcome: string; severity: string;
   actor_type: string; actor_id: string | null; actor_email_snapshot: string | null; actor_name_snapshot: string | null;
+  actor_display_name?: string | null;
   target_type: string | null; target_id: string | null; target_display_snapshot: string | null;
   organization_id: string | null; request_id: string | null; correlation_id: string | null;
   ip_address: string | null; user_agent: string | null; reason: string | null;

@@ -1,6 +1,6 @@
 {
   "listTitle": "Shipments",
-  "subtitle": "Delivery notes: from preparing a shipment to its receipt by the customer.",
+  "subtitle": "Shipments: from preparing a shipment to its receipt by the customer.",
   "newButton": "New shipment",
   "filtersAria": "Shipment filters",
   "filters": {
@@ -13,7 +13,7 @@
     "clear": "Clear filters"
   },
   "empty": "No shipments",
-  "emptyHint": "Create a shipment to issue a delivery note.",
+  "emptyHint": "Create a shipment to start preparing it for dispatch.",
   "methodHints": {
     "factory_delivery": "The factory's driver delivers: the driver's name, the vehicle plate and the destination are needed before it is ready.",
     "pickup": "The customer collects at the factory: the collector's name, vehicle plate and destination city are needed; receipt is recorded at the gate.",
@@ -22,7 +22,7 @@
   "fields": {
     "status": "Status",
     "method": "Delivery method",
-    "number": "Note no.",
+    "number": "Shipment no.",
     "date": "Shipment date",
     "customer": "Customer",
     "transport": "Transport",
@@ -57,7 +57,7 @@
   },
   "settings": {
     "title": "Numbering, returns and weights",
-    "prefix": "Delivery note prefix",
+    "prefix": "Shipment prefix",
     "save": "Save",
     "saved": "Saved.",
     "example": "Example: {number} · {returnNumber}",
@@ -67,7 +67,7 @@
   },
   "createTitle": "New shipment",
   "editTitle": "Edit shipment",
-  "formSubtitle": "Saved as a draft with its note number; printed for loading once ready.",
+  "formSubtitle": "Saved as a draft with its shipment number; printed for loading once ready.",
   "back": "Back",
   "lockedHint": "Only a draft can be edited; return the shipment to draft first.",
   "sections": {
@@ -93,7 +93,7 @@
   "recipientPlaceholder": "If different from the customer",
   "notifyHint": "Used later to send shipment notifications (WhatsApp, SMS or email). Nothing is sent now.",
   "platePlaceholder": "e.g. ABC 1234",
-  "transportHint": "Printed on the delivery note with the driver's signature box.",
+  "transportHint": "Printed on the shipment with the driver's signature box.",
   "lineNo": "Line {no}",
   "removeLine": "Remove",
   "addLine": "Add item",
@@ -128,15 +128,15 @@
   "save": "Save",
   "create": "Save draft",
   "cancel": "Cancel",
-  "backToList": "Back to shipments",
+  "backToList": "Back to shipments list",
   "detailTitle": "Shipment",
   "notFound": "Shipment not found",
   "missingHint": "To make it ready, complete: {fields}",
   "cancelledHint": "Cancelled shipment: {reason}",
   "preparing": "Preparing…",
   "download": {
-    "ar": "Delivery note PDF (Arabic)",
-    "en": "Delivery note PDF (English)"
+    "ar": "Shipment PDF (Arabic)",
+    "en": "Shipment PDF (English)"
   },
   "actions": {
     "edit": "Edit",
@@ -172,8 +172,8 @@
     "return_rejected": "Return rejected {number}",
     "return_received": "Return received at the factory {number}",
     "return_cancelled": "Return cancelled {number}",
-    "trip_added": "Note added to trip",
-    "trip_removed": "Note removed from trip",
+    "trip_added": "Shipment added to trip",
+    "trip_removed": "Shipment removed from trip",
     "trip_departed": "Left the factory with the trip",
     "fulfilment_override": "Fulfilment override",
     "quick_order": "Quick sales order created"
@@ -187,7 +187,7 @@
   "deliverDialog": {
     "title": "Confirm delivery",
     "pickupTitle": "Confirm collection",
-    "text": "Enter who received the goods; it is printed on the delivery note. If part was refused, lower its quantity.",
+    "text": "Enter who received the goods; it is printed on the shipment. If part was refused, lower its quantity.",
     "confirm": "Confirm",
     "lines": "Received of each item",
     "of": "of {quantity}",
@@ -198,7 +198,7 @@
   },
   "cancelDialog": {
     "title": "Cancel the shipment",
-    "text": "Cancelling is final and is printed on the note. Give the reason."
+    "text": "Cancelling is final and is printed on the shipment. Give the reason."
   },
   "errors": {
     "UNIT_NET_WEIGHT_REQUIRED": "Enter the net weight per unit for each item.",
@@ -222,14 +222,14 @@
     "QUANTITY_REQUIRED": "Item {line} needs a quantity above zero.",
     "UNIT_UNKNOWN": "Choose the unit from the list.",
     "SHIPMENT_LEFT_BEFORE": "Its goods left once already: its items stay as dispatched. Close it as not delivered instead.",
-    "LINE_NOT_FOUND": "An item was not found on the note. Refresh the page.",
+    "LINE_NOT_FOUND": "An item was not found on the shipment. Refresh the page.",
     "DELIVERED_QUANTITY_INVALID": "Item {line}: the received quantity must be between zero and the shipped quantity.",
-    "PARTIAL_NOT_FOR_PICKUP": "A collection is not received in part: change the note before collection.",
+    "PARTIAL_NOT_FOR_PICKUP": "A collection is not received in part: change the shipment before collection.",
     "NOTHING_DELIVERED": "Nothing was received: record it as not received instead.",
     "REFUSAL_REASON_REQUIRED": "Choose why part was refused.",
     "SHIPMENT_NOT_RETURNED": "The shipment has not been returned.",
     "RETURN_NOT_RECEIVED": "The goods are not back at the factory yet: receive the return first.",
-    "SHIPMENT_NOT_DELIVERED": "A customer return is registered against a delivered note only.",
+    "SHIPMENT_NOT_DELIVERED": "A customer return is registered against a delivered shipment only.",
     "RETURN_NOT_FOUND": "The return was not found.",
     "RETURN_REASON_UNKNOWN": "Choose the reason from the list.",
     "RETURN_NOTE_REQUIRED": "For «Other», write the details.",
@@ -277,17 +277,17 @@
     "QUICK_ORDER_DISABLED": "Quick sales orders are disabled by shipping policy.",
     "QUICK_ORDER_PRECISION": "Enter a quantity with at most two decimal places, for example 1.13, before creating the order.",
     "QUICK_ORDER_INVALID": "The selected lines could not be used to create a sales order.",
-    "NOTE_IN_TRIP": "The delivery note is already assigned to a trip.",
-    "NOTE_NOT_READY": "The delivery note must be ready.",
-    "TRIP_EMPTY": "Add a ready delivery note before departure.",
+    "NOTE_IN_TRIP": "The shipment is already assigned to a trip.",
+    "NOTE_NOT_READY": "The shipment must be ready.",
+    "TRIP_EMPTY": "Add a ready shipment before departure.",
     "TRIP_NOT_PLANNING": "Only a trip in planning can be changed.",
     "TRIP_TRANSPORT_MISSING": "Complete the transport details before departure.",
     "TRIP_NOTES_PENDING": "Record all delivery outcomes before completing the trip.",
     "TRIP_NOT_FOUND": "Trip not found.",
     "TRIP_STOP_ORDER_INVALID": "Provide each stop once in delivery order.",
     "TRIP_NOT_DEPARTED": "The trip must depart first.",
-    "NOTE_ADDRESS_MISSING": "Add an address or map link to the delivery note before departure.",
-    "TRIP_REQUIRED": "Create a trip for this delivery note before departure."
+    "NOTE_ADDRESS_MISSING": "Add an address or map link to the shipment before departure.",
+    "TRIP_REQUIRED": "Create a trip for this shipment before departure."
   },
   "productionOrder": {
     "none": "Not linked",
@@ -296,8 +296,8 @@
     "hint": "Links the item to the batch it was produced in, to trace a complaint back."
   },
   "attemptBadge": "Attempt {n}",
-  "returningHint": "Not received: the goods are coming back under {numbers}. Receive them at the factory, then send the note again or close it.",
-  "backHint": "The goods are back at the factory. Send the note again (same number, next attempt) or close it as not delivered.",
+  "returningHint": "Not received: the goods are coming back under {numbers}. Receive them at the factory, then send the shipment again or close it.",
+  "backHint": "The goods are back at the factory. Send the shipment again (same number, next attempt) or close it as not delivered.",
   "notDeliveredHint": "Not delivered: {reason}",
   "partialHint": "Partly delivered: what was refused came back under {numbers}.",
   "openReturnsHint": "Open returns: {count}",
@@ -309,17 +309,17 @@
     "confirm": "Record"
   },
   "rescheduleDialog": {
-    "title": "Send the note again",
-    "text": "The note keeps its number for attempt {n}. Choose a new trip when it ships again.",
+    "title": "Send the shipment again",
+    "text": "The shipment keeps its number for attempt {n}. Choose a new trip when it ships again.",
     "confirm": "Ready for loading"
   },
   "closeDialog": {
     "title": "Close as not delivered",
-    "text": "The goods stay at the factory and the note is closed. Give the reason."
+    "text": "The goods stay at the factory and the shipment is closed. Give the reason."
   },
   "weightCheck": {
     "gateReference": "Reference: gate weighbridge weight.",
-    "grossReference": "Reference: delivery note gross weight.",
+    "grossReference": "Reference: shipment gross weight.",
     "noReference": "No gate or entered gross weight is available; weight matching is not performed.",
     "title": "Weight check",
     "reference": "Weight that left",
@@ -334,18 +334,18 @@
     "uploading": "Uploading…",
     "remove": "Remove",
     "open": "Open",
-    "hint": "An image or PDF, 10 MB at most: the delivery note signed by the recipient, or photos.",
+    "hint": "An image or PDF, 10 MB at most: the shipment signed by the recipient, or photos.",
     "kind": "File type",
     "removeConfirm": "Remove {name}?"
   },
   "returns": {
     "listTitle": "Returns",
-    "subtitle": "Goods that came back after leaving the factory, each against its delivery note.",
+    "subtitle": "Goods that came back after leaving the factory, each against its shipment.",
     "filtersAria": "Return filters",
     "empty": "No returns",
-    "emptyHint": "Returns open from a delivery note's outcome, or from a customer's return of delivered goods.",
+    "emptyHint": "Returns open from a shipment's outcome, or from a customer's return of delivered goods.",
     "allKinds": "All kinds",
-    "searchPlaceholder": "Return no., delivery note, customer or reference",
+    "searchPlaceholder": "Return no., shipment, customer or reference",
     "kindHints": {
       "delivery": "Refused or not received at the door: the goods come back with the driver.",
       "customer": "The customer received the goods and later sends (some of) them back."
@@ -353,7 +353,7 @@
     "fields": {
       "number": "Return no.",
       "kind": "Kind",
-      "note": "Delivery note",
+      "note": "Shipment",
       "customer": "Customer",
       "reason": "Reason",
       "responsibility": "Responsibility",
@@ -373,8 +373,8 @@
     },
     "late": "After the return window",
     "newTitle": "Customer return",
-    "newSubtitle": "Against delivery note {number}: choose the items and the quantities coming back.",
-    "chooseNote": "The return is registered from a delivered note: open the note and choose «Register a customer return».",
+    "newSubtitle": "Against shipment {number}: choose the items and the quantities coming back.",
+    "chooseNote": "The return is registered from a delivered shipment: open the shipment and choose «Register a customer return».",
     "available": "Available to return: {quantity}",
     "nothingLeft": "Everything delivered has already been returned.",
     "returnQuantity": "Quantity to return",
@@ -384,8 +384,8 @@
     "lateHint": "Delivered more than {days} days ago: approving it needs a note.",
     "detailTitle": "Return",
     "notFound": "Return not found",
-    "backToList": "Back to returns",
-    "toNote": "Delivery note {number}",
+    "backToList": "Back to returns list",
+    "toNote": "Shipment {number}",
     "download": {
       "ar": "Return note PDF (Arabic)",
       "en": "Return note PDF (English)"
@@ -557,7 +557,7 @@
   "detailActions": "Shipment actions",
   "totals": "Total: {quantities} · weight {weight}",
   "fulfilment": {
-    "noteType": "Note type",
+    "noteType": "Shipment type",
     "noteTypes": {
       "sale": "Sale",
       "replacement": "Replacement",
@@ -606,7 +606,7 @@
       "shipments": "Shipments (batches)"
     },
     "noShipments": "No shipment carries this order yet.",
-    "policiesSubtitle": "How delivery notes follow sales orders, numbering, the return window and the weight tolerance.",
+    "policiesSubtitle": "How shipments follow sales orders, numbering, the return window and the weight tolerance.",
     "policyBox": "Fulfilment and sales order policy"
   },
   "trips": {
@@ -624,7 +624,7 @@
     "date": "Planned date",
     "transport": "Transport",
     "customers": "Customers",
-    "notes": "Delivery notes",
+    "notes": "Shipments",
     "sharing": "Sharing",
     "statuses": {
       "planning": "Ready for transport",
@@ -644,8 +644,8 @@
     "internal": "Internal",
     "external": "External",
     "remarks": "Trip notes",
-    "addNote": "Add ready note",
-    "selectNote": "Ready delivery note",
+    "addNote": "Add shipment",
+    "selectNote": "Ready shipment",
     "depart": "Depart trip",
     "cancel": "Cancel trip",
     "complete": "Complete trip",
@@ -657,9 +657,9 @@
     "netWeight": "Net weight",
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "removeNote": "Remove note",
+    "removeNote": "Remove shipment",
     "load": "Load summary",
-    "loadCounts": "{customers} customers · {notes} notes",
+    "loadCounts": "{customers} customers · {notes} shipments",
     "gateWeight": "Gate weight",
     "difference": "Gate weight difference",
     "outsideTolerance": "Gate weight difference outside tolerance",
@@ -670,16 +670,16 @@
     "events": {
       "created": "Trip created",
       "updated": "Transport updated",
-      "notes_added": "Notes added",
-      "notes_removed": "Note removed",
+      "notes_added": "Shipments added",
+      "notes_removed": "Shipment removed",
       "reordered": "Stops reordered",
       "departed": "Left the factory",
       "completed": "Delivered",
       "cancelled": "Trip cancelled"
     },
-    "cancelHint": "Ready notes will be available to add to another trip.",
+    "cancelHint": "Ready shipments will be available to add to another trip.",
     "sharedConfirmation": "This trip carries goods for {count} customers. Separate the load before departure.",
-    "overrideLine": "Reason for exceeding — ordered {ordered}, shipped {shipped}, this note {current}, limit {limit}",
+    "overrideLine": "Reason for exceeding — ordered {ordered}, shipped {shipped}, this shipment {current}, limit {limit}",
     "split": "Split into batches",
     "orderSummary": "{batches} batches · {trips} trips · {shared} shared",
     "createBatches": "Create draft batches",
@@ -687,7 +687,7 @@
     "batchColumn": "Batch",
     "batchDate": "Date for batch {batch}",
     "batchQuantity": "Quantity for batch {batch}, line {line}",
-    "createForNote": "Create a trip for this note",
+    "createForNote": "Create a trip for this shipment",
     "tripTransport": "Trip & transport",
     "unassigned": "No trip assigned",
     "receivedBy": "Received by",
@@ -701,21 +701,21 @@
     "tabHistory": "History",
     "mode": "Trip type",
     "customer": "Customer",
-    "note": "Delivery note",
+    "note": "Shipment",
     "actionsColumn": "Action",
     "empty": "No trips",
-    "emptyHint": "Create a trip, then add the delivery notes that are ready for loading.",
-    "searchHint": "Trip number, driver, plate or carrier",
+    "emptyHint": "Create a trip, then add the shipments that are ready for loading.",
+    "searchHint": "Trip number, customer, driver, plate or carrier",
     "departedAt": "Left the factory at",
     "driver": "Driver",
     "phone": "Phone",
     "vehicle": "Vehicle",
     "carrier": "Carrier",
     "tracking": "Tracking number",
-    "noStops": "No delivery notes have been added to this trip yet.",
-    "stopsCount": "{stops} stops · {notes} notes",
+    "noStops": "No shipments have been added to this trip yet.",
+    "stopsCount": "{stops} stops · {notes} shipments",
     "weightCheck": "Weight check",
-    "back": "All trips",
+    "back": "Back to trips list",
     "noHistory": "No events yet."
   },
   "tabs": {
@@ -724,6 +724,6 @@
     "returns": "Returns & documents",
     "history": "History"
   },
-  "noReturns": "No returns on this delivery note.",
+  "noReturns": "No returns on this shipment.",
   "moreActions": "Actions"
 }

@@ -1,5 +1,6 @@
 "use client";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
+import { localName } from "@/lib/local-name";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiClient } from "@/lib/api-client";
@@ -16,6 +17,6 @@ export function ReferenceTextSelect({list,value,onChange,disabled,ariaLabel}: {l
   if(!rows.length)return <input aria-label={ariaLabel} maxLength={200} value={value} onChange={e=>onChange(e.target.value)} disabled={disabled}/>;
   return <RecordCombobox aria-label={ariaLabel} value={value} onChange={e=>onChange(e)} disabled={disabled}><option value="">—</option>
     {value&&!rows.some(r=>r.name_en===value)&&<option value={value}>{value}</option>}
-    {rows.filter(r=>r.active||r.name_en===value).map(r=><option key={r.id} value={r.name_en}>{ar?r.name_ar:r.name_en}</option>)}
+    {rows.filter(r=>r.active||r.name_en===value).map(r=><option key={r.id} value={r.name_en}>{localName(r, ar ? "ar" : "en")}</option>)}
   </RecordCombobox>;
 }

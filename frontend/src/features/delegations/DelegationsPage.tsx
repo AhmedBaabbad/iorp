@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 /**
  * Approval delegations (PROJECT-GOV-004), governed: whoever holds an approval asks to delegate it and a delegation
@@ -182,7 +183,7 @@ export function DelegationForm() {
   }
 
   return <PageFrame title={t("newTitle")} subtitle={options?.manages ? t("newHintManager") : t("newHint")}
-    action={<Link href="/admin/delegations" style={sharedStyles.secondaryButton}>{t("backToList")}</Link>}>
+    action={<BackLink href="/admin/delegations">{t("backToList")}</BackLink>}>
     {error && <div role="alert" style={sharedStyles.error}>{error}</div>}
     {!options ? <p>{t("loading")}</p> : options.delegators.length === 0 ? <p>{t("nothingToDelegate")}</p> :
       <section style={CARD}><form onSubmit={create} style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>

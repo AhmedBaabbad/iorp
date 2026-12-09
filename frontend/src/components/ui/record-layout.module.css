@@ -21,9 +21,11 @@
 .dangerSolid:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
 
 .menu { position: relative; }
-.menuList { position: absolute; z-index: 30; inset-inline-end: 0; top: calc(100% + 4px); display: grid; min-inline-size: 190px; padding: 6px;
+.menuList { position: fixed; z-index: 45; display: grid; inline-size: max-content; min-inline-size: min(190px, 100%); box-sizing: border-box; overflow: auto; padding: 6px;
   margin: 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px var(--overlay); }
-.menuList button { inline-size: 100%; justify-content: flex-start; border: 0; background: none; }
+.menuList .button { inline-size: 100%; justify-content: flex-start; border: 0; background: none; white-space: normal; }
+.backArrow { display: inline-block; }
+:global([dir="rtl"]) .backArrow { transform: scaleX(-1); }
 
 .cards { display: grid; gap: 12px; margin-bottom: 20px; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
 .card { display: grid; gap: 6px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-inline-size: 0; }

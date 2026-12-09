@@ -1,5 +1,6 @@
 "use client";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
+import { localName } from "@/lib/local-name";
 import {useUnsavedFormChanges} from "@/hooks/useUnsavedChangesGuard";
 import { NumericSpecInput } from "@/components/forms/NumericSpecInput";
 import { formatSpecValue } from "@/lib/spec-value";
@@ -146,8 +147,8 @@ export function DemandForm({ id, onBack }: { id?: string; onBack?: () => void })
         <label className={s.field}>{t("quantity")}<input required type="number" min="0.001" step="0.001" value={row.required_quantity} onChange={e => update(row.key, { required_quantity: e.target.value })} /></label>
         <label className={s.field}>{t("unit")}<UnitSelect ariaLabel={t("unit")} value={row.unit} onChange={unit=>update(row.key,{unit})}/></label>
         {(products?.find(x => x.key === row.product_type)?.properties ?? []).map(q => <label key={q.key} className={s.field}>
-          {locale === "ar" ? q.name_ar : q.name_en}{q.unit ? ` (${units.has(q.unit) ? units(q.unit) : q.unit})` : ""}
-          {q.kind === "choice" ? <RecordCombobox aria-label={locale === "ar" ? q.name_ar : q.name_en} value={specValue(row, q.key)} onChange={selectedValue => updateSpec(row, q.key, selectedValue)}><option value="">—</option>
+          {localName(q, locale)}{q.unit ? ` (${units.has(q.unit) ? units(q.unit) : q.unit})` : ""}
+          {q.kind === "choice" ? <RecordCombobox aria-label={localName(q, locale)} value={specValue(row, q.key)} onChange={selectedValue => updateSpec(row, q.key, selectedValue)}><option value="">—</option>
             {(q.options ?? []).map(o => <option key={o.value} value={o.value}>{locale === "ar" ? o.label_ar : o.label_en}</option>)}</RecordCombobox>
             : q.kind === "number" ? <NumericSpecInput value={specValue(row, q.key)} allowsRange={q.allows_range} onValueChange={text => updateSpec(row, q.key, text)} /> : <input value={specValue(row, q.key)} onChange={e => updateSpec(row, q.key, e.target.value)} />}</label>)}
         <label className={s.field}>{t("specifications")}<textarea dir="ltr" value={row.specText} onChange={e => update(row.key, { specText: e.target.value })} /></label>

@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -253,9 +254,7 @@ export function WorkCenterDetail() {
                 {common("actions.delete")}
               </button>
             ) : null}
-            <Link href="/work-centers" style={sharedStyles.secondaryButton}>
-              {t("backToList")}
-            </Link>
+            <BackLink href="/work-centers">{t("backToList")}</BackLink>
           </div>
         }
       >

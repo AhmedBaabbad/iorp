@@ -1,4 +1,5 @@
 "use client";
+import { localName } from "@/lib/local-name";
 import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useClientListPage} from "@/hooks/useClientListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
@@ -39,7 +40,7 @@ export function ReferenceLists({ initialList }: { initialList?: string }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const parentList = PARENT[list];
-  const name = (i: ListItem) => (locale === "ar" ? i.name_ar : i.name_en);
+  const name = (i: ListItem) => localName(i, locale);
 
   const load = useCallback(async () => {
     setError("");
@@ -78,7 +79,7 @@ export function ReferenceLists({ initialList }: { initialList?: string }) {
       {canManage && <AddItem list={list} parents={parents} onAdded={changed} />}
       {rows?.length === 0 && <p className={s.muted}>{t("empty")}</p>}
       {rows && rows.length > 0 && <div className={s.tableWrap}><table className={s.table} aria-label={t(`names.${list}`)}>
-        <thead><tr><th>{t("fields.name_ar")}</th><th>{t("fields.name_en")}</th><th>{t("fields.key")}</th>{parentList && <th>{t(`names.${parentList}`)}</th>}
+        <thead><tr><th>{t("fields.name")}</th><th>{t("fields.key")}</th>{parentList && <th>{t(`names.${parentList}`)}</th>}
           <th>{t("fields.uses")}</th><th>{t("fields.active")}</th>{canManage && <th />}</tr></thead>
         <tbody>{page.items.map(r => <Row key={r.id} item={r} parents={parents} canManage={canManage} onSaved={changed} onDeleted={(text) => { setMessage(text); changed(); }}
           parentName={(key) => { const p = parents.find(x => x.key === key); return p ? name(p) : key ?? "—"; }} />)}</tbody>
@@ -112,7 +113,7 @@ function AddItem({ list, parents, onAdded }: { list: ListName; parents: ListItem
     <label className={s.field}>{t("fields.name_en")}<input dir="ltr" maxLength={200} value={v.name_en} onChange={e => setV({ ...v, name_en: e.target.value })} /></label>
     {needsParent && <label className={s.field}>{t(`names.${PARENT[list]}`)}
       <RecordCombobox aria-label={t(`names.${PARENT[list]}`)} value={v.parent_key} onChange={e => setV({ ...v, parent_key: e })}><option value="">—</option>
-        {parents.filter(p => p.active).map(p => <option key={p.key} value={p.key}>{locale === "ar" ? p.name_ar : p.name_en}</option>)}</RecordCombobox></label>}
+        {parents.filter(p => p.active).map(p => <option key={p.key} value={p.key}>{localName(p, locale)}</option>)}</RecordCombobox></label>}
     <button type="submit" className={`${s.button} ${s.primary}`} disabled={!valid || busy}>{t("add")}</button>
     {needsParent && parents.length === 0 && <span className={s.muted}>{t("parentFirst")}</span>}
     {error && <span role="alert" className={s.error}>{error}</span>}
@@ -141,17 +142,19 @@ function Row({ item, parents, canManage, onSaved, onDeleted, parentName }: { ite
   const uses = item.uses ?? 0;
   const deletable = uses === 0 && !item.protected;
   async function remove() {
-    if (!window.confirm(t("confirmDelete", { name: locale === "ar" ? item.name_ar : item.name_en }))) return;
+    if (!window.confirm(t("confirmDelete", { name: localName(item, locale) }))) return;
     setError("");
     try { await deleteListItem(item.id); onDeleted(t("deleted")); }
     catch (e) { setError(masterdataErrorMessage(e, errors)); }
   }
   return <tr style={item.active ? undefined : { opacity: 0.6 }}>
-    <td>{editing ? <input aria-label={t("fields.name_ar")} dir="rtl" value={v.name_ar} onChange={e => setV({ ...v, name_ar: e.target.value })} /> : item.name_ar}</td>
-    <td>{editing ? <input aria-label={t("fields.name_en")} dir="ltr" value={v.name_en} onChange={e => setV({ ...v, name_en: e.target.value })} /> : item.name_en}</td>
+    <td>{editing ? <>
+      <input aria-label={t("fields.name_ar")} dir="rtl" value={v.name_ar} onChange={e => setV({ ...v, name_ar: e.target.value })} />
+      <input aria-label={t("fields.name_en")} dir="ltr" value={v.name_en} onChange={e => setV({ ...v, name_en: e.target.value })} />
+    </> : localName(item, locale)}</td>
     <td><RecordHistoryButton entityType="masterdata_list_item" entityId={item.id} namespace="masterdata.recordHistory"/><bdi dir="ltr">{item.key}</bdi></td>
     {hasParent && <td>{editing ? <RecordCombobox aria-label={t(`names.${PARENT[item.list]}`)} value={v.parent_key} onChange={e => setV({ ...v, parent_key: e })}>
-      {parents.map(p => <option key={p.key} value={p.key}>{locale === "ar" ? p.name_ar : p.name_en}</option>)}</RecordCombobox> : parentName(item.parent_key)}</td>}
+      {parents.map(p => <option key={p.key} value={p.key}>{localName(p, locale)}</option>)}</RecordCombobox> : parentName(item.parent_key)}</td>}
     <td>{uses}</td>
     <td>{canManage ? <input type="checkbox" aria-label={t("fields.active")} checked={item.active} onChange={e => void save({ active: e.target.checked })} />
       : item.active ? t("yes") : t("no")}</td>
@@ -198,7 +201,7 @@ function Legacy({ list, items, onMapped }: { list: ListName; items: ListItem[]; 
         <td><bdi>«{r.value}»</bdi></td>
         <td>{Object.entries(r.uses).map(([module, count]) => t("use", { module: lt(`modules.${module}`), count: String(count) })).join(" · ")}</td>
         <td><RecordCombobox aria-label={t("mapTo")} value={chosen[r.value] ?? ""} onChange={e => setChosen(old => ({ ...old, [r.value]: e }))}>
-          <option value="">—</option>{items.filter(i => i.active).map(i => <option key={i.id} value={i.id}>{locale === "ar" ? i.name_ar : i.name_en}</option>)}
+          <option value="">—</option>{items.filter(i => i.active).map(i => <option key={i.id} value={i.id}>{localName(i, locale)}</option>)}
         </RecordCombobox></td>
         <td><button type="button" className={`${s.button} ${s.primary}`} disabled={!chosen[r.value] || busy} onClick={() => void map(r.value)}>{t("map")}</button></td>
       </tr>)}</tbody>

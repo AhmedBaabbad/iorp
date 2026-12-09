@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from app.core.interfaces.customer_delivery import localized_customer_names
 
 from app.core.reporting.contracts import CommonParams, ReportData, ReportDefinition, SectionDefinition
 from app.core.reporting.registry import registry
@@ -57,6 +58,9 @@ def build(db, tenant, params, selected) -> ReportData:
     c = db.scalar(select(QualityCertificate).where(QualityCertificate.id == params.certificate_id, QualityCertificate.organization_id == tenant.organization_id))
     if c is None:
         raise HTTPException(404, "CERTIFICATE_NOT_FOUND")
+    customer_name = localized_customer_names(db, tenant.organization_id, [c.customer_id], params.lang).get(
+        c.customer_id, c.customer_name
+    )
     inspector_id = db.scalar(select(QualityCheck.checked_by_user_id).where(QualityCheck.id == c.quality_check_id,
         QualityCheck.organization_id == tenant.organization_id))
     from app.core.interfaces.user_directory import directory
@@ -69,7 +73,7 @@ def build(db, tenant, params, selected) -> ReportData:
     identification = [
         (tr("رقم الشهادة", "COA No."), c.certificate_no or tr("مسودة", "Draft")),
         (tr("تاريخ الإصدار", "Issue date"), day(c.issued_at) if c.issued_at else "—"),
-        (tr("العميل", "Customer"), c.customer_name or "—"),
+        (tr("العميل", "Customer"), customer_name or "—"),
         (tr("أمر شراء العميل", "Customer PO"), c.customer_po or "—"),
         (tr("المنتج", "Product"), c.product_description),
         (tr("الدرجة", "Grade"), c.grade or "—"),

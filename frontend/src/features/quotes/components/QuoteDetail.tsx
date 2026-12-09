@@ -1,5 +1,6 @@
 "use client";
 import { customerDisplayName } from "@/lib/customer-name";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -145,9 +146,7 @@ export function QuoteDetail() {
       action={
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {quote ? <QuoteDocumentButtons quoteId={quote.id} /> : null}
-          <Link href="/quotes" style={sharedStyles.secondaryButton}>
-            {t("backToList")}
-          </Link>
+          <BackLink href="/quotes">{t("backToList")}</BackLink>
         </div>
       }
     >

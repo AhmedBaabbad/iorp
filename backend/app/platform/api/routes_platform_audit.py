@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from collections import defaultdict
 import csv
 from io import StringIO
 from math import ceil
@@ -10,6 +11,7 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditActor, PlatformAuditService, audit_request_context
+from app.core.interfaces.user_directory import directory
 from app.core.security_models import AuthSecurityEvent
 from app.dependencies import get_db, require_platform_permission
 from app.platform.api.schemas_audit import AuditLogListResponse, AuditLogResponse
@@ -17,6 +19,38 @@ from app.platform.domain.permissions import PlatformPermission
 from app.platform.infrastructure.models import PlatformAccount
 
 router = APIRouter(prefix="/platform/audit-logs", tags=["platform-audit"])
+
+
+def _uuid(value):
+    try:
+        return UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _views(db, events, *, lang=None):
+    tenant_ids = defaultdict(set)
+    platform_ids = set()
+    for event in events:
+        if event.account_id and event.actor_type == "tenant" and event.organization_id:
+            tenant_ids[event.organization_id].add(event.account_id)
+        if event.target_type == "user" and event.organization_id and (target := _uuid(event.target_id)):
+            tenant_ids[event.organization_id].add(target)
+        elif event.account_id and event.actor_type == "platform":
+            platform_ids.add(event.account_id)
+    tenant_names = {org: directory().names(db, org, ids, lang=lang) for org, ids in tenant_ids.items()}
+    platform_names = dict(db.execute(
+        select(PlatformAccount.id, PlatformAccount.full_name).where(PlatformAccount.id.in_(platform_ids))
+    ).all()) if platform_ids else {}
+    result = []
+    for event in events:
+        names = platform_names if event.actor_type == "platform" else tenant_names.get(event.organization_id, {})
+        update = {"actor_display_name": names.get(event.account_id)}
+        # A user the event is about shows by their current name in the viewer's language; the snapshot stays the fallback.
+        if event.target_type == "user" and (target := _uuid(event.target_id)):
+            update["target_display_snapshot"] = tenant_names.get(event.organization_id, {}).get(target) or event.target_display_snapshot
+        result.append(AuditLogResponse.model_validate(event).model_copy(update=update))
+    return result
 
 
 def _filters(
@@ -65,7 +99,7 @@ def list_audit_logs(
     total = int(db.scalar(count_stmt) or 0)
     ordering = AuthSecurityEvent.occurred_at.asc() if sort_order == "asc" else AuthSecurityEvent.occurred_at.desc()
     items = list(db.scalars(stmt.order_by(ordering, AuthSecurityEvent.id.desc()).offset((page - 1) * page_size).limit(page_size)))
-    return AuditLogListResponse(items=[AuditLogResponse.model_validate(item) for item in items], total=total, page=page, page_size=page_size, pages=ceil(total / page_size) if total else 0)
+    return AuditLogListResponse(items=_views(db, items), total=total, page=page, page_size=page_size, pages=ceil(total / page_size) if total else 0)
 
 
 def _csv_safe(value) -> str:
@@ -89,8 +123,8 @@ def export_audit_logs(
     stream = StringIO(newline="")
     writer = csv.writer(stream)
     writer.writerow(headers)
-    for item in rows:
-        writer.writerow([_csv_safe(value) for value in [item.occurred_at.isoformat(), item.event_type, item.outcome, item.severity, item.actor_email_snapshot or item.actor_name_snapshot, item.target_display_snapshot or item.target_id, item.organization_id, item.request_id, item.reason]])
+    for item in _views(db, rows, lang=locale):
+        writer.writerow([_csv_safe(value) for value in [item.occurred_at.isoformat(), item.event_type, item.outcome, item.severity, item.actor_display_name or item.actor_name_snapshot or item.actor_email_snapshot, item.target_display_snapshot or item.target_id, item.organization_id, item.request_id, item.reason]])
     PlatformAuditService(db).record(event_type="audit_export_requested", category="audit", actor=AuditActor("platform", account.id, account.email, account.full_name), target_type="audit_log", metadata={"row_count": len(rows), "locale": locale}, request=audit_request_context(request))
     db.commit()
     content = "\ufeff" + stream.getvalue()
@@ -107,4 +141,4 @@ def get_audit_log(
     event = db.get(AuthSecurityEvent, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Audit event not found.")
-    return AuditLogResponse.model_validate(event)
+    return _views(db, [event])[0]

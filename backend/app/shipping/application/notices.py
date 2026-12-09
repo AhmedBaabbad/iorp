@@ -5,7 +5,7 @@ from app.shipping.domain import permissions as P
 
 
 def _return(event, ret, severity="info"):
-    return Notice(event, WORK, dict(number=ret.return_no, customer=ret.customer_name), f"/shipment-returns/{ret.id}", severity,
+    return Notice(event, WORK, dict(number=ret.return_no, customer=ret.customer_name, customer_id=ret.customer_id), f"/shipment-returns/{ret.id}", severity,
                   "shipment_return", ret.id)
 
 

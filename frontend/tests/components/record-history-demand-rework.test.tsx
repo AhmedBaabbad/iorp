@@ -13,7 +13,7 @@ vi.mock("@/hooks/useFormatter",()=>({useFormatter:()=>({dateTime:String})}));
 vi.mock("@/features/auth/permission-hooks",()=>({usePermission:()=>api.allowed}));
 vi.mock("@/lib/api-client",async original=>({...await original<object>(),apiClient:api.history}));
 vi.mock("@/features/production-demands/api",()=>({demandsApi:{get:api.get,saveItem:api.save,setItemQuantity:api.quantity,removeItem:api.remove}}));
-vi.mock("@/features/masterdata",()=>({useProductName:()=>(key?:string|null)=>key??"—",useProducts:()=>[{key:"film",properties:[{key:"thickness",name_ar:"السماكة",name_en:"Thickness",kind:"number",allows_range:true}]}],ProductSelect:({value,onChange,disabled,ariaLabel}:{value:string;onChange:(s:string)=>void;disabled?:boolean;ariaLabel:string})=><input aria-label={ariaLabel} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>}));
+vi.mock("@/features/masterdata",()=>({useListName:()=>(key?:string|null)=>key??"—",useProductName:()=>(key?:string|null)=>key??"—",useProducts:()=>[{key:"film",properties:[{key:"thickness",name_ar:"السماكة",name_en:"Thickness",kind:"number",allows_range:true}]}],ProductSelect:({value,onChange,disabled,ariaLabel}:{value:string;onChange:(s:string)=>void;disabled?:boolean;ariaLabel:string})=><input aria-label={ariaLabel} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>}));
 let messages:Awaited<ReturnType<typeof loadMessages>>;
 beforeAll(async()=>{messages=await loadMessages("en");});
 beforeEach(()=>{vi.clearAllMocks();api.allowed=true;api.save.mockResolvedValue({});api.quantity.mockResolvedValue({});api.history.mockResolvedValue({items:[],total:0,pages:0});});

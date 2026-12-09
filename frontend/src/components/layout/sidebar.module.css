@@ -49,7 +49,7 @@
 .userCardOpen .caret { transform: rotate(180deg); }
 
 /* the menu opens above the card, on the page's own surface so its controls keep the theme */
-.menu { position: absolute; inset-inline: 12px; bottom: calc(100% - 4px); z-index: 50; display: grid; gap: 4px; padding: 10px;
+.menu { position: fixed; z-index: 45; width: 240px; box-sizing: border-box; overflow: auto; display: grid; gap: 4px; padding: 10px;
   border-radius: 12px; background: var(--surface-raised); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
 .menuItem { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none;
   color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: start; }
@@ -64,7 +64,6 @@
   .closed .groupLinks, .groupLinks { display: grid; padding: 0; margin: 0; border: 0; }
   .chevron, .caret { display: none; }
   .groupHead, .link { justify-content: center; padding-inline: 0; }
-  .menu { inset-inline-start: 8px; inset-inline-end: auto; width: 240px; }
 }
 
 @media (width < 1024px) {

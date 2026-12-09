@@ -27,7 +27,7 @@ def env(reports_env):
     e.ctx.tenant=replace(e.ctx.tenant,is_organization_root=True)
     e.customer=e.db.scalars(select(Customer)).first()
     e.customer.notes='SECRET INTERNAL NOTE'
-    e.customer.name='عميل <script>bad()</script>'
+    e.customer.name=e.customer.name_ar=e.customer.name_en='عميل <script>bad()</script>'
     e.customer.sales_owner_user_id=e.user.id
     e.db.commit()
     return e

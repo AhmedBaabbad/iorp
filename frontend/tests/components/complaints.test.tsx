@@ -14,7 +14,7 @@ vi.mock('@/components/layout/page-frame', () => ({ PageFrame: ({ children }: { c
 vi.mock('@/components/PermissionGuard', () => ({ PermissionGuard: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@/features/auth/permission-hooks', () => ({ usePermission: () => true }));
 vi.mock('@/features/reports/RecordReportButton', () => ({ RecordReportButton: () => null }));
-vi.mock('@/hooks/useFormatter', () => ({ useFormatter: () => ({ date: (v: string | null) => v ?? '—', dateTime: (v: string) => v, decimal: (v: string) => v }) }));
+vi.mock('@/hooks/useFormatter', () => ({ useFormatter: () => ({ date: (v: string | null) => v ?? '—', dateTime: (v: string) => v, decimal: (v: string) => v, number: (v: string) => String(Number(v)) }) }));
 vi.mock('@/components/forms/UnitSelect', () => ({ UnitSelect: ({ value, onChange }: { value: string; onChange: (v: string) => void }) =>
   <select value={value} onChange={e => onChange(e.target.value)}><option value="">Choose</option><option value="kg">kg</option></select> }));
 import { ComplaintCreate, ComplaintDetail } from '@/features/complaints/ComplaintsPage';

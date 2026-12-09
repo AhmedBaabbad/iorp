@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {ProductSelect} from "@/features/masterdata/components/ProductSelect";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { customerDisplayName } from "@/lib/customer-name";
@@ -232,7 +233,7 @@ function ItemsEditor({ customerId, products: savedProducts, items, onChange }: {
           <thead><tr><th>{t('items.property')}</th><th>{t('items.expected')}</th><th>{t('items.reportedValue')}</th></tr></thead>
           <tbody>{item.properties.map((p, j) => {
             const def = product.properties.find(x => x.key === p.key);
-            const name = def ? (ar ? def.name_ar : def.name_en) : p.key;
+            const name = def ? localName(def, ar ? "ar" : "en") : p.key;
             const set = (k: 'expected' | 'reported', v: string) => patch(i, { properties: item.properties.map((x, n) => (n === j ? { ...x, [k]: v } : x)) });
             return <tr key={p.key}>
               <td>{name}{def?.unit ? ` (${unit(def.unit)})` : ''}</td>
@@ -268,7 +269,7 @@ export function ComplaintCreate({ customerId = '' }: { customerId?: string }) {
   const select = (key: keyof typeof values, group: string, keys: string[]) =>
     <RecordCombobox aria-label={t('fields.'+key)} value={values[key]} onChange={selectedValue => set(key, selectedValue)}>{keys.map(k => <option key={k} value={k}>{t(`${group}.${k}`)}</option>)}</RecordCombobox>;
   return <Frame><PermissionGuard code={prefix + 'create'}>
-    <Link href="/complaints">← {t('back')}</Link>
+    <BackLink href="/complaints">{t("back")}</BackLink>
     <h1>{t('registerTitle')}</h1><p className={s.muted}>{t('registerHint')}</p>
     <form onSubmit={submit}><fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
       <section className={s.panel}><div className={s.grid}>
@@ -362,12 +363,12 @@ export function ComplaintDetail({ id }: { id: string }) {
   const text = (key: string, title: string, required = true) =>
     <Field name={title}><textarea required={required} maxLength={10000} value={fields[key] || ''} onChange={e => set(key, e.target.value)} /></Field>;
   const measure = (itemId: string, change: Partial<Findings[string]>) => setFindings(f => ({ ...f, [itemId]: { ...f[itemId], ...change } }));
-  const quantity = (v: string | null, u: string) => (v == null || v === '' ? '—' : `${fmt.decimal(v)} ${unit(u)}`);
+  const quantity = (v: string | null, u: string) => (v == null || v === '' ? '—' : `${fmt.number(v)} ${unit(u)}`);
   const next = nextStep(row);
   const others = row ? row.actions.filter(a => a !== next) : [];
   const show = (value: string | null | undefined) => <p className={s.text}>{value || '—'}</p>;
   return <Frame><RecordHistoryTabs entityType="complaint" entityId={id} namespace="commercial.recordHistory">
-    <Link href="/complaints">← {t('back')}</Link>
+    <BackLink href="/complaints">{t("back")}</BackLink>
     {error && <p role="alert" className={s.error}>{error}</p>}
     {!row ? <p>{t('loading')}</p> : <>
       <div className={s.header}>

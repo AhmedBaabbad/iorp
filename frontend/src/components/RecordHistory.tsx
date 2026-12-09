@@ -5,7 +5,8 @@ import {Pagination} from "@/components/pagination/Pagination";
 import {apiClient} from "@/lib/api-client";
 import {formatSpecValue,isSpecRange} from "@/lib/spec-value";
 import {useFormatter} from "@/hooks/useFormatter";
-import {useProducts} from "@/features/masterdata";
+import {useListName,useProducts} from "@/features/masterdata";
+import {trimDecimal} from "@/lib/api-client";
 import s from "./RecordHistory.module.css";
 
 type Change={field:string;old:unknown;new:unknown;line?:number;line_change?:"added"|"removed"|"changed";child_change?:"added"|"removed";subject_kind?:string;subject_field?:string;subject_value?:unknown};
@@ -75,6 +76,12 @@ function brief(changes:Change[]){const seen=new Set<string>();return changes.fil
 export function RecordHistory({entityType,entityId,revision=0,namespace}:{entityType:string;entityId:string;revision?:number;namespace?:string}){
   const ns=namespace??(entityType.startsWith("production_")?"production.recordHistory":"commercial.recordHistory");
   const t=useTranslations("common.recordHistory"),words=useTranslations(ns),all=useTranslations(),locale=useLocale(),fmt=useFormatter(),products=useProducts();
+  // Fields that keep a reference-list key show the item's name in the screen's language (a city, a vehicle type...).
+  const fromList=(name:string)=>(key:string)=>{const shown=name&&lists[name]?lists[name](key):"—";return shown==="—"?key:shown;};
+  const lists:Record<string,(key:string)=>string>={city:useListName("city"),country:useListName("country"),sector:useListName("sector"),
+    vehicle_type:useListName("vehicle_type"),opportunity_source:useListName("opportunity_source"),interaction_type:useListName("interaction_type")};
+  const LIST_FIELDS:Record<string,string>={city:"city",delivery_city:"city",country:"country",delivery_country:"country",sector:"sector",
+    vehicle_type:"vehicle_type",opportunity_source:"opportunity_source",source:"opportunity_source",interaction_type:"interaction_type"};
   const [page,setPage]=useState(1),[size,setSize]=useState(50),[data,setData]=useState<HistoryPage|null>(null),[error,setError]=useState(false);
   useEffect(()=>{setPage(1);},[entityType,entityId]);
   useEffect(()=>{let live=true;setError(false);setData(null);
@@ -95,6 +102,9 @@ export function RecordHistory({entityType,entityId,revision=0,namespace}:{entity
     if(typeof raw==="object"&&!Array.isArray(raw)&&("user_id" in raw||"workforce_member_id" in raw))return "name" in raw&&raw.name?String(raw.name):"—";
     if(typeof raw==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(raw))return t("record");
     if(typeof raw==="boolean")return raw?t("yes"):t("no");
+    const listField=LIST_FIELDS[field.split(".").at(-1)??""];
+    if(listField&&typeof raw==="string")return fromList(listField)(raw);
+    if(typeof raw==="string"&&/^-?\d+\.\d+$/.test(raw))return trimDecimal(raw);
     if(field==="unit"||field.endsWith("_unit"))return has(`common.units.units.${raw}`)?all(`common.units.units.${raw}`):formatSpecValue(raw);
     if(["product_type","product_type_snapshot","spec_product_type","product_key"].includes(field)){const product=products?.find(p=>p.key===raw);if(product)return locale==="ar"?product.name_ar:product.name_en;}
     const group=ENUMS[`${kind}.${field}`]??ENUMS[field];

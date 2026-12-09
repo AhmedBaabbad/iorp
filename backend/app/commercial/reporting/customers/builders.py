@@ -4,6 +4,7 @@ Conversion = accepted / (accepted + rejected + expired) * 100, using current sta
 of quotations issued in the chosen period. Production quantities come from the owning
 module, which excludes released allocations and reuses the signed result summary.
 """
+from app.commercial.domain.customer_names import document_customer_name
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -56,7 +57,7 @@ def build(key, db, tenant, p, selected):
     if key == 'directory':
         cs = [c for c in cs if within(c.created_at)]
     ids = [c.id for c in cs]
-    names = {c.id: c.name for c in cs}
+    names = {c.id: document_customer_name(c, p.lang) for c in cs}
     quotes = providers.commercial_factory(db, tenant).quotations(ids) if {'quotations','inactivity','last_activity'} & selected else []
     active_filter=getattr(p,'has_active_orders',False)
     if active_filter and not providers.module_enabled(db,tenant,'production'):
@@ -68,7 +69,7 @@ def build(key, db, tenant, p, selected):
         active_ids = {o.customer_id for o in orders if o.status not in {'completed', 'closed', 'cancelled'}}
         cs = [c for c in cs if c.id in active_ids]
         ids = [c.id for c in cs]
-        names = {c.id: c.name for c in cs}
+        names = {c.id: document_customer_name(c, p.lang) for c in cs}
         quotes = [q for q in quotes if q.customer_id in ids]
         demands = [d for d in demands if d.customer_id in ids]
         orders = [o for o in orders if o.customer_id in ids]
@@ -99,18 +100,18 @@ def build(key, db, tenant, p, selected):
     if 'information' in selected:
         if external:
             table('information', 'بيانات العميل', 'Customer information', [('الرمز','Code'),customer_col,('القطاع','Sector'),('المدينة','City')],
-                [(c.customer_code,c.name,listed(c,'sector'),listed(c,'city')) for c in cs])
+                [(c.customer_code,document_customer_name(c, p.lang),listed(c,'sector'),listed(c,'city')) for c in cs])
         else:
             table('information', 'بيانات العميل', 'Customer information', [('الرمز','Code'),customer_col,('الحالة','Status'),('القطاع','Sector'),('المدينة','City'),('الإنشاء','Created')],
-                [(c.customer_code,c.name,value(c.status),listed(c,'sector'),listed(c,'city'),day(c.created_at)) for c in cs])
-    table('contacts','بيانات الاتصال','Contact information',[customer_col,('الهاتف','Phone'),('البريد','Email')],[(c.name,c.effective_phone,c.effective_email) for c in cs])
+                [(c.customer_code,document_customer_name(c, p.lang),value(c.status),listed(c,'sector'),listed(c,'city'),day(c.created_at)) for c in cs])
+    table('contacts','بيانات الاتصال','Contact information',[customer_col,('الهاتف','Phone'),('البريد','Email')],[(document_customer_name(c, p.lang),c.effective_phone,c.effective_email) for c in cs])
     if 'directory' in selected:
         owner_names = providers.identity_factory(db,tenant).user_names([c.sales_owner_user_id for c in cs if c.sales_owner_user_id])
         grouping = getattr(p, 'grouping', 'none')
         group = lambda c: value(owner_names.get(c.sales_owner_user_id)) if grouping == 'sales_owner' else value(listed(c, grouping) if grouping in ('sector', 'city') else getattr(c, grouping, ''))
-        cs.sort(key=lambda c: (group(c), day(c.created_at).isoformat() if p.sort == 'created' else c.name, str(c.id)))
+        cs.sort(key=lambda c: (group(c), day(c.created_at).isoformat() if p.sort == 'created' else document_customer_name(c, p.lang), str(c.id)))
         table('directory','دليل العملاء','Customers directory',[('المجموعة','Group'),('الرمز','Code'),customer_col,('القطاع','Sector'),('المدينة','City'),('الهاتف','Phone'),('الحالة','Status'),('الإنشاء','Created')],
-            [(group(c) if grouping!='none' else '—',c.customer_code,c.name,listed(c,'sector'),listed(c,'city'),c.effective_phone,value(c.status),day(c.created_at)) for c in cs])
+            [(group(c) if grouping!='none' else '—',c.customer_code,document_customer_name(c, p.lang),listed(c,'sector'),listed(c,'city'),c.effective_phone,value(c.status),day(c.created_at)) for c in cs])
     quote_period = [q for q in quotes if within(q.issued) and (not getattr(p,'quote_status',None) or q.status == p.quote_status)
                     and not (external and q.status == 'draft')]
     if 'quotations' in selected:
@@ -203,7 +204,7 @@ def build(key, db, tenant, p, selected):
             table('losses','الفاقد والعينات وإعادة التشغيل','Loss, samples and rework',[('الأمر','Order'),('الوحدة','Unit'),('العينات','Samples'),('الهالك','Scrap'),('إعادة التشغيل','Rework'),('الفاقد','Loss')],
                 [(linked[r.order_id].number,r.unit,r.sample,r.scrap,r.rework,r.loss_total) for r in results if r.order_id in linked])
     if 'notes' in selected:
-        table('notes','ملاحظات داخلية','Internal notes',[customer_col,('الملاحظات','Notes')],[(c.name,c.notes) for c in cs if c.notes])
+        table('notes','ملاحظات داخلية','Internal notes',[customer_col,('الملاحظات','Notes')],[(document_customer_name(c, p.lang),c.notes) for c in cs if c.notes])
     if 'activity' in selected:
         events=activities(db,tenant,ids)
         table('activity','سجل التفاعلات','Interaction timeline',[customer_col,('التاريخ','Date'),('الموضوع','Subject'),('الملخص','Summary')],
@@ -237,11 +238,11 @@ def build(key, db, tenant, p, selected):
         last={c.id:None for c in cs}
         for cid,date in [(q.customer_id,day(q.issued)) for q in quotes]+[(d.customer_id,d.requested) for d in demands]+[(o.customer_id,day(o.created)) for o in orders]:
             if date<=today:last[cid]=max(last[cid] or date,date)
-        table('last_activity','آخر نشاط','Last activity',[customer_col,('آخر عرض أو طلب أو أمر إنتاج','Last quotation, demand or production order')],[(c.name,last[c.id]) for c in cs])
+        table('last_activity','آخر نشاط','Last activity',[customer_col,('آخر عرض أو طلب أو أمر إنتاج','Last quotation, demand or production order')],[(document_customer_name(c, p.lang),last[c.id]) for c in cs])
         if 'inactivity' in selected:
             cutoff=today-timedelta(days=p.inactive_days)
             table('inactivity','العملاء غير النشطين','Inactive customers',[customer_col,('آخر نشاط تجاري أو إنتاجي','Last commercial or production activity'),('الإنشاء','Created')],
-                [(c.name,last[c.id],day(c.created_at)) for c in cs if (last[c.id] is None or last[c.id]<cutoff) and day(c.created_at)<cutoff],
+                [(document_customer_name(c, p.lang),last[c.id],day(c.created_at)) for c in cs if (last[c.id] is None or last[c.id]<cutoff) and day(c.created_at)<cutoff],
                 tr(f'لا عرض أو طلب أو أمر خلال آخر {p.inactive_days} يومًا؛ العملاء الجدد مستبعدون.',f'No quotation, demand or order in the last {p.inactive_days} days; newer customers excluded.'))
     filters = [f'{p.date_from or "—"} → {p.date_to or "—"}'] if p.date_from or p.date_to else []
     if key == 'samples_report':
@@ -251,7 +252,7 @@ def build(key, db, tenant, p, selected):
             if selected_value:
                 printed_value = (sample_labels.get(selected_value,selected_value) if ar else selected_value.replace('_',' ').capitalize()) if field != 'product' else selected_value
                 filters.append(f'{title}: {printed_value}')
-        if p.customer_id and cs: filters.insert(0, tr('العميل','Customer')+': '+cs[0].name)
+        if p.customer_id and cs: filters.insert(0, tr('العميل','Customer')+': '+document_customer_name(cs[0], p.lang))
     return ReportData(sections=sections,subject=cs[0].customer_code if p.customer_id and cs else '',
-        prepared_for=cs[0].name if external and cs else '',
+        prepared_for=document_customer_name(cs[0], p.lang) if external and cs else '',
         applied_filters=' | '.join(filters))

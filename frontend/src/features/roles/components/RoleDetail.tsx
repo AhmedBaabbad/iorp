@@ -1,5 +1,6 @@
 "use client";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -184,7 +185,7 @@ export function RoleDetailPage({ id }: { id: string }) {
             <PermissionGuard code="foundation:roles:write">
               <Link href={`/roles/${role.id}/edit`} style={sharedStyles.button}>{t("editTitle")}</Link>
             </PermissionGuard>
-            <Link href="/roles" style={sharedStyles.secondaryButton}>{t("backToList")}</Link>
+            <BackLink href="/roles">{t("backToList")}</BackLink>
           </div>
         </>
       ) : null}

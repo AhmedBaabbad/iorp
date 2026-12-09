@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink } from "@/components/ui/RecordLayout";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -53,7 +54,7 @@ export function AdminRoleDetail() {
             {!role.is_editable ? <p>{t("systemEditBlocked")}</p> : null}
           </section>
           <AdminRolePermissionsManager roleId={role.id} readOnly={!role.is_editable} />
-          <Link href="/admin/roles" style={sharedStyles.secondaryButton}>{t("backToList")}</Link>
+          <BackLink href="/admin/roles">{t("backToList")}</BackLink>
         </div>
       ) : null}
     </PageFrame>

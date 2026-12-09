@@ -161,7 +161,7 @@
   "create": "Open the report",
   "cancel": "Cancel",
   "lockedHint": "A closed or cancelled report cannot be changed.",
-  "backToList": "Back to reports",
+  "backToList": "Back to reports list",
   "detailTitle": "Report",
   "notFound": "Report not found",
   "overdue": "Overdue",

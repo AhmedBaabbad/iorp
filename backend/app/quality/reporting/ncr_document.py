@@ -58,6 +58,10 @@ def build(db, tenant, params, selected) -> ReportData:
     r = db.scalar(select(NonConformanceReport).where(NonConformanceReport.id == params.report_id, NonConformanceReport.organization_id == tenant.organization_id))
     if r is None:
         raise HTTPException(404, "NCR_NOT_FOUND")
+    from app.core.interfaces.customer_delivery import localized_customer_names
+    customer_name = localized_customer_names(db, tenant.organization_id, [r.customer_id], params.lang).get(
+        r.customer_id, r.customer_name
+    )
     orgs = Base.metadata.tables["foundation_organizations"].c
     zone = ZoneInfo(db.scalar(select(orgs.timezone).where(orgs.id == tenant.organization_id)) or "UTC")
     moment = lambda v: v.astimezone(zone).strftime("%d / %m / %Y") if v else ""  # noqa: E731
@@ -72,7 +76,7 @@ def build(db, tenant, params, selected) -> ReportData:
                 (say("تاريخ الاستحقاق", "Due date"), day(r.due_date))]
     source = [(label, value) for label, value in (
         (say("المورد", "Supplier"), r.supplier_name), (say("مرجع المورد (شحنة / فاتورة / دفعة)", "Supplier reference (delivery / invoice / lot)"), r.supplier_reference),
-        (say("العميل", "Customer"), r.customer_name), (say("أمر الإنتاج", "Production order"), view["order_number"]),
+        (say("العميل", "Customer"), customer_name), (say("أمر الإنتاج", "Production order"), view["order_number"]),
         (say("المرتجع", "Return"), view["return_no"]), (say("فحص الجودة", "Inspection"), view["inspection_code"]),
         (say("حالة الرفض", "Rejection"), view["rejection_code"])) if value]
     items = [dict(no=i.line_no, name=i.item_name, reference=i.item_reference or "", issue=i.issue_description,

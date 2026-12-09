@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink } from "@/components/ui/RecordLayout";
 import { cityLabel } from "@/components/forms/CountryCityFields";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -238,9 +239,7 @@ export function CustomerDetailPage() {
       subtitle={customer ? customer.customer_code : t("detailSubtitle")}
       action={
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-          <Link href="/customers" style={sharedStyles.secondaryButton}>
-            {t("backToList")}
-          </Link>
+          <BackLink href="/customers">{t("backToList")}</BackLink>
           {customer && canDeleteCustomer ? (
             <button
               style={deletePhase === "loading" ? styles.deleteButtonDisabled : styles.deleteButton}
