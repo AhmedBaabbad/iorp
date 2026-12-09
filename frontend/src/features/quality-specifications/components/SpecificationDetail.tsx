@@ -1,5 +1,7 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { localName } from "@/lib/local-name";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {CopySpecificationDialog} from "./CopySpecificationDialog";
 import {bilingualText} from "@/lib/bilingual-text";
 import { Dialog } from "@/components/ui/Dialog";
@@ -53,7 +55,7 @@ export function SpecificationDetail({ specId }: { specId: string }) {
     catch (e) { setError(qualityErrorMessage(e, errors)); setBusy(false); }
   }
 
-  const back = <Link href="/quality-specifications" className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href="/quality-specifications">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!spec) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
 
@@ -83,7 +85,7 @@ export function SpecificationDetail({ specId }: { specId: string }) {
       {spec.lines.length === 0 ? <p className={s.muted} style={{ margin: 0 }}>{t("noLines")}</p> : <div className={s.tableWrap}><table className={s.table}>
         <thead><tr>{["parameter", "unit", "target", "acceptance", "readingsRequired", "method"].map(c => <th key={c}>{t(`columns.${c}`)}</th>)}</tr></thead>
         <tbody>{spec.lines.map(line => <tr key={line.id}>
-          <td><strong>{ar ? line.name_ar : line.name_en}</strong></td>
+          <td><strong>{localName(line, ar ? "ar" : "en")}</strong></td>
           <td>{line.unit ?? "—"}</td>
           <td><bdi>{line.kind === "numeric" ? targetText(line,t,ar?"ar":"en") : bilingualText(line,"requirement",ar?"ar":"en")||"—"}</bdi></td>
           <td><bdi>{line.kind === "numeric" ? limitsText(line, t) : (bilingualText(line,"acceptance",ar?"ar":"en") || "—")}</bdi></td>

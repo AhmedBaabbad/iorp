@@ -11,7 +11,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Tabs } from "@/components/ui/Tabs";
 import { ListToolbar, Pagination } from "@/components/pagination";
 import { PageFrame } from "@/components/layout/page-frame";
-import { Detail, Details, DialogFooter, ListPanel, Notice, RecordHeader, StatusBadge, SummaryCards, Timeline, buttonClass,
+import { BackLink, Detail, Details, DialogFooter, ListPanel, Notice, RecordHeader, StatusBadge, SummaryCards, Timeline, buttonClass,
   buttonStyles as layout, type RecordAction } from "@/components/ui/RecordLayout";
 import { usePermission } from "@/features/auth/permission-hooks";
 import { useListPage } from "@/hooks/useListPage";
@@ -160,7 +160,7 @@ export function TripDetail({id}: {id: string}) {
       setError(shippingErrorMessage(error, errors) + (note ? ` (${note.number})` : ""));
     } finally { setBusy(false); }
   }
-  const back = <Link href="/shipping/trips" className={buttonClass()}>{t("back")}</Link>;
+  const back = <BackLink href="/shipping/trips">{t("back")}</BackLink>;
   if (!trip) return <PageFrame section="Shipping" title={t("title")} action={back}>
     {loadError ? <Notice tone="danger" role="alert">{loadError}</Notice> : <p className={s.muted}>{messages("loading.default")}</p>}
   </PageFrame>;

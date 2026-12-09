@@ -8,7 +8,19 @@ from app.core.audit import AuditActor, AuditRequestContext, PlatformAuditService
 from app.core.security_models import AuthSecurityEvent
 from app.platform.infrastructure.models import PlatformActivityLog
 from app.main import app
-from app.platform.api.routes_platform_audit import _csv_safe
+from app.platform.api.routes_platform_audit import _csv_safe, _views
+
+
+def test_tenant_actor_name_is_localized_without_changing_platform_audit_snapshot(db, test_org, test_user):
+    test_user.full_name = "اسم المستخدم"
+    test_user.full_name_en = "Live audit actor"
+    event = AuthSecurityEvent(event_type="login_success", actor_type="tenant", account_type="tenant",
+                              account_id=test_user.id, organization_id=test_org.id, actor_name_snapshot="Original name")
+    db.add(event)
+    db.flush()
+    row = _views(db, [event], lang="en")[0]
+    assert row.actor_display_name == "Live audit actor"
+    assert row.actor_name_snapshot == event.actor_name_snapshot == "Original name"
 
 
 @pytest.mark.parametrize("key", [

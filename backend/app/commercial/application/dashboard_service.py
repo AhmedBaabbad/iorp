@@ -10,6 +10,7 @@ figures only (commercial/application/visibility.py); amounts keep their currency
   orders_confirmed    sales orders confirmed in the period; confirmed_value_<currency>: their value
   samples_requested   sample requests in the period; overdue_follow_ups: follow-ups past their date now
 """
+from app.core.request_language import current_lang
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -30,6 +31,12 @@ from app.commercial.domain.enums import SampleFinalOutcome
 ATTENTION_LIMIT = 10
 CUSTOMERS_READ, FOLLOW_UPS_READ = "commercial:customers:read", "commercial:follow_ups:read"
 EXPIRY_DAYS, DRAFT_DAYS = 7, 7
+
+
+def _customer_label():
+    """The customer's name in the request's language, falling back to the other one (the dashboard prints it as is)."""
+    first, second = (Customer.name_en, Customer.name_ar) if current_lang() == "en" else (Customer.name_ar, Customer.name_en)
+    return func.coalesce(first, second, Customer.name).label("name")
 
 
 class CommercialDashboard:
@@ -95,7 +102,7 @@ class CommercialDashboard:
             if w.start <= as_day(day) < w.end:
                 by_status[status] += 1
         board.breakdowns.append(breakdown("quotes_by_status", list(by_status.items()), style="donut"))
-        soon = self.db.execute(self._mine(select(Quote.id, Quote.quote_number, Quote.valid_until, Customer.name)
+        soon = self.db.execute(self._mine(select(Quote.id, Quote.quote_number, Quote.valid_until, _customer_label())
                                           .join(Customer, Customer.id == Quote.customer_id)
                                           .where(Quote.organization_id == self.org, Quote.status == QuoteStatus.ISSUED,
                                                  Quote.valid_until >= w.at(w.today), Quote.valid_until < w.at(w.today + timedelta(days=EXPIRY_DAYS + 1)))
@@ -106,7 +113,7 @@ class CommercialDashboard:
 
     def _orders(self, w: Window, board: Dashboard) -> None:
         orders = self.db.execute(self._mine(select(CommercialOrder.id, CommercialOrder.confirmed_at, CommercialOrder.currency,
-                                                   CommercialOrder.customer_id, Customer.name)
+                                                   CommercialOrder.customer_id, _customer_label())
                                             .join(Customer, Customer.id == CommercialOrder.customer_id)
                                             .where(CommercialOrder.organization_id == self.org, CommercialOrder.confirmed_at.is_not(None),
                                                    CommercialOrder.confirmed_at >= w.at(w.previous_start), CommercialOrder.confirmed_at < w.at(w.end)),
@@ -134,7 +141,7 @@ class CommercialDashboard:
                                                    .where(CommercialOrder.organization_id == self.org), CommercialOrder.customer_id, ORDERS_READ)
                                         .group_by(CommercialOrder.status)).all())
         board.breakdowns.append(breakdown("orders_by_status", list(statuses.items()), style="donut"))
-        stale = self.db.execute(self._mine(select(CommercialOrder.id, CommercialOrder.order_number, CommercialOrder.created_at, Customer.name)
+        stale = self.db.execute(self._mine(select(CommercialOrder.id, CommercialOrder.order_number, CommercialOrder.created_at, _customer_label())
                                            .join(Customer, Customer.id == CommercialOrder.customer_id)
                                            .where(CommercialOrder.organization_id == self.org, CommercialOrder.status == CommercialOrderStatus.DRAFT,
                                                   CommercialOrder.created_at < w.at(w.today - timedelta(days=DRAFT_DAYS)))
@@ -144,7 +151,7 @@ class CommercialDashboard:
                                              href=f"/commercial-orders/{order_id}", severity="info"))
 
     def _samples(self, w: Window, board: Dashboard) -> None:
-        rows = self.db.execute(self._mine(select(Sample.id, Sample.request_date, Sample.status, Sample.sample_code, Sample.final_outcome, Customer.name)
+        rows = self.db.execute(self._mine(select(Sample.id, Sample.request_date, Sample.status, Sample.sample_code, Sample.final_outcome, _customer_label())
                                           .join(Customer, Customer.id == Sample.customer_id).where(Customer.organization_id == self.org),
                                           Sample.customer_id, SAMPLES_READ)).all()
         board.cards.append(card("samples_requested", w, count_by_day(as_day(r.request_date) for r in rows), href="/samples"))
@@ -167,7 +174,7 @@ class CommercialDashboard:
     def _follow_ups(self, w: Window, board: Dashboard) -> None:
         now = utc_now()
         tomorrow = w.at(now.date() + timedelta(days=1))
-        statement = (select(FollowUp.id, FollowUp.due_date, FollowUp.reason, Customer.name)
+        statement = (select(FollowUp.id, FollowUp.due_date, FollowUp.reason, _customer_label())
                      .join(Customer, Customer.id == FollowUp.customer_id)
                      .where(Customer.organization_id == self.org, FollowUp.status.in_((FollowUpStatus.PENDING, FollowUpStatus.IN_PROGRESS)),
                             FollowUp.due_date < now + timedelta(days=7)))

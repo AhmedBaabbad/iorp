@@ -7,8 +7,11 @@
  *  - DialogFooter: cancel, then the confirm button (red when it is destructive);
  *  - Details / Timeline: read-only fields and a history list. */
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useFloatingLayer } from "./floating-layer";
 import css from "./record-layout.module.css";
 
 export type Tone = "neutral" | "info" | "progress" | "success" | "warning" | "danger" | "muted";
@@ -21,6 +24,12 @@ export const buttonStyles = css;
 export const buttonClass = (kind: "primary" | "secondary" | "danger" | "dangerSolid" = "secondary") =>
   `${css.button} ${kind === "secondary" ? "" : css[kind]}`;
 
+export function BackLink({href, children}: {href: string; children: ReactNode}) {
+  return <Link href={href} className={buttonClass()}>
+    <span className={css.backArrow} aria-hidden="true">←</span>{children}
+  </Link>;
+}
+
 export function ActionButton({ action, kind = "secondary" }: { action: RecordAction; kind?: "primary" | "secondary" | "danger" }) {
   const className = buttonClass(kind);
   if (action.href && !action.disabled) return <Link href={action.href} className={className}>{action.label}</Link>;
@@ -29,21 +38,62 @@ export function ActionButton({ action, kind = "secondary" }: { action: RecordAct
 
 /** A button that opens a short list of choices (e.g. print in Arabic or in English); closes on choice, outside click or Escape. */
 export function MenuButton({ label, items, disabled }: { label: string; items: RecordAction[]; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  return <PathMenuButton key={pathname} label={label} items={items} disabled={disabled} />;
+}
+
+function PathMenuButton({ label, items, disabled }: { label: string; items: RecordAction[]; disabled?: boolean }) {
+  const [opening, setOpening] = useState<"first" | "last" | null>(null);
+  const open = opening !== null;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const id = useId();
+  useFloatingLayer(open, trigger, menu);
+  const close = (returnFocus = false) => {
+    setOpening(null);
+    if (returnFocus) trigger.current?.focus();
+  };
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [open]);
-  return <div ref={root} className={css.menu}>
-    <button type="button" className={css.button} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(value => !value)}>
+    const options = menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)');
+    if (options?.length) options[opening === "last" ? options.length - 1 : 0].focus();
+    else trigger.current?.focus();
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!trigger.current?.contains(target) && !menu.current?.contains(target)) close();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [opening, open]);
+  return <div className={css.menu}>
+    <button ref={trigger} type="button" className={css.button} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
+      onClick={() => open ? close() : setOpening("first")}
+      onKeyDown={event => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setOpening(event.key === "ArrowUp" ? "last" : "first");
+        } else if (event.key === "Escape" && open) close(true);
+      }}>
       {label} <span aria-hidden="true">▾</span></button>
-    {open && <ul role="menu" className={css.menuList}>{items.map(item => <li key={item.key} role="none">
-      <button type="button" role="menuitem" className={css.button} disabled={item.disabled}
-        onClick={() => { setOpen(false); item.onClick?.(); }}>{item.label}</button></li>)}</ul>}
+    {open && createPortal(<ul ref={menu} id={id} role="menu" aria-label={label} className={css.menuList}
+      onKeyDown={event => {
+        if (event.key === "Escape" || event.key === "Tab") {
+          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
+          close(true);
+          return;
+        }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const options = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'));
+        const current = options.indexOf(document.activeElement as HTMLElement);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+          : (current + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length;
+        options[next]?.focus();
+      }}>{items.map(item => <li key={item.key} role="none">
+      {item.href && !item.disabled
+        ? <Link role="menuitem" tabIndex={-1} href={item.href} className={css.button} onClick={() => close(true)}>{item.label}</Link>
+        : <button type="button" role="menuitem" tabIndex={-1} className={css.button} disabled={item.disabled}
+          onClick={() => { close(true); item.onClick?.(); }}>{item.label}</button>}</li>)}</ul>, document.body)}
   </div>;
 }
 

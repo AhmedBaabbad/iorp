@@ -4,6 +4,7 @@ import {useTranslations} from "next-intl";
 import {Dialog} from "@/components/ui/Dialog";
 import {Combobox} from "@/components/ui/Combobox";
 import {DialogFooter, Notice} from "@/components/ui/RecordLayout";
+import {ListSelect, useListName} from "@/features/masterdata";
 import {TransportSelection} from "@/features/reference-directory/DirectorySelect";
 import s from "@/features/production-demands/demands.module.css";
 import {shippingErrorMessage, todayIso} from "../shipping-errors";
@@ -14,6 +15,7 @@ export function TransportDialog({trip, shipmentId, onClose, onSave}: {trip?: Tri
   const shipping = useTranslations("shipping");
   const directory = useTranslations("directory");
   const errors = useTranslations("shipping.errors");
+  const vehicleTypeName = useListName("vehicle_type");
   const [data, setData] = useState<TripDraft>(() => trip ? {
     mode: trip.mode, trip_date: trip.trip_date, driver_id: trip.driver_id, vehicle_id: trip.vehicle_id,
     carrier_id: trip.carrier_id, driver_name: trip.driver_name, driver_phone: trip.driver_phone, driver_id_no: trip.driver_id_no,
@@ -23,7 +25,7 @@ export function TransportDialog({trip, shipmentId, onClose, onSave}: {trip?: Tri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fields = data.mode === "carrier" ? (["carrier_name", "tracking_no"] as const)
-    : (["driver_name", "driver_phone", "driver_id_no", "vehicle_plate", "vehicle_type"] as const);
+    : (["driver_name", "driver_phone", "driver_id_no", "vehicle_plate"] as const);
   return <Dialog title={t(trip ? "edit" : shipmentId ? "createForNote" : "create")} busy={busy} onClose={onClose} onSubmit={event => {
     event.preventDefault(); setBusy(true); setError("");
     void onSave({...data, shipment_id: shipmentId}).catch(error => setError(shippingErrorMessage(error, errors))).finally(() => setBusy(false));
@@ -41,6 +43,12 @@ export function TransportDialog({trip, shipmentId, onClose, onSave}: {trip?: Tri
     {fields.map(field => <label key={field} className={s.field}>{shipping(`fields.${field}`)}<input value={data[field] ?? ""}
       readOnly={field.startsWith("driver_") ? Boolean(data.driver_id) : field.startsWith("vehicle_") ? Boolean(data.vehicle_id) : field === "carrier_name" && Boolean(data.carrier_id)}
       onChange={event => setData(old => ({...old, [field]: event.target.value}))}/></label>)}
+    {data.mode !== "carrier" && <label className={s.field}>{shipping("fields.vehicle_type")}
+      {data.vehicle_id
+        ? <input readOnly value={data.vehicle_type ? vehicleTypeName(data.vehicle_type) : ""}/>
+        : <ListSelect list="vehicle_type" ariaLabel={shipping("fields.vehicle_type")} value={data.vehicle_type ?? ""}
+          onChange={vehicle_type => setData(old => ({...old, vehicle_type}))}/>}
+    </label>}
     {data.mode === "factory_delivery" && !data.driver_id && <Combobox label={t("driverAffiliation")} value={data.driver_affiliation}
       options={[{id:"internal",name:t("internal")},{id:"external",name:t("external")}]}
       onChange={id => setData(old => ({...old, driver_affiliation: id || null}))}/>}

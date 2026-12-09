@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -356,7 +357,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     setBusy(key); setError("");
     try { const result = await action(); if (result) setX(result); setDialog(null); } catch (e) { setError(procurementErrorMessage(e, errors)); } finally { setBusy(null); }
   }
-  const back = <Link href="/purchase-orders" className={s.button}>{t("orders.back")}</Link>;
+  const back = <BackLink href="/purchase-orders">{t("orders.back")}</BackLink>;
   if (loading) return <PageFrame title={t("orders.detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("orders.detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("orders.notFound")}</p></PageFrame>;
   const taxed = Number(x.tax_rate) > 0;

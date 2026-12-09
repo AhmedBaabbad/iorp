@@ -40,7 +40,8 @@ class ProductInfo:
     default_unit: str | None = None
 
     def name(self, lang: str) -> str:
-        return self.name_ar if lang == "ar" else self.name_en
+        preferred, fallback = (self.name_ar, self.name_en) if lang == "ar" else (self.name_en, self.name_ar)
+        return (preferred or "").strip() or (fallback or "").strip()
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class ProductCatalog(Protocol):
     def products(self, db: Session, organization_id: UUID, keys: Iterable[str]) -> dict[str, ProductInfo]: ...
     def settings(self, db: Session, organization_id: UUID) -> BusinessSettings: ...
     def sample_products(self, db: Session, organization_id: UUID) -> list[ProductInfo]: ...
+    def names_by_id(self, db: Session, organization_id: UUID, ids: Iterable[UUID], lang: str) -> dict[UUID, str]: ...
     def validate_sample_properties(self, db: Session, organization_id: UUID, key: str, values: dict,
                                    *, existing_key: str | None = None, existing_values: dict | None = None) -> dict: ...
 
@@ -77,6 +79,12 @@ def products(db: Session, organization_id: UUID, keys: Iterable[str]) -> dict[st
     """{key: product} for the keys that are products (active or not); legacy texts are simply absent."""
     keys = {k for k in keys if k}
     return _provider.products(db, organization_id, keys) if _provider and keys else {}
+
+
+def product_names_by_id(db: Session, organization_id: UUID, ids: Iterable[UUID], lang: str) -> dict[UUID, str]:
+    """{product id: name in lang (fallback: the other language)}, for records that keep the id of a product."""
+    ids = {i for i in ids if i}
+    return _provider.names_by_id(db, organization_id, ids, lang) if _provider and ids else {}
 
 
 def business_settings(db: Session, organization_id: UUID) -> BusinessSettings:

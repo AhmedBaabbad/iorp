@@ -9,6 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 
 from app.core.interfaces import audit_trail
 from app.core.interfaces import notifications as N
+from app.core.interfaces.customer_delivery import localized_customer_names
 from app.core.interfaces.user_directory import directory
 from app.core.pagination import page_of, paginate
 from app.core.utils import utc_now
@@ -29,6 +30,13 @@ def _plain(value):
     if isinstance(value, (UUID, Decimal, date, datetime)):
         return str(value)
     return value
+
+
+def _reference_id(value):
+    try:
+        return UUID(str(value)) if value else None
+    except ValueError:
+        return None
 
 
 def recipients(db, organization_id, audience: N.Audience, actor_user_id=None) -> set[UUID]:
@@ -102,13 +110,23 @@ class InboxService:
             select(Announcement.id).where(Announcement.requires_ack.is_(True))))
 
     def view(self, rows) -> list[dict]:
+        org = self.tenant.organization_id
+        actor_names = directory().names(self.db, org, (row.actor_user_id for row in rows))
+        customer_ids = {row.id: _reference_id((row.params or {}).get("customer_id"))
+                        for row in rows if row.resource_type == "shipment_return"}
+        customer_names = localized_customer_names(self.db, org, customer_ids.values())
         ids = {r.announcement_id for r in rows if r.announcement_id}
         notes = {a.id: a for a in self.db.scalars(select(Announcement).where(Announcement.id.in_(ids)))} if ids else {}
         out = []
         for r in rows:
             a = notes.get(r.announcement_id)
-            out.append(dict(id=r.id, event=r.event, category=r.category, severity=r.severity, params=r.params or {}, link=r.link,
-                            actor_name=r.actor_name, created_at=r.created_at, read=r.read_at is not None, settled=r.settled_at is not None,
+            params = dict(r.params or {})
+            if r.id in customer_ids:
+                params.pop("customer_id", None)
+            if name := customer_names.get(customer_ids.get(r.id)):
+                params["customer"] = name
+            out.append(dict(id=r.id, event=r.event, category=r.category, severity=r.severity, params=params, link=r.link,
+                            actor_name=actor_names.get(r.actor_user_id, r.actor_name), created_at=r.created_at, read=r.read_at is not None, settled=r.settled_at is not None,
                             announcement=None if a is None else dict(id=a.id, title=a.title, body=a.body, requires_ack=a.requires_ack,
                                                                      acknowledged=r.acknowledged_at is not None)))
         return out

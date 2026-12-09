@@ -1,5 +1,6 @@
 "use client";
 import { RecordCombobox } from "@/components/ui/RecordCombobox";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -52,7 +53,7 @@ export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectio
     finally { setBusy(false); }
   }
 
-  const back = <Link href={rejection?.production_order_id ? `/quality-rejections?order=${rejection.production_order_id}` : "/quality-rejections"} className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href={rejection?.production_order_id ? `/quality-rejections?order=${rejection.production_order_id}` : "/quality-rejections"}>{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!rejection) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const r = rejection;

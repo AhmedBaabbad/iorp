@@ -1,5 +1,6 @@
 "use client";
 import { customerDisplayName } from "@/lib/customer-name";
+import { BackLink } from "@/components/ui/RecordLayout";
 import { UnitLabel } from "@/components/UnitLabel";
 import Link from "next/link";
 import {Tabs} from "@/components/ui/Tabs";
@@ -52,7 +53,7 @@ export function DemandDetail({ id }: { id: string }) {
     try { await demandsApi.remove(id); router.push("/production/demands"); } catch (e) { setError(errorKey(e)); setBusy(false); }
   }
   return <PageFrame title={d?.demand_number ?? t("detailTitle")} subtitle={t("detailTitle")}>
-    <Link href="/production/demands" className={s.button}>{t("backToList")}</Link><ErrorMessage code={error} />
+    <BackLink href="/production/demands">{t("backToList")}</BackLink><ErrorMessage code={error} />
     {!d && !error && <p>{t("loading")}</p>}
     {d && <><Tabs label={t("detailTitle")} items={[{id:"data",label:t("details"),content:<><section className={s.panel}>
       <div className={s.toolbar}><Badge value={d.status} /><Badge value={d.priority} priority />

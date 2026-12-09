@@ -6,10 +6,35 @@ from app.core.location_fields import city_text
 
 
 class CustomerDeliveryProvider:
+    def matching_customer_ids(self, db, org, text):
+        from app.commercial.infrastructure.models import Customer
+
+        return list(db.scalars(select(Customer.id).where(
+            Customer.organization_id == org,
+            Customer.name_ar.icontains(text, autoescape=True) | Customer.name_en.icontains(text, autoescape=True),
+        )))
+
+    def localized_names(self, db, org, customer_ids, lang):
+        from app.commercial.infrastructure.models import Customer
+
+        rows = db.execute(select(Customer.id, Customer.name_ar, Customer.name_en).where(
+            Customer.organization_id == org, Customer.id.in_(customer_ids),
+        ))
+        result = {}
+        for customer_id, arabic, english in rows:
+            preferred, fallback = (english, arabic) if lang == "en" else (arabic, english)
+            if name := (preferred or "").strip() or (fallback or "").strip():
+                result[customer_id] = name
+        return result
+
     def customer_name(self, db, org, customer_id):
         from app.commercial.infrastructure.models import Customer
 
-        return db.scalar(select(Customer.name).where(Customer.organization_id == org, Customer.id == customer_id))
+        from app.commercial.domain.customer_names import document_customer_name
+        from app.core.request_language import current_lang
+
+        row = db.scalar(select(Customer).where(Customer.organization_id == org, Customer.id == customer_id))
+        return document_customer_name(row, current_lang()) if row else None
 
     def query(self,org,customer_id,kind):
         if kind not in ('contacts','sites'):raise HTTPException(404,'DIRECTORY_UNKNOWN')

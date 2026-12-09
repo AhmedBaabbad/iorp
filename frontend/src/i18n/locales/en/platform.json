@@ -329,7 +329,7 @@
     }
   },
   "organizationDetail": {
-    "backToList": "Back to organizations",
+    "backToList": "Back to organizations list",
     "pageTitle": "Organization details",
     "languageLabel": "Language",
     "dismiss": "Dismiss notification",

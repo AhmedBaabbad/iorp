@@ -1,5 +1,6 @@
 import base64
 import re
+from decimal import Decimal
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -8,12 +9,23 @@ ROOT = Path(__file__).parent
 NUMERIC = re.compile(r'^[-+]?\d[\d,]*(\.\d+)?(\s?%|\s[A-Za-z]{1,6})?$')
 
 
+def as_entered(value):
+    """Every printed value passes here: a decimal prints as entered (5.000 -> 5, 0.350 -> 0.35), never with the
+    column's padding. Money is formatted to two places by its builder before it reaches a template, so it is text here."""
+    if isinstance(value, Decimal) and value.is_finite():
+        return format(value.normalize(), 'f')
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def is_numeric(value):
     return bool(NUMERIC.match(str(value).strip())) if value is not None else False
 
 
 def render_layout(context, template_roots, templates=('base.html', 'header.html', 'footer.html')):
-    environment = Environment(loader=FileSystemLoader([ROOT / 'templates', *template_roots]), autoescape=select_autoescape(['html']))
+    environment = Environment(loader=FileSystemLoader([ROOT / 'templates', *template_roots]), autoescape=select_autoescape(['html']),
+                              finalize=as_entered)
     environment.tests['numeric'] = is_numeric
     environment.tests['spec_range'] = lambda value: bool(re.search(r'\d\s*\u2013\s*[+-]?\d', str(value)))
     fonts = ''.join("@font-face{font-family:'%s';src:url(data:font/ttf;base64,%s) format('truetype');font-weight:100 900;}" %

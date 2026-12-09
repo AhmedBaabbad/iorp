@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/ui/RecordLayout";
 import { RecordCombobox } from "@/components/ui/RecordCombobox";
 /**
  * The organization's audit trail (ORG-AUDIT-002): who changed what in its administration — users, roles, permissions,
@@ -133,7 +134,7 @@ export function AuditLogDetailPage({ id }: { id: string }) {
   useEffect(() => { if (allowed) apiClient<AuditEntry>(`/admin/audit-log/${id}`).then(setEntry).catch(() => setError(true)); }, [allowed, id]);
   if (!allowed) return <AccessDeniedMessage />;
   return <PageFrame section={t("section")} title={entry ? operation(entry.action) : t("detailTitle")}
-    action={<Link href="/admin/audit-log" style={sharedStyles.secondaryButton}>{t("back")}</Link>}>
+    action={<BackLink href="/admin/audit-log">{t("back")}</BackLink>}>
     {error ? <div role="alert" style={sharedStyles.error}>{t("error")}</div> : !entry ? <p>{t("loading")}</p> : <div style={{ display: "grid", gap: 16 }}>
       <section style={CARD}>
         <DetailList rows={[

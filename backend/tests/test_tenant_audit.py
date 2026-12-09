@@ -80,6 +80,20 @@ def test_a_permission_is_named_in_both_languages(client, db, test_org, audit_hea
     assert shown["permission_names"]["procurement:purchase_orders:approve"]["en"]
 
 
+def test_audit_resolves_live_user_names_in_view_and_export(client, db, test_org, test_user, audit_headers):
+    test_user.full_name = "اسم المستخدم"
+    test_user.full_name_en = "Live user name"
+    log_tenant_audit(db, test_org.id, USER_UPDATED, "user", test_user.id, test_user.id,
+                     actor_name="Historical actor", target_display="Historical target")
+    db.commit()
+    headers = {**audit_headers, "X-IORP-Language": "en"}
+    entry = client.get(API, headers=headers).json()["items"][0]
+    assert entry["entity_name"] == entry["actor_name"] == "Live user name"
+    assert client.get(f"{API}/{entry['id']}", headers=headers).json()["entity_name"] == "Live user name"
+    exported = client.get(f"{API}/export?locale=en", headers=headers)
+    assert "Live user name" in exported.text and "Historical target" not in exported.text
+
+
 def test_other_organizations_are_invisible_and_permission_is_required(client, db, test_org, audit_headers):
     other = Organization(name="Other", code="other-audit", status=OrganizationStatus.ACTIVE, timezone="UTC")
     db.add(other); db.commit()

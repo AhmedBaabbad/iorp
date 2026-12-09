@@ -1,8 +1,13 @@
 from decimal import Decimal
+import os
+from pathlib import Path
 from uuid import UUID
 
 from app.shipping.reporting.document import DeliveryNoteParams, build as build_note
 from app.shipping.reporting.manifest import ManifestParams, build as build_manifest
+from app.core.reporting.service import ReportingService
+from app.commercial.infrastructure.models import Customer
+from app.masterdata.infrastructure.models import ListItem, Product
 from app.shipping.domain import permissions as P
 from tests.shipping.test_fulfilment import line, order_for, sale, summary
 from tests.shipping.test_shipments import ROOT, code, go, ship  # noqa: F401
@@ -92,6 +97,89 @@ def test_shared_departure_outcomes_and_print_privacy(ship):
     assert rescheduled.status_code == 200 and rescheduled.json()["trip"] is None
     redeparted = go(ship, rescheduled.json(), "dispatch")
     assert redeparted.status_code == 200 and redeparted.json()["trip"]["id"] != trip["id"]
+
+
+def test_shipping_screens_and_manifest_use_requested_customer_language(ship):
+    ship.customer.name_ar = "عميل الرحلة"
+    ship.customer.name_en = "Manifest customer"
+    ship.db.add_all([
+        Product(organization_id=ship.org.id, code="PRD-MANIFEST", key="manifest_strap",
+                name_ar="شريط تغليف", name_en="Packing strap", created_by_user_id=ship.user.id),
+        ListItem(organization_id=ship.org.id, list="city", key="riyadh", name_ar="الرياض", name_en="Riyadh"),
+        ListItem(organization_id=ship.org.id, list="vehicle_type", key="box_truck", name_ar="شاحنة صندوق", name_en="Box truck"),
+    ])
+    ship.db.commit()
+    second_customer = Customer(organization_id=ship.org.id, customer_code="C-MANIFEST",
+                               name="Second customer", name_ar="العميل الثاني", name_en="Second customer")
+    ship.db.add(second_customer)
+    ship.db.commit()
+    first_order, second_order = order_for(ship), order_for(ship, customer=second_customer)
+    for order in (first_order, second_order):
+        order.items[0].product_type = "manifest_strap"
+    ship.db.commit()
+    notes = []
+    for customer, order, address in (
+        (ship.customer, first_order, "Warehouse A, Gate 1"),
+        (ship.customer, first_order, "Warehouse A, Gate 1"),
+        (second_customer, second_order, "Warehouse B, Gate 2"),
+    ):
+        notes.append(ready_note(
+            ship, note_type="sale", customer_id=str(customer.id), lines=[line(order, "1.25") for _ in range(6)],
+            delivery_city="riyadh", delivery_address=address, consignee_name="Receiving desk", consignee_phone="0551234567",
+        ))
+    note = notes[0]
+    trip = make_trip(ship, vehicle_type="box_truck", driver_phone="0557654321", driver_id_no="1234567890")
+    attached = attach(ship, trip, *notes)
+    assert attached.status_code == 200
+    stops = sorted(attached.json()["stops"], key=lambda stop: not any(row["id"] == note["id"] for row in stop["notes"]))
+    reordered = ship.client.put(f"{TRIPS}/{trip['id']}/stops", json={"stop_ids": [stop["id"] for stop in stops]})
+    assert reordered.status_code == 200
+    departed = ship.client.post(f"{TRIPS}/{trip['id']}/depart", json={"gate_weight_kg": "23"})
+    assert departed.status_code == 200, departed.text
+    assert go(ship, note, "deliver", received_by_name="Receiving desk").status_code == 200
+    assert go(ship, notes[2], "fail", reason="site_closed").status_code == 200
+
+    for lang, selected, other in (
+        ("ar", "عميل الرحلة", "Manifest customer"),
+        ("en", "Manifest customer", "عميل الرحلة"),
+    ):
+        headers = {"X-IORP-Language": lang}
+        listed = ship.client.get(ROOT, headers=headers, params={"search": selected})
+        assert listed.status_code == 200
+        assert next(row for row in listed.json() if row["id"] == note["id"])["customer_name"] == selected
+        detail = ship.client.get(f"{TRIPS}/{trip['id']}", headers=headers)
+        assert detail.status_code == 200
+        assert detail.json()["stops"][0]["customer_name"] == selected
+        assert len(detail.json()["stops"]) == 2 and detail.json()["note_count"] == 3
+        trips = ship.client.get(TRIPS, headers=headers, params={"search": selected})
+        assert trips.status_code == 200 and trips.json()["items"][0]["id"] == trip["id"]
+        preview = ship.client.post("/api/v1/reports/shipping.trip_manifest/preview",
+                                   json={"trip_id": trip["id"], "lang": lang})
+        assert preview.status_code == 200
+        assert selected in preview.text and other not in preview.text
+        assert preview.text.count('class="manifest-receiver"') == 3
+        assert first_order.order_number in preview.text and second_order.order_number in preview.text
+        for value in ("1234567890", "+966557654321", "+966551234567", "22.5", "2.22"):
+            assert value in preview.text
+        assert ("Site closed" if lang == "en" else "الموقع مغلق") in preview.text
+        assert ("Gate weighing" if lang == "en" else "وزن البوابة") in preview.text
+        assert ("Storekeeper" if lang == "en" else "أمين المستودع") in preview.text
+        for english, arabic in (("Packing strap", "شريط تغليف"), ("Riyadh", "الرياض"), ("Box truck", "شاحنة صندوق")):
+            assert (english if lang == "en" else arabic) in preview.text
+            assert (arabic if lang == "en" else english) not in preview.text
+        if sample_path := os.environ.get("MANIFEST_REVIEW_HTML_DIR"):
+            output = Path(sample_path)
+            output.mkdir(parents=True, exist_ok=True)
+
+            class ReviewRenderer:
+                def render(self, html, header, footer, landscape=False, margins=None):
+                    for part, content in (("body", html), ("header", header), ("footer", footer)):
+                        (output / f"manifest-{lang}-{part}.html").write_text(content, encoding="utf-8")
+                    return b"%PDF-1.4", 1
+
+            ReportingService(ship.db, ship.ctx.tenant, lambda _: True, "Reviewer", renderer=ReviewRenderer()).generate(
+                "shipping.trip_manifest", {"trip_id": trip["id"], "lang": lang}, "pdf",
+            )
 
 
 def test_trip_enforces_cumulative_over_tolerance(ship):

@@ -7,7 +7,7 @@ import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 const api=vi.hoisted(()=>({history:vi.fn()}));
 vi.mock("@/hooks/useFormatter",()=>({useFormatter:()=>({dateTime:(v:string)=>v,date:(v:string)=>v})}));
 vi.mock("@/lib/api-client",()=>({apiClient:api.history}));
-vi.mock("@/features/masterdata",()=>({useProducts:()=>[]}));
+vi.mock("@/features/masterdata",()=>({useListName:()=>(key?:string|null)=>key??"—",useProducts:()=>[]}));
 let messages:Awaited<ReturnType<typeof loadMessages>>;
 beforeAll(async()=>{messages=await loadMessages("ar");});
 beforeEach(()=>{vi.clearAllMocks();window.history.replaceState(null,"","/");});

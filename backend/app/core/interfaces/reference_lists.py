@@ -26,7 +26,8 @@ class ListItemInfo:
     parent_key: str | None = None
 
     def name(self, lang: str) -> str:
-        return self.name_ar if lang == "ar" else self.name_en
+        preferred, fallback = (self.name_ar, self.name_en) if lang == "ar" else (self.name_en, self.name_ar)
+        return (preferred or "").strip() or (fallback or "").strip()
 
 
 class ReferenceLists(Protocol):
@@ -53,7 +54,7 @@ def names(db: Session, organization_id: UUID, list_name: str, values: Iterable[s
     """{stored value: what to print}: an item's name in `lang`, a legacy text as written."""
     values = {v for v in values if v}
     found = list_items(db, organization_id, list_name, values)
-    return {v: (found[v].name(lang) if v in found else v) for v in values}
+    return {v: (found[v].name(lang) or v) if v in found else v for v in values}
 
 
 def unknown_list_values(db: Session, organization_id: UUID, list_name: str, values: Iterable[str], keep: Iterable[str] = ()) -> list[str]:

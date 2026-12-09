@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -193,7 +194,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
     try { setX(await getSupplier(supplierId)); } catch (e) { setError(procurementErrorMessage(e, errors)); } finally { setLoading(false); }
   }, [supplierId, errors]);
   useEffect(() => { void load(); }, [load]);
-  const back = <Link href="/suppliers" className={s.button}>{t("suppliers.back")}</Link>;
+  const back = <BackLink href="/suppliers">{t("suppliers.back")}</BackLink>;
   if (loading) return <PageFrame title={t("suppliers.detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame title={t("suppliers.detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("suppliers.notFound")}</p></PageFrame>;
 

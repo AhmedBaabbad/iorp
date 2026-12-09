@@ -1,11 +1,12 @@
 "use client";
 import { RecordCombobox } from "@/components/ui/RecordCombobox";
+import { localName } from "@/lib/local-name";
+import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import {bilingualText} from "@/lib/bilingual-text";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
 import { Dialog } from "@/components/ui/Dialog";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -60,7 +61,7 @@ export function CertificateDetail({ certificateId }: { certificateId: string }) 
     catch (e) { setError(qualityErrorMessage(e, errors)); } finally { setBusy(null); }
   }
 
-  const back = <Link href="/quality-certificates" className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href="/quality-certificates">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!c) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const editable = c.actions.includes("edit");
@@ -111,7 +112,7 @@ export function CertificateDetail({ certificateId }: { certificateId: string }) 
       <div className={s.tableWrap}><table className={s.table}>
         <thead><tr>{["parameter", "unit", "target", "acceptance", "result", "verdict"].map(k => <th key={k}>{t(`columns.${k}`)}</th>)}</tr></thead>
         <tbody>{c.measurements.map(m => <tr key={m.code}>
-          <td><strong>{ar ? m.name_ar : m.name_en}</strong>{bilingualText(m,"method",ar?"ar":"en")&&<div className={s.muted}>{bilingualText(m,"method",ar?"ar":"en")}</div>}</td>
+          <td><strong>{localName(m, ar ? "ar" : "en")}</strong>{bilingualText(m,"method",ar?"ar":"en")&&<div className={s.muted}>{bilingualText(m,"method",ar?"ar":"en")}</div>}</td>
           <td>{m.unit ?? "—"}</td>
           <td><bdi>{m.kind === "numeric" ? (plain(m.target) ?? "—") : (bilingualText(m,"requirement",ar?"ar":"en")||"—")}</bdi></td>
           <td><bdi>{limits(m,ar?"ar":"en")}</bdi></td>

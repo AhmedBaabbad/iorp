@@ -1,6 +1,8 @@
 from copy import deepcopy
 from sqlalchemy import or_, select
 
+from app.commercial.domain.customer_names import document_customer_name
+from app.core.request_language import current_lang
 from app.core.interfaces.production_demand_lookups import CustomerSummary, QuoteSummary, QuoteItemSummary
 from app.commercial.infrastructure.models import Customer, Quote, QuoteItem
 
@@ -8,7 +10,8 @@ from app.commercial.infrastructure.models import Customer, Quote, QuoteItem
 class CommercialCustomerLookup:
     @staticmethod
     def _summary(row):
-        return CustomerSummary(row.id, row.customer_code, row.name, row.organization_id, row.name_ar, row.name_en)
+        # Other modules print customer_name as is, so it is in the request's language (fallback: the other one).
+        return CustomerSummary(row.id, row.customer_code, document_customer_name(row, current_lang()), row.organization_id, row.name_ar, row.name_en)
 
     def get_customer_summary(self, db, customer_id, organization_id):
         row = db.scalar(select(Customer).where(Customer.id == customer_id, Customer.organization_id == organization_id))

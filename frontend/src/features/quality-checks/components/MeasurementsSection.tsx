@@ -1,5 +1,6 @@
 "use client";
 import {bilingualText} from "@/lib/bilingual-text";
+import { localName } from "@/lib/local-name";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { NumericSpecInput } from "@/components/forms/NumericSpecInput";
 import { parseNumericSpec, formatSpecValue, formatSpecification, numericSpecOrText } from "@/lib/spec-value";
@@ -177,7 +178,7 @@ function MeasurementRow({ m, draft, ar, editable, busy, onDraft }: { m: Measurem
   onDraft: (patch: Partial<Draft>) => void }) {
   const t = useTranslations("quality.measurements");
   const numeric = m.kind === "numeric";
-  const name = ar ? m.name_ar : m.name_en;
+  const name = localName(m, ar ? "ar" : "en");
   const number = (v: string | null) => (v === null ? "—" : String(Number(v)));
   // One box per required reading (more can be added); a pasted list is spread over the boxes.
   const boxes = Math.max(m.readings_required, draft.readings.length, 1);

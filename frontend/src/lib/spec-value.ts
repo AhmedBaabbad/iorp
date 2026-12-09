@@ -31,6 +31,7 @@ export function isSpecRange(value: unknown): value is SpecRange {
 export function formatSpecValue(value: unknown): string {
   if (isSpecRange(value)) {
     if (value.min === value.max) return String(value.min);
+    // A range keeps one shared precision for both ends (0.55 – 0.60); a single value is shown as entered.
     const places = Math.max(0, ...[value.min, value.max].map(n => { const [coefficient, exponent = "0"] = String(n).split("e"); return (coefficient.split(".")[1] ?? "").length - Number(exponent); }));
     return `${(places <= 100 ? value.min.toFixed(places) : String(value.min))} – ${(places <= 100 ? value.max.toFixed(places) : String(value.max))}`;
   }

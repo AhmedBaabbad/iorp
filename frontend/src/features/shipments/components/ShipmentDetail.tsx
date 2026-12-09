@@ -12,7 +12,7 @@ import { MapLink } from "@/components/MapLink";
 import { UnitSelect } from "@/components/forms/UnitSelect";
 import { Dialog } from "@/components/ui/Dialog";
 import { Tabs } from "@/components/ui/Tabs";
-import { Detail, Details, DialogFooter, Notice, RecordHeader, StatusBadge, SummaryCards, Timeline, buttonClass,
+import { BackLink, Detail, Details, DialogFooter, Notice, RecordHeader, StatusBadge, SummaryCards, Timeline,
   type RecordAction } from "@/components/ui/RecordLayout";
 import { PageFrame } from "@/components/layout/page-frame";
 import { useCustomerNames } from "@/features/customers/use-customer-names";
@@ -91,7 +91,7 @@ export function ShipmentDetail({ shipmentId }: { shipmentId: string }) {
     } finally { setBusy(null); }
   }
 
-  const back = <Link href="/shipments" className={buttonClass()}>{t("backToList")}</Link>;
+  const back = <BackLink href="/shipments">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><Notice tone="danger" role="alert">{error || t("notFound")}</Notice></PageFrame>;
 

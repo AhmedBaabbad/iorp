@@ -93,17 +93,17 @@ describe("truck trips", () => {
       return current;
     });
     ui(<TripDetail id="trip"/>);
-    fireEvent.click(await screen.findByRole("button", {name:"Add ready note"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Add shipment"}));
     const picker = within(await screen.findByRole("dialog"));
     fireEvent.click(picker.getByRole("combobox"));
     fireEvent.click(await picker.findByRole("option", {name:/DN-2026-0003/}));
-    fireEvent.click(picker.getByRole("button", {name:"Add ready note"}));
+    fireEvent.click(picker.getByRole("button", {name:"Add shipment"}));
     await waitFor(() => expect(sent("/shipping/trips/trip/notes", "POST")).toEqual({shipment_ids:["s3"]}));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", {name:"Move down"}));
     await waitFor(() => expect(sent("/shipping/trips/trip/stops", "PUT")).toEqual({stop_ids:["b","a"]}));
-    await waitFor(() => expect((screen.getAllByRole("button", {name:"Remove note"})[0] as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getAllByRole("button", {name:"Remove note"})[0]);
+    await waitFor(() => expect((screen.getAllByRole("button", {name:"Remove shipment"})[0] as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getAllByRole("button", {name:"Remove shipment"})[0]);
     await waitFor(() => expect(api.apiClient).toHaveBeenCalledWith("/shipping/trips/trip/notes/s1", expect.objectContaining({method:"DELETE"})));
     await waitFor(() => expect((screen.getByRole("button", {name:"Depart trip"}) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", {name:"Depart trip"}));
@@ -484,7 +484,7 @@ describe("shipment net and gross weights", () => {
     expect(screen.getByRole("columnheader", { name: "Line net weight" })).toBeTruthy();
     expect(screen.getByText("Packaging weight")).toBeTruthy();
     expect(screen.getByText("Gross weight")).toBeTruthy();
-    expect(screen.getByText("Reference: delivery note gross weight.")).toBeTruthy();
+    expect(screen.getByText("Reference: shipment gross weight.")).toBeTruthy();
   });
 });
 
@@ -494,7 +494,7 @@ describe("shipment detail", () => {
       ? Promise.reject(new ApiClientError("x", 400, { detail: { code: "METHOD_DETAILS_REQUIRED", fields: "driver_name,vehicle_plate" } }))
       : Promise.resolve(shipment()));
     ui(<ShipmentDetail shipmentId="s1" />, "ar");
-    expect(await screen.findByText("لتجهيز الإشعار أكمل: اسم السائق، رقم اللوحة")).toBeTruthy();
+    expect(await screen.findByText("لتجهيز الشحنة أكمل: اسم السائق، رقم اللوحة")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "جاهزة للتحميل" })); });
     expect(screen.getByRole("alert").textContent).toBe("أكمل بيانات النقل: اسم السائق، رقم اللوحة");
   });
@@ -503,8 +503,8 @@ describe("shipment detail", () => {
     api.apiClient.mockImplementation((path: string) => Promise.resolve(path === "/shipping/trips" ? {id: "trip"}
       : shipment({status: "ready", delivery_method: null, missing_details: [], actions: ["create_trip"]})));
     ui(<ShipmentDetail shipmentId="s1" />);
-    fireEvent.click(await screen.findByRole("button", {name: "Create a trip for this note"}));
-    const dialog = screen.getByRole("dialog", {name: "Create a trip for this note"});
+    fireEvent.click(await screen.findByRole("button", {name: "Create a trip for this shipment"}));
+    const dialog = screen.getByRole("dialog", {name: "Create a trip for this shipment"});
     changeControl(within(dialog).getByLabelText("Driver"), {target: {value: "Saleh"}});
     changeControl(within(dialog).getByLabelText("Vehicle plate"), {target: {value: "ABC 123"}});
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", {name: "Save"})); });
@@ -598,6 +598,28 @@ describe("SHIP-PR1b: product lines, a pickup's destination and a driver's vehicl
     expect(api.apiClient).toHaveBeenCalledWith("/shipping/directory/drivers/d1/vehicles/v9", { method: "POST" });
     expect(screen.queryByRole("button", { name: "Link it to this driver" })).toBeNull();
   });
+
+  it.each([
+    ["en", "Saved vehicle", "Vehicle type", "Box truck"],
+    ["ar", "المركبة المحفوظة", "نوع المركبة", "شاحنة صندوق"],
+  ] as const)("shows only the localized vehicle type in a saved vehicle dialog (%s)", async (locale, picker, field, label) => {
+    await refreshCatalog();
+    api.apiClient.mockImplementation(async (path: string) => {
+      if (path.startsWith("/masterdata/lists")) {
+        return [{id: "truck-type", list: "vehicle_type", key: "box_truck", name_en: "Box truck", name_ar: "شاحنة صندوق", active: true}];
+      }
+      if (path.startsWith("/shipping/directory/vehicles/options")) {
+        return [{id: "v1", name: "ABC 1", plate: "ABC 1", vehicle_type: "box_truck"}];
+      }
+      return [];
+    });
+    ui(<TransportDialog onClose={() => {}} onSave={async () => {}} />, locale);
+    fireEvent.click(screen.getByRole("combobox", {name: picker}));
+    fireEvent.click(await screen.findByRole("option", {name: /ABC 1/}));
+    await waitFor(() => expect(screen.getByLabelText(field)).toHaveProperty("value", label));
+    expect(screen.queryByDisplayValue("box_truck")).toBeNull();
+    await refreshCatalog();
+  });
 });
 
 describe("shipment lines", () => {
@@ -662,7 +684,7 @@ describe("delivery outcomes", () => {
       reason: "site_closed", attempt: 1, requested_at: "" }] });
     api.apiClient.mockResolvedValueOnce(coming);
     const first = ui(<ShipmentDetail shipmentId="s1" />, "ar");
-    expect(await screen.findByText("لم تُستلم: البضاعة راجعة بالمرتجع RT-2026-0003. استلمها في المصنع ثم أعد إرسال الإشعار أو أغلقه.")).toBeTruthy();
+    expect(await screen.findByText("لم تُستلم: البضاعة راجعة بالمرتجع RT-2026-0003. استلمها في المصنع ثم أعد إرسال الشحنة أو أغلقها.")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "المرتجعات والمستندات" }));
     expect(screen.getByRole("link", { name: "RT-2026-0003" }).getAttribute("href")).toBe("/shipment-returns/r1");
     first.unmount();
@@ -671,7 +693,7 @@ describe("delivery outcomes", () => {
     ui(<ShipmentDetail shipmentId="s1" />);
     expect(await screen.findByText(/The goods are back at the factory/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send again" }));
-    const dialog = screen.getByRole("dialog", { name: "Send the note again" });
+    const dialog = screen.getByRole("dialog", { name: "Send the shipment again" });
     expect(within(dialog).getByText(/attempt 2/)).toBeTruthy();
     expect(within(dialog).queryByLabelText("Driver")).toBeNull();
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Ready for loading" })); });

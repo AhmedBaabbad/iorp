@@ -52,7 +52,7 @@ export function ProductsList() {
       <thead><tr>{["code", "name", "key", "kind", "unit", "properties"].map(c => <th key={c}>{t(`fields.${c}`)}</th>)}</tr></thead>
       <tbody>{rows.map(p => <tr key={p.id} style={p.active ? undefined : { opacity: 0.6 }}>
         <td><Link href={`/master-data/products/${p.id}`}><bdi>{p.code}</bdi></Link></td>
-        <td>{localName(p, locale)}<div className={s.muted}>{locale === "ar" ? p.name_en : p.name_ar}</div>
+        <td>{localName(p, locale)}
           {!p.active && <div className={s.muted}>{t("products.inactive")}</div>}</td>
         <td><bdi dir="ltr">{p.key}</bdi></td>
         <td>{t(`kinds.${p.kind}`)}</td>
@@ -118,7 +118,8 @@ export function ProductForm(props: { productId?: string; initialName?: string; i
   const editor = useProductEditor(props), router = useRouter();
   const t=useTranslations("masterdata");
   const { messages, saved, loading, busy, error, canEdit, valid } = editor;
-  const title = props.productId ? (saved ? `${saved.code} — ${saved.name_ar}` : t("products.editTitle")) : t("products.createTitle");
+  const locale = useLocale();
+  const title = props.productId ? (saved ? `${saved.code} — ${localName(saved, locale)}` : t("products.editTitle")) : t("products.createTitle");
   const back = <Link href="/master-data/products" className={s.button}>{t("products.back")}</Link>;
   return <PageFrame title={title} subtitle={t("products.formSubtitle")} action={back}><RecordHistoryTabs entityType="masterdata_product" entityId={props.productId ?? ""} namespace="masterdata.recordHistory">
     {loading ? <p className={s.muted}>{messages("loading.default")}</p> : <form aria-label={title} onSubmit={async event=>{event.preventDefault();const result=await editor.save();if(result)router.push(`/master-data/products/${result.id}`);}}>

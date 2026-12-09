@@ -1,5 +1,6 @@
 "use client";
 import { OrderShippingBox } from "@/features/shipments/components/OrderShippingBox";
+import { BackLink } from "@/components/ui/RecordLayout";
 import { customerDisplayName } from "@/lib/customer-name";
 
 import Link from "next/link";
@@ -79,7 +80,7 @@ export function CommercialOrderDetail() {
     } catch (e) { setError(salesErrorMessage(e, errors, messages)); } finally { setBusy(null); }
   }
 
-  const back = <Link href="/commercial-orders" className={s.button}>{t("backToList")}</Link>;
+  const back = <BackLink href="/commercial-orders">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (missing || !order) {
     return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;

@@ -1,7 +1,8 @@
 "use client";
+import { BackLink } from "@/components/ui/RecordLayout";
 /* eslint-disable @next/next/no-img-element -- the logo is an authenticated blob URL. */
 
-import Link from "next/link";
+
 import { useLocale, useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import type { FormEvent, ReactNode } from "react";
@@ -142,7 +143,7 @@ function Content() {
   return <main className={css.page} dir={isRtl ? "rtl" : "ltr"}>
     <div className={css.shell}>
       <nav className={css.topbar}>
-        <Link href="/platform/organizations" className={css.backLink}><span>{isRtl ? "→" : "←"}</span>{t("backToList")}</Link>
+        <BackLink href="/platform/organizations">{t("backToList")}</BackLink>
         <div className={css.topbarEnd}><LanguageSwitcher label={t("languageLabel")} />{organization && actionButtons()}</div>
       </nav>
 
@@ -153,7 +154,7 @@ function Content() {
         <span>{loadState === "notFound" ? icons.search : icons.alert}</span>
         <h1>{t(loadState === "notFound" ? "notFoundTitle" : "errorTitle")}</h1>
         <p>{t(loadState === "notFound" ? "notFoundMessage" : "errorMessage")}</p>
-        {loadState === "notFound" ? <Link className={css.primaryLink} href="/platform/organizations">{t("backToList")}</Link> : <button className={css.primaryButton} type="button" onClick={load}>{t("retryButton")}</button>}
+        {loadState === "notFound" ? <BackLink href="/platform/organizations">{t("backToList")}</BackLink> : <button className={css.primaryButton} type="button" onClick={load}>{t("retryButton")}</button>}
       </section>
       : <>
         <header className={css.identityPanel}>

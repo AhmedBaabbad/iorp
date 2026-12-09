@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,7 +49,7 @@ export function WasteRecordDetail({ recordId }: { recordId: string }) {
     catch (e) { setError(wasteErrorMessage(e, t)); setConfirming(false); setBusy(false); }
   }
 
-  const back = <Link href={record ? `/waste-records?order=${record.production_order_id}` : "/waste-records"} className={s.button}>{t("actions.backToList")}</Link>;
+  const back = <BackLink href={record ? `/waste-records?order=${record.production_order_id}` : "/waste-records"}>{t("actions.backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!record) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const labels = record.labels;

@@ -1,4 +1,5 @@
 """Numeric specification values shared by all modules. No persistence or HTTP."""
+import re
 from decimal import Decimal, InvalidOperation
 
 
@@ -45,18 +46,32 @@ def numeric_bounds(value):
         return None
 
 
+def _plain(value):
+    """A number as entered: 5.000 -> 5, 0.350 -> 0.35, 5.25 stays; text stays as typed."""
+    if isinstance(value, bool):
+        return str(value)
+    try:
+        number = Decimal(str(value).strip()) if isinstance(value, (int, float, Decimal, str)) else None
+    except (InvalidOperation, ValueError):
+        number = None
+    if number is None or not number.is_finite() or (isinstance(value, str) and not re.fullmatch(r'-?\d+(\.\d+)?', value.strip())):
+        return str(value)
+    return format(number.normalize(), 'f')
+
+
 def format_spec_value(value, unit=None, lang='en'):
     """Scalar values keep their old spelling; range endpoints share decimal precision."""
     if isinstance(value, dict) and set(value) == {'min', 'max'} and (bounds := numeric_bounds(value)):
         low, high = bounds
+        # A range keeps one shared precision for both ends (0.55 – 0.60, SPEC-RANGE display rule); a single value prints as entered.
         places = max(0, -low.as_tuple().exponent, -high.as_tuple().exponent)
-        text = f'{low:.{places}f} – {high:.{places}f}' if low != high else str(value['min'])
+        text = f'{low:.{places}f} – {high:.{places}f}' if low != high else _plain(low)
     elif isinstance(value, dict):
         text = '; '.join(f'{key}: {format_spec_value(item, lang=lang)}' for key, item in value.items())
     elif isinstance(value, list):
         text = ', '.join(format_spec_value(item, lang=lang) for item in value)
     else:
-        text = '' if value is None else str(value)
+        text = '' if value is None else _plain(value)
     if text and unit:
         from app.core.units import unit_label
         text += ' ' + unit_label(unit, lang)

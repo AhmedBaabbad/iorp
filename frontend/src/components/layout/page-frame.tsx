@@ -6,6 +6,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { createPortal } from "react-dom";
+import { useFloatingLayer } from "@/components/ui/floating-layer";
 
 import { ProtectedRoute, useAuth, useHasAnyPermission } from "@/features/auth";
 import { useCapaAlerts } from "@/features/ncr-reports/use-capa-alerts";
@@ -291,7 +293,9 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const restoredSidebar = useRef<{ element: HTMLElement; pathname: string; mobileOpen: boolean } | null>(null);
-  const footerRef = useRef<HTMLDivElement>(null);
+  const accountTrigger = useRef<HTMLButtonElement>(null);
+  const accountMenu = useRef<HTMLDivElement>(null);
+  useFloatingLayer(menuOpen, accountTrigger, accountMenu);
 
   // Read after the first render, so the server's page and the browser's match.
   useLayoutEffect(() => {
@@ -328,12 +332,17 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
   // The user's menu closes with Escape or a click elsewhere.
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !footerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    accountMenu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const close = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === "Escape") { setMenuOpen(false); accountTrigger.current?.focus(); }
+      } else if (!accountTrigger.current?.contains(event.target as Node) && !accountMenu.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
   }, [menuOpen]);
 
   useEffect(() => {
@@ -472,9 +481,17 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
             })}
           </nav>
 
-          <div className={side.footer} ref={footerRef}>
-            {menuOpen ? (
-              <div className={side.menu} role="menu" aria-label={t("userMenu.label")}>
+          <div className={side.footer}>
+            {menuOpen && createPortal(
+              <div ref={accountMenu} className={side.menu} role="menu" aria-label={t("userMenu.label")}
+                onKeyDown={event => {
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+                  const index = items.indexOf(document.activeElement as HTMLElement);
+                  if (index < 0) return;
+                  event.preventDefault();
+                  items[(index + items.length + (event.key === "ArrowDown" ? 1 : -1)) % items.length]?.focus();
+                }}>
                 <Link href="/admin/profile" className={side.menuItem} role="menuitem"><IconIdCard size={16} />{t("userMenu.profile")}</Link>
                 <Link href="/admin/change-password" className={side.menuItem} role="menuitem"><IconKey size={16} />{t("userMenu.changePassword")}</Link>
                 <Link href="/admin/sessions" className={side.menuItem} role="menuitem"><IconShield size={16} />{t("userMenu.sessions")}</Link>
@@ -486,9 +503,9 @@ export function PageFrame({ title, subtitle, section, action, children }: PageFr
                 <button type="button" className={`${side.menuItem} ${side.menuDanger}`} role="menuitem" onClick={handleSignOut}>
                   <IconLogOut size={16} />{t("userMenu.logout")}
                 </button>
-              </div>
-            ) : null}
-            <button type="button" className={`${side.userCard} ${menuOpen ? side.userCardOpen : ""}`} aria-expanded={menuOpen} aria-haspopup="menu"
+              </div>, document.body)}
+            <button ref={accountTrigger} type="button" className={`${side.userCard} ${menuOpen ? side.userCardOpen : ""}`} aria-expanded={menuOpen} aria-haspopup="menu"
+              onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setMenuOpen(true); } }}
               onClick={() => setMenuOpen((open) => !open)} title={(user?.display_name ?? user?.full_name)}>
               <span className={side.avatar}>{initials}</span>
               <span className={`iorp-user-details ${side.userText}`}>

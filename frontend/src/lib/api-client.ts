@@ -76,7 +76,29 @@ async function readResponse(response: Response) {
     return null;
   }
 
-  return JSON.parse(text);
+  return normalizeDecimals(JSON.parse(text));
+}
+
+/** Numbers are shown as they were entered: the server sends decimals at their column scale ("5.000", "120.50"), so a
+ *  trailing-zero decimal is trimmed ("5", "120.5") on the way in. Only numeric fields are touched (by key), and only
+ *  strings that are a plain decimal, so codes, references, phones and other typed text keep every character. */
+const NUMERIC_KEY = /(quantity|qty|weight|_kg$|_mm$|width|thickness|length|diameter|percent|percentage|_pct$|price|amount|total|cost|rate$|value|^min$|^max$|target|good|scrap|rework|samples|hours|net|gross|difference|tolerance|factor|capacity|speed|output|waste|loss|yield|density|gsm|micron|core|roll)/i;
+const TEXT_KEY = /(_no$|number|code|reference|phone|iban|swift|plate|_id$|^id$|name|label|note|remark|description|address|email|text|token|key$)/i;
+const TRAILING_ZERO_DECIMAL = /^-?\d+\.\d*0$/;
+
+export function trimDecimal(value: string): string {
+  return TRAILING_ZERO_DECIMAL.test(value) ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
+}
+
+export function normalizeDecimals<T>(data: T, key = ""): T {
+  if (typeof data === "string") {
+    return (key && NUMERIC_KEY.test(key) && !TEXT_KEY.test(key) ? trimDecimal(data) : data) as T;
+  }
+  if (Array.isArray(data)) return data.map(item => normalizeDecimals(item, key)) as T;
+  if (data && typeof data === "object") {
+    return Object.fromEntries(Object.entries(data).map(([name, item]) => [name, normalizeDecimals(item, name)])) as T;
+  }
+  return data;
 }
 
 function getOrganizationStatus(data: unknown): OrganizationStatus | null {

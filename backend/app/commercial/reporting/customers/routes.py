@@ -1,3 +1,5 @@
+from app.commercial.domain.customer_names import document_customer_name
+from app.core.request_language import current_lang
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -45,12 +47,12 @@ def lookups(kind:str,q:str=Query('',max_length=120),current=Depends(get_current_
         service=ComplaintService(db,current.tenant)
         if kind=='complaints':
             return [dict(id=str(c.id),label=f'{c.number} — {c.title}') for c in db.scalars(service.filtered(search=q).limit(50))]
-        return [dict(id=str(c.id),label=c.name) for c in db.scalars(service.customers().where((Customer.name_ar.icontains(q,autoescape=True) | Customer.name_en.icontains(q,autoescape=True))).order_by(Customer.name,Customer.id).limit(50))]
+        return [dict(id=str(c.id),label=document_customer_name(c, current_lang())) for c in db.scalars(service.customers().where((Customer.name_ar.icontains(q,autoescape=True) | Customer.name_en.icontains(q,autoescape=True))).order_by(Customer.name,Customer.id).limit(50))]
     if not can(READ) or not any(can(p) for p in PERMISSIONS if not p.endswith('internal_audience')):
         raise HTTPException(403,'REPORT_PERMISSION_DENIED')
     query=scoped(db,current.tenant)
     if kind=='customers':
-        return [dict(id=str(c.id),label=f'{c.customer_code} — {c.name}') for c in db.scalars(query.where(
+        return [dict(id=str(c.id),label=f'{c.customer_code} — {document_customer_name(c, current_lang())}') for c in db.scalars(query.where(
             (Customer.name_ar.icontains(q,autoescape=True) | Customer.name_en.icontains(q,autoescape=True)) | Customer.customer_code.icontains(q,autoescape=True)).limit(50))]
     if kind=='sales_owners':
         ids=db.scalars(query.with_only_columns(Customer.sales_owner_user_id).distinct()).all()
@@ -71,6 +73,7 @@ def lookups(kind:str,q:str=Query('',max_length=120),current=Depends(get_current_
             .where(Sample.customer_id.in_(query.with_only_columns(Customer.id)))
             .distinct().order_by(SampleItem.product_type).limit(LIMIT + 1)))
         definitions=catalog_products(db,current.tenant.organization_id,keys)
-        rows=[dict(id=k,label=(definitions[k].name_ar+' / '+definitions[k].name_en) if k in definitions else k) for k in keys]
-        return [r for r in rows if q.casefold() in (r['label']+' '+r['id']).casefold()][:50]
+        lang=current_lang()
+        rows=[dict(id=k,label=definitions[k].name(lang) if k in definitions else k,search=(definitions[k].name_ar+' '+definitions[k].name_en) if k in definitions else k) for k in keys]
+        return [dict(id=r['id'],label=r['label']) for r in rows if q.casefold() in (r['search']+' '+r['id']).casefold()][:50]
     raise HTTPException(404,'LOOKUP_NOT_FOUND')

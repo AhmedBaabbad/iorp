@@ -18,6 +18,7 @@ class AuditLogResponse(BaseModel):
     actor_id: UUID | None = Field(validation_alias="account_id")
     actor_email_snapshot: str | None
     actor_name_snapshot: str | None
+    actor_display_name: str | None = None
     target_type: str | None
     target_id: str | None
     target_display_snapshot: str | None

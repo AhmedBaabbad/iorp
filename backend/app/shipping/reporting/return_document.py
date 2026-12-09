@@ -1,4 +1,5 @@
 from app.core.specifications import format_spec_value, thickness_value
+from app.core.interfaces.customer_delivery import localized_customer_names
 """The return note (SHIP-004): goods coming back against a delivery note, rendered by the reporting core with the
 company's external identity. Nothing is stored."""
 from decimal import Decimal
@@ -58,7 +59,8 @@ def build(db, tenant, params, selected) -> ReportData:
     approved = approvals.latest(approvals.signatures(db, tenant.organization_id, "shipment_return", [r.id])[r.id], "approve")
     unit = lambda code: unit_label(code, params.lang)  # noqa: E731
     weight = lambda value, code: dict(number=_num(value), unit=unit(code)) if value is not None else None  # noqa: E731
-    party = [(say("العميل", "Customer"), r.customer_name), (say("إشعار التسليم", "Delivery note"), s.shipment_no),
+    customer_name = localized_customer_names(db, tenant.organization_id, [r.customer_id], params.lang).get(r.customer_id, r.customer_name)
+    party = [(say("العميل", "Customer"), customer_name), (say("إشعار التسليم", "Delivery note"), s.shipment_no),
              (say("تاريخ التسليم", "Delivered"), moment(s.delivered_at) if r.kind == R.CUSTOMER else moment(s.dispatched_at)),
              (say("مرجع العميل", "Customer reference"), r.customer_reference or s.customer_reference or "—")]
     if r.kind == R.DELIVERY and r.attempt > 1:

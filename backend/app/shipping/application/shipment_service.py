@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.core.pagination import newest_first, paginate
+from app.core.interfaces.customer_delivery import localized_customer_names, matching_customer_ids
 from app.core.units import to_kilograms
 from app.core.utils import utc_now
 from app.core.interfaces.reference_lists import unknown_list_values
@@ -75,8 +76,10 @@ class ShipmentService:
         if date_to:
             query = query.where(Shipment.shipment_date <= date_to)
         if search:
+            customers = matching_customer_ids(self.db, self.org, search)
             query = query.where(Shipment.shipment_no.icontains(search, autoescape=True) | Shipment.customer_name.icontains(search, autoescape=True)
-                                | Shipment.customer_reference.icontains(search, autoescape=True) | Shipment.vehicle_plate.icontains(search, autoescape=True))
+                                | Shipment.customer_reference.icontains(search, autoescape=True) | Shipment.vehicle_plate.icontains(search, autoescape=True)
+                                | Shipment.customer_id.in_(customers))
         query = query.order_by(*newest_first(Shipment, Shipment.shipment_date, page.sort if page is not None else "newest"))
         if page is not None:
             return paginate(self.db, query, page)
@@ -99,6 +102,7 @@ class ShipmentService:
 
     def views(self, shipments, can, detail=False) -> list[dict]:
         names = user_names(self.db, self.org, [u for s in shipments for u in (s.created_by_user_id, s.dispatched_by_user_id, s.delivered_recorded_by_user_id)])
+        customer_names = localized_customer_names(self.db, self.org, (s.customer_id for s in shipments))
         returns_by = self._returns_of(shipments)
         trips = TripService(self.db, self.tenant).summaries(shipments)
         tolerance = settings(self.db, self.org).weight_tolerance_pct if detail else None
@@ -106,7 +110,8 @@ class ShipmentService:
         for s in shipments:
             totals, returns = rules.totals(s.lines), returns_by[s.id]
             left = available(s, returns)
-            view = dict(delivery_method=rules.effective_method(s), other_weight_kg=s.other_weight_kg, trip=trips.get(s.id), created_by_name=names.get(s.created_by_user_id), dispatched_by_name=names.get(s.dispatched_by_user_id),
+            view = dict(customer_name=customer_names.get(s.customer_id, s.customer_name),
+                        delivery_method=rules.effective_method(s), other_weight_kg=s.other_weight_kg, trip=trips.get(s.id), created_by_name=names.get(s.created_by_user_id), dispatched_by_name=names.get(s.dispatched_by_user_id),
                         delivered_recorded_by_name=names.get(s.delivered_recorded_by_user_id),
                         quantities=[dict(unit=u, quantity=q) for u, q in totals["quantities"].items()], weight_total_kg=totals["weight_kg"],
                         packaging_weight_kg=s.packaging_weight_kg,

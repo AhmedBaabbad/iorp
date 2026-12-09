@@ -1,42 +1,98 @@
-{%- set ar = lang == 'ar' %}{% set d = data.document %}
-<main>
-  <h1>{{ 'بيان تحميل الرحلة' if ar else 'Trip manifest' }} <bdi>{{ d.trip_no }}</bdi></h1>
-  <p>{{ d.trip_date }} · {{ d.status_label }}{% if d.has_exceptions %} · {{ 'مع استثناءات' if ar else 'With exceptions' }}{% endif %}</p>
-  {% if d.mode == 'carrier' %}
-    <p>{{ 'شركة الشحن والتتبع' if ar else 'Carrier and tracking' }} <bdi>{{ d.carrier_name or '' }} {{ d.tracking_no or '' }}</bdi></p>
-  {% else %}
-    <p>{{ 'السائق والجوال والمركبة' if ar else 'Driver, phone and vehicle' }}
-       <bdi>{{ d.driver_name or '' }} {{ d.driver_phone or '' }} {{ d.driver_id_no or '' }} {{ d.vehicle_plate or '' }} {{ d.vehicle_type or '' }}</bdi></p>
-  {% endif %}
-  <h2>{{ 'ترتيب التحميل' if ar else 'Loading order' }}</h2>
-  <ol>{% for stop in d.loading_order %}<li>{{ stop.customer_name }}</li>{% endfor %}</ol>
+{% set d = data.document %}{% set labels = d.labels %}
+{% macro fields(rows) %}
+<dl class="dn-fields">{% for key, value in rows if value is not none and value != '' %}
+  <dt>{{ labels[key] }}</dt><dd><bdi>{{ value }}</bdi></dd>
+{% endfor %}</dl>
+{% endmacro %}
+<main class="dn manifest">
+  <header class="dn-banner">
+    <div class="dn-title">
+      <h1>{{ labels.title }} <bdi>{{ d.trip_no }}</bdi></h1>
+      <span class="dn-flag">{{ labels.shared if d.shared else labels.dedicated }}</span>
+    </div>
+    {{ fields([('trip_date',d.trip_date),('status',d.status_label),('mode',d.mode_label),('departed',d.departed_at)]) }}
+  </header>
+  <div class="dn-columns">
+    <section class="dn-block">
+      <h2>{{ labels.transport }}</h2>
+      {{ fields([('driver',d.driver_name),('phone',d.driver_phone),('identity',d.driver_id_no),
+          ('affiliation',d.affiliation_label),('plate',d.vehicle_plate),('vehicle',d.vehicle_type),
+          ('carrier',d.carrier_name),('tracking',d.tracking_no),('remarks',d.notes)]) }}
+    </section>
+    <section class="dn-block">
+      <h2>{{ labels.overview }}</h2>
+      {{ fields([('stops',d.stops|length),('shipments',d.note_count),('customers',d.customer_count)]) }}
+      {% if d.loading_order %}<h2>{{ labels.loading }}</h2>
+        <ol>{% for stop in d.loading_order %}<li><bdi>{{ stop.customer_name }}</bdi></li>{% endfor %}</ol>
+      {% endif %}
+    </section>
+  </div>
   {% for stop in d.stops %}
-  <section>
-    <h2>{{ 'المحطة' if ar else 'Stop' }} {{ stop.sequence }} <bdi>{{ stop.customer_name }}</bdi></h2>
-    {% for note in stop.notes %}
-      <h3><bdi>{{ note.number }}</bdi></h3>
-      <p>{{ note.address or '' }} {{ note.city or '' }}
-        {% if note.location_url %}<a href="{{ note.location_url }}">{{ 'الخريطة' if ar else 'Map' }}</a>{% endif %}</p>
-      <p>{{ note.recipient or '' }} <bdi>{{ note.phone or '' }}</bdi></p>
-      {% for batch in note.batches %}<p><bdi>{{ batch.order_no }}</bdi>
-        {% if batch.batch %}{{ 'الدفعة' if ar else 'Batch' }} {{ batch.batch }} {{ 'من' if ar else 'of' }} {{ batch.total }}
-        {% else %}{{ 'دفعة مخططة' if ar else 'Planned batch' }} ({{ batch.total }}){% endif %}</p>{% endfor %}
-      <table><thead><tr>
-        <th>{{ 'المنتج' if ar else 'Product' }}</th><th>{{ 'المواصفة' if ar else 'Specification' }}</th>
-        <th>{{ 'الكمية' if ar else 'Quantity' }}</th><th>{{ 'الصافي (كجم)' if ar else 'Net (kg)' }}</th>
-      </tr></thead><tbody>{% for line in note.lines %}
-        <tr><td>{{ line.product }}</td><td>{{ line.spec }}</td><td>{{ line.quantity }} {{ line.unit }}</td><td>{{ line.weight or '' }}</td></tr>
-      {% endfor %}</tbody></table>
-    {% endfor %}
-    <table><tr><th>{{ 'توقيع المستلم' if ar else 'Receiver signature' }}</th><td>&nbsp;</td></tr></table>
-  </section>
+    <section class="dn-block" style="break-inside:auto">
+      <h2>{{ labels.stop }} {{ stop.sequence }} <bdi>{{ stop.customer_name }}</bdi></h2>
+      <table class="dn-items">
+        <thead><tr><th>{{ labels.shipments }}</th><th class="weight-head">{{ labels.receiver_signature }}</th></tr></thead>
+        <tbody>
+        {% for note in stop.notes %}
+          <tr><td>
+            <h3><bdi>{{ note.number }}</bdi></h3>
+            {{ fields([('city',note.city),('address',note.address),('receiver',note.recipient),('phone',note.phone),
+                       ('pickup_receiver',note.pickup_receiver|default(none)),
+                       ('outcome',note.outcome),('outcome_reason',note.outcome_note)]) }}
+            {% for batch in note.batches %}
+              <p>{{ labels.order }} <bdi>{{ batch.order_no }}</bdi>
+                {% if batch.batch %}{{ labels.batch }} <bdi>{{ batch.batch }} {{ labels.batch_of }} {{ batch.total }}</bdi>
+                {% elif batch.total %}{{ labels.planned_batch }} <bdi>({{ batch.total }})</bdi>{% endif %}
+              </p>
+            {% endfor %}
+            <table class="dn-items">
+              <thead><tr><th>{{ labels.product }}</th><th>{{ labels.spec }}</th>
+                <th>{{ labels.quantity }}</th><th>{{ labels.net }}</th></tr></thead>
+              <tbody>{% for line in note.lines %}
+                <tr><td><bdi>{{ line.product }}</bdi></td><td><bdi>{{ line.spec }}</bdi></td>
+                  <td><bdi>{{ line.quantity }} {{ line.unit }}</bdi></td><td><bdi>{{ line.weight or '' }}</bdi></td></tr>
+              {% endfor %}</tbody>
+            </table>
+          </td><td class="manifest-receiver">
+            {% for key in ['name','signature','date_time'] %}
+              <div><span>{{ labels[key] }}</span><div class="manifest-sign-line"></div></div>
+            {% endfor %}
+          </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
   {% endfor %}
-  <h2>{{ 'الإجماليات' if ar else 'Totals' }}</h2>
-  <p>{% for unit, amount in d.quantities.items() %}<bdi>{{ amount }} {{ unit }}</bdi> {% endfor %}</p>
-  <p>{{ 'صافي الحمولة (كجم)' if ar else 'Load net (kg)' }} <bdi>{{ d.net_weight or '' }}</bdi></p>
-  <p>{{ 'التغليف (كجم)' if ar else 'Packaging (kg)' }} <bdi>{{ d.packaging_weight }}</bdi>
-     {{ 'أوزان أخرى (كجم)' if ar else 'Other (kg)' }} <bdi>{{ d.other_weight }}</bdi>
-     {{ 'الإجمالي (كجم)' if ar else 'Gross (kg)' }} <bdi>{{ d.gross_weight }}</bdi></p>
-  {% if d.weight_check %}<p>{{ 'الفرق (كجم)' if ar else 'Difference (kg)' }} <bdi>{{ d.weight_check.difference_kg }}</bdi></p>{% endif %}
-  {% if d.gate_weight_kg %}<p>{{ 'وزن البوابة (كجم)' if ar else 'Gate weight (kg)' }} <bdi>{{ d.gate_weight_kg }}</bdi></p>{% endif %}
+  <div class="dn-closing">
+  <section class="dn-block">
+    <h2>{{ labels.totals }}</h2>
+    {% set tolerance = labels.within if d.weight_check and d.weight_check.within_tolerance else labels.outside if d.weight_check else none %}
+    <table class="dn-items manifest-totals">
+      <tbody>
+        {% for unit, amount in d.quantities %}
+          <tr><th scope="row">{{ labels.quantity }} · {{ unit }}</th><td><bdi>{{ amount }}</bdi></td></tr>
+        {% endfor %}
+        {% for key, value in [('net',d.net_weight),('packaging',d.packaging_weight),('other',d.other_weight),('gross',d.gross_weight)] %}
+          <tr><th scope="row">{{ labels[key] }}</th><td><bdi>{{ value if value is not none else '—' }}</bdi></td></tr>
+        {% endfor %}
+      </tbody>
+      <tbody>
+        <tr><th colspan="2" scope="rowgroup">{{ labels.gate_section }}</th></tr>
+        {% for key, value in [('gate',d.gate_weight_kg),
+                 ('difference',d.weight_check.difference_kg if d.weight_check else none),
+                 ('difference_pct',d.weight_check.difference_pct if d.weight_check else none),
+                 ('allowed_pct',d.weight_check.tolerance_pct if d.weight_check else none),('tolerance',tolerance)] %}
+          <tr><th scope="row">{{ labels[key] }}</th><td><bdi>{{ value if value is not none else '—' }}</bdi></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <table class="dn-sign"><tr>
+    {% for role in ['storekeeper','driver','security'] %}
+      <td><h3>{{ labels[role] }}</h3>
+        {% for key in ['name','signature','date'] %}<p>{{ labels[key] }} __________________</p>{% endfor %}
+      </td>
+    {% endfor %}
+  </tr></table>
+  </div>
 </main>

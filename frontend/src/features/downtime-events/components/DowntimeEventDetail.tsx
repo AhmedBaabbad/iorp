@@ -1,5 +1,6 @@
 "use client";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
+import { BackLink } from "@/components/ui/RecordLayout";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export function DowntimeEventDetail({ eventId }: { eventId: string }) {
     finally { setBusy(false); }
   }
 
-  const back = <Link href="/downtime-events" className={s.button}>{t("actions.backToList")}</Link>;
+  const back = <BackLink href="/downtime-events">{t("actions.backToList")}</BackLink>;
   if (loading) return <PageFrame title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!event) return <PageFrame title={t("detailTitle")} action={back}><p role="alert" className={s.error}>{error || t("notFound")}</p></PageFrame>;
   const labels = event.labels;

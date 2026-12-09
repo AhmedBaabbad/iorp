@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { Dialog as Modal } from "@/components/ui/Dialog";
-import { Detail as Item, Details, DialogFooter, Notice, RecordHeader, StatusBadge, buttonClass, type RecordAction } from "@/components/ui/RecordLayout";
+import { BackLink, Detail as Item, Details, DialogFooter, Notice, RecordHeader, StatusBadge, type RecordAction } from "@/components/ui/RecordLayout";
 import { useHasAnyPermission } from "@/features/auth/permission-hooks";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
 import s from "@/features/production-demands/demands.module.css";
@@ -64,7 +64,7 @@ export function ReturnDetail({ returnId }: { returnId: string }) {
     catch (e) { setError(shippingErrorMessage(e, errors)); } finally { setBusy(null); }
   }
 
-  const back = <Link href="/shipment-returns" className={buttonClass()}>{t("backToList")}</Link>;
+  const back = <BackLink href="/shipment-returns">{t("backToList")}</BackLink>;
   if (loading) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><p className={s.muted}>{messages("loading.default")}</p></PageFrame>;
   if (!x) return <PageFrame section="Shipping" title={t("detailTitle")} action={back}><Notice tone="danger" role="alert">{error || t("notFound")}</Notice></PageFrame>;
   const received = x.status === "received";

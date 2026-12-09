@@ -185,6 +185,7 @@
     "yes": "Yes",
     "no": "No",
     "fields": {
+      "name": "Name",
       "name_ar": "Name (Arabic)",
       "name_en": "Name (English)",
       "key": "Key",
