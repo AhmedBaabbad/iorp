@@ -45,4 +45,34 @@ def test_readiness_is_503_without_leaking_database_error(client, monkeypatch):
     assert response.status_code == 503 and response.json() == {'status': 'not_ready'}
     assert client.get('/health').status_code == 200
     monkeypatch.setattr('app.core.db.check_database_connection', lambda: True)
+    monkeypatch.setattr('app.core.migrations.schema_is_current', lambda: True)
     assert client.get('/health/ready').json() == {'status': 'ready'}
+
+
+def test_readiness_refuses_a_database_whose_migrations_were_not_run(client, monkeypatch):
+    """A new image on a database left behind (migrate step skipped) is not ready, and says why without revision ids."""
+    monkeypatch.setattr('app.core.db.check_database_connection', lambda: True)
+    monkeypatch.setattr('app.core.migrations.schema_is_current', lambda: False)
+    response = client.get('/health/ready')
+    assert response.status_code == 503 and response.json() == {'status': 'not_ready', 'reason': 'migrations_pending'}
+    def broken(): raise RuntimeError('alembic_version unreadable')
+    monkeypatch.setattr('app.core.migrations.schema_is_current', broken)
+    assert client.get('/health/ready').status_code == 503
+    assert client.get('/health').status_code == 200  # liveness stays independent of the schema
+
+
+def test_schema_comparison_reads_the_code_heads_and_the_database_revision(monkeypatch, caplog):
+    from contextlib import contextmanager
+    from app.core import migrations
+    heads = migrations.code_heads()
+    assert len(heads) == 1 and all(heads)  # one linear history shipped with the code
+    @contextmanager
+    def connect():
+        yield None
+    monkeypatch.setattr('app.core.db.engine', type('E', (), {'connect': staticmethod(connect)}))
+    monkeypatch.setattr(migrations, 'database_revisions', lambda connection: frozenset(heads))
+    assert migrations.schema_is_current() is True
+    monkeypatch.setattr(migrations, 'database_revisions', lambda connection: frozenset({'older_revision'}))
+    with caplog.at_level('WARNING'):
+        assert migrations.schema_is_current() is False
+    assert 'older_revision' in caplog.text and 'migrate' in caplog.text

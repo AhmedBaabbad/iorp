@@ -376,12 +376,20 @@ def health_check() -> dict[str, str]:
 
 @app.get("/health/ready", tags=["system"], include_in_schema=False)
 def readiness_check():
-    from app.core.db import check_database_connection
+    """Ready = the database answers AND is on the schema this code expects (the container healthcheck uses this)."""
+    from app.core import db, migrations
+    headers = {"Cache-Control": "no-store"}
     try:
-        check_database_connection()
+        db.check_database_connection()
     except Exception:
-        return JSONResponse(status_code=503, content={"status": "not_ready"}, headers={"Cache-Control": "no-store"})
-    return JSONResponse(content={"status": "ready"}, headers={"Cache-Control": "no-store"})
+        return JSONResponse(status_code=503, content={"status": "not_ready"}, headers=headers)
+    try:
+        current = migrations.schema_is_current()
+    except Exception:
+        current = False
+    if not current:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "migrations_pending"}, headers=headers)
+    return JSONResponse(content={"status": "ready"}, headers=headers)
 
 
 from app.production.api.routes_execution import router as execution_router
