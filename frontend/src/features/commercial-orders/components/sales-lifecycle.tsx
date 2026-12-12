@@ -1,9 +1,8 @@
 "use client";
-import { specificationRows } from "@/lib/spec-value";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
-import { useProducts } from "@/features/masterdata";
+import { SpecList as SharedSpecList } from "@/features/masterdata/spec-display";
 import { useFormatter } from "@/hooks/useFormatter";
 import { getApiErrorMessage } from "@/lib/api-error-handler";
 import s from "@/features/production-demands/demands.module.css";
@@ -54,14 +53,7 @@ export function StatusHistory({ entries }: { entries: HistoryEntry[] }) {
   );
 }
 
-/** A line's specification by its product's template: the property's name, the value with its unit, a choice's label. */
+/** A line's specification by its product's template (the shared master-data list), muted under the product name. */
 export function SpecList({ productKey, spec }: { productKey: string; spec: Record<string, unknown> | null }) {
-  const locale = useLocale();
-  const units = useTranslations("common.units.units");
-  const product = useProducts()?.find((p) => p.key === productKey);
-  const rows=specificationRows(spec,{properties:product?.properties,locale,unitLabel:unit=>units.has(unit)?units(unit):unit});
-  if(!rows.length)return null;
-  return <ul style={{margin:"6px 0 0",paddingInlineStart:18}} className={s.muted}>
-    {rows.map(row=><li key={row.key}><strong>{row.name}</strong>: <bdi dir={row.range?"ltr":"auto"}>{row.valueWithUnit}</bdi></li>)}
-  </ul>;
+  return <SharedSpecList productKey={productKey} spec={spec} className={s.muted} />;
 }

@@ -1,6 +1,5 @@
 // Pure helpers for the result screens. The server enforces every rule; these only guide the user.
 import { fromMilli, toMilli } from "@/features/production-demands/planning-lifecycle";
-import {formatSpecification} from "@/lib/spec-value";
 import type { Disposition, OrderResult, ResultOriginal } from "./types";
 import {  } from "@/lib/production-permissions";
 
@@ -42,10 +41,6 @@ export function customerRoom(view: OrderResult, itemId: string | null, unit: str
 
 export function exceeds(room: CustomerRoom | null, quantity: string) {
   return Boolean(room && QUANTITY.test(quantity) && toMilli(quantity) > toMilli(room.remaining));
-}
-
-export function specSummary(spec: Record<string, unknown> | null | undefined) {
-  return formatSpecification(spec);
 }
 
 export function isNegative(value: string) {

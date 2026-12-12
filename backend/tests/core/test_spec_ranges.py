@@ -40,7 +40,6 @@ def test_report_paths_keep_shared_trailing_zero_precision(lang):
     from app.core.units import spec_text
     from app.core.specifications import thickness_value
     from app.commercial.reporting.quotation.builder import spec_in
-    from app.production.reporting.demand_export import _spec
     from app.quality.reporting.certificate import _limits
     from app.quality.reporting.builders import spec_text as quality_spec_text
     value={'min': .7, 'max': .75}
@@ -49,8 +48,7 @@ def test_report_paths_keep_shared_trailing_zero_precision(lang):
     assert format_spec_value(value)==expected
     assert spec_text(spec)==expected
     assert spec_in(None,spec,lang)==expected
-    assert expected in _spec(spec)
-    assert expected in quality_spec_text(spec,lang)
+    assert expected in quality_spec_text(spec,lang,{})
     assert _limits({'lower': '0.70','upper':'0.75'},lang=='ar')==expected
     # Delivery and return PDFs use this same conversion; production PDFs use shared columns.
     assert format_spec_value(thickness_value(Decimal('.70'),Decimal('.75')))==expected

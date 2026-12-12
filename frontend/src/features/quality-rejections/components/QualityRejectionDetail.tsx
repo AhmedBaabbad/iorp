@@ -1,5 +1,6 @@
 "use client";
 import { RecordCombobox } from "@/components/ui/RecordCombobox";
+import { useUnitLabel } from "@/components/UnitLabel";
 import { BackLink } from "@/components/ui/RecordLayout";
 import {RecordHistoryTabs} from "@/components/RecordHistoryTabs";
 import { Dialog } from "@/components/ui/Dialog";
@@ -28,6 +29,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectionId: string }) {
   const t = useTranslations("quality.qualityRejections");
+  const unitText = useUnitLabel();
   const errors = useTranslations("quality.errors");
   const enums = useTranslations("enums.qualityRejection");
   const reasonName = useClassificationName("rejection_reason", "qualityRejection", "rejectionReason");
@@ -85,7 +87,7 @@ export function QualityRejectionDetail({ qualityRejectionId }: { qualityRejectio
     {(r.defects?.length ?? 0) > 0 && <section className={s.panel} aria-label={t("defects.title")}>
       <h2 style={{ marginTop: 0 }}>{t("defects.title")} {r.severity && <DefectSeverityBadge severity={r.severity} />}</h2>
       <div className={s.tableWrap}><table className={s.table} aria-label={t("defects.title")}>
-        <thead><tr><th>{t("defects.defect")}</th><th>{t("defects.severity")}</th><th>{t("defects.found")}</th><th>{t("defects.affected", { unit: r.unit })}</th></tr></thead>
+        <thead><tr><th>{t("defects.defect")}</th><th>{t("defects.severity")}</th><th>{t("defects.found")}</th><th>{t("defects.affected", { unit: unitText(r.unit) })}</th></tr></thead>
         <tbody>{r.defects!.map(d => <tr key={d.quality_defect_id}>
           <td><DefectCategoryBadge category={d.defect_category} /> {d.description}</td>
           <td><DefectSeverityBadge severity={d.severity} /></td>

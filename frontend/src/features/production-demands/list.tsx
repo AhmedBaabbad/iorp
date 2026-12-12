@@ -1,5 +1,5 @@
 "use client";
-import {formatSpecValue} from "@/lib/spec-value";
+import { useSpecColumns } from "@/features/masterdata/spec-display";
 import {useListQuery} from "@/lib/pagination";
 import {Pagination,ListToolbar} from "@/components/pagination";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
@@ -53,6 +53,9 @@ export function DemandList({ planning = false }: { planning?: boolean }) {
     setVisibleReady(true);
   }, [config, visibleReady]);
   const [data, setData] = useState<Page | null>(null);
+  // Planning columns come from the demands' product templates (master data), in the screen's language.
+  const specSource = (d: Demand) => ({ productKey: d.items?.[0]?.product_type, spec: d.spec_summary ?? null });
+  const specColumns = useSpecColumns(planning ? (data?.items ?? []).map(specSource) : []);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerSearch,setCustomerSearch]=useState("");
   const [error, setError] = useState("");
@@ -124,7 +127,7 @@ export function DemandList({ planning = false }: { planning?: boolean }) {
       {reorderable && filtered && <p className={s.muted}>{p("clearFiltersToReorder")}</p>}
       <div className={s.tableWrap}><table className={s.table}><thead><tr>
         {planning && <th>{p("sequence")}</th>}<th>{t("demandNumber")}</th><th>{t("customer")}</th>
-        {planning ? <><th>{t("productType")}</th><th>{p("specColumns.width_mm")}</th><th>{p("specColumns.thickness_mm")}</th><th>{p("specColumns.color")}</th><th>{p("specColumns.roll_weight_kg")}</th><th>{t("specifications")}</th><th>{p("requiredQuantity")}</th><th>{p("activeAllocated")}</th><th>{p("remaining")}</th></> : <><th>{t("quote")}</th><th>{t("requestDate")}</th><th>{t("items")}</th></>}
+        {planning ? <><th>{t("productType")}</th>{specColumns.columns.map(c => <th key={c.key}>{c.header}</th>)}{specColumns.hasExtra && <th>{p("otherSpecifications")}</th>}<th>{p("requiredQuantity")}</th><th>{p("activeAllocated")}</th><th>{p("remaining")}</th></> : <><th>{t("quote")}</th><th>{t("requestDate")}</th><th>{t("items")}</th></>}
         {!planning && <><th>{t("totalQuantity")}</th><th>{t("atDate")}</th></>}
         <th>{t("requestedDeliveryDate")}</th><th>{t("priority")}</th><th>{t("status")}</th>{(!planning || reorderable) && <th>{t("actions")}</th>}
       </tr></thead><tbody>{data?.items.map((d, index) => {
@@ -132,7 +135,7 @@ export function DemandList({ planning = false }: { planning?: boolean }) {
         const position = (page - 1) * pageSize + index + 1;
         return <tr key={d.id} className={overdue ? s.overdue : ""}>
           {planning && <td>{d.planning_sequence ?? position}</td>}<td>{canRead ? <Link href={`/production/demands/${d.id}`}>{d.demand_number}</Link> : d.demand_number}</td><td>{customerDisplayName(d.customer, locale)}<div className={s.muted}>{d.customer.code}</div></td>
-          {planning ? <><td>{[...new Set(d.items?.map(i => i.product_type).filter(Boolean))].map(productName).join("، ")}</td>{["width_mm", "thickness_mm", "color", "roll_weight_kg"].map(k => <td key={k}>{formatSpecValue(d.spec_summary?.[k])}</td>)}<td><Specs value={d.spec_summary ?? null} /></td><PlanningQuantities demand={d} /></> : <><td>{d.quote?.number ?? t("none")}</td><td>{d.request_date}</td><td>{t("itemCount", { count: d.item_count })}</td></>}
+          {planning ? <><td>{[...new Set(d.items?.map(i => i.product_type).filter(Boolean))].map(productName).join("، ")}</td>{specColumns.cells(specSource(d)).map((value, n) => <td key={specColumns.columns[n].key}><bdi>{value}</bdi></td>)}{specColumns.hasExtra && <td><Specs value={specColumns.extra(specSource(d))} productKey={specSource(d).productKey} /></td>}<PlanningQuantities demand={d} /></> : <><td>{d.quote?.number ?? t("none")}</td><td>{d.request_date}</td><td>{t("itemCount", { count: d.item_count })}</td></>}
           {!planning && <><td>{Object.entries(d.quantities_by_unit ?? {}).map(([unit, quantity]) => <div key={unit}>{quantity} {unitText(unit)}</div>)}</td><td>{fmt.date(d.created_at)}</td></>}
           <td>{d.requested_delivery_date ?? t("none")}{overdue && <div>{p("overdue")}</div>}</td><td><Badge value={d.priority} priority /></td><td><Badge value={d.status} /></td>
           {!planning && <td><div className={s.actions}><Link className={s.button} href={`/production/demands/${d.id}`}>{t("detailTitle")}</Link>{canUpdate && <>{["draft", "ready_for_planning"].includes(d.status) && <Link className={s.button} href={`/production/demands/${d.id}/edit`}>{t("editTitle")}</Link>}{d.status === "draft" && <button disabled={busy} className={s.button} onClick={() => changeStatus(d.id, "ready_for_planning")}>{t("markReady")}</button>}{["draft", "ready_for_planning"].includes(d.status) && <button disabled={busy} className={s.button} onClick={() => changeStatus(d.id, "cancelled")}>{t("cancel")}</button>}</>}</div></td>}
@@ -154,9 +157,9 @@ function PlanningQuantities({ demand }: { demand: Demand }) {
   return <>
     <td>{rows.map(({ item, q }, n) => <div key={item.id ?? n}>{q.required} {unitText(item.unit)}</div>)}</td>
     <td>{rows.map(({ item, q }, n) => <div key={item.id ?? n}>
-      <span>{p("plannedOf", { allocated: q.allocated, required: q.required, unit: item.unit })}</span>
+      <span>{p("plannedOf", { allocated: q.allocated, required: q.required, unit: unitText(item.unit) })}</span>
       {q.partial && <progress aria-label={p("progressLabel", { line: item.line_no ?? n + 1 })} max={100} value={q.percent} style={{ display: "block", width: "100%" }} />}
     </div>)}</td>
-    <td>{rows.map(({ item, q }, n) => <div key={item.id ?? n}>{p("remainingOf", { remaining: q.remaining, unit: item.unit })}</div>)}</td>
+    <td>{rows.map(({ item, q }, n) => <div key={item.id ?? n}>{p("remainingOf", { remaining: q.remaining, unit: unitText(item.unit) })}</div>)}</td>
   </>;
 }

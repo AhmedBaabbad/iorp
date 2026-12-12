@@ -1,4 +1,5 @@
 "use client";
+import {useUnitLabel} from "@/components/UnitLabel";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 
 import { UnitLabel } from "@/components/UnitLabel";
@@ -111,6 +112,7 @@ export function WasteRecordForm({recordId,orderId,onSaved,onClose}:{recordId?:st
   </EditorSurface>;
 }
 export function WasteRecordFields({editor}:{editor:ReturnType<typeof useWasteRecordEditor>}){
+  const unitText=useUnitLabel();
   const {t,categories,hints,busy,locked,values,set,canReadRuns,runs,fmt,centers,order,run,split,toggle,share,editing,orderId,existing}=editor;
   return <>      {locked && <p role="status" className={s.error}>{t("hints.locked")}</p>}
       <p className={s.muted} style={{ marginTop: 0 }}>{t("hints.notScrap")}</p>
@@ -125,7 +127,7 @@ export function WasteRecordFields({editor}:{editor:ReturnType<typeof useWasteRec
         {(order?.lines?.length ?? 0) > 0 && <label className={s.field}>{t("fields.lineOptional")}
           <RecordCombobox aria-label={t("fields.lineOptional")} value={values.item} disabled={busy || locked} onChange={e => set("item", e)}>
             <option value="">{t("placeholders.wholeOrder")}</option>
-            {order!.lines!.map(l => <option key={l.id} value={l.id}>{t("lineOption", { no: String(l.line_no), unit: l.unit })}</option>)}
+            {order!.lines!.map(l => <option key={l.id} value={l.id}>{t("lineOption", { no: String(l.line_no), unit: unitText(l.unit) })}</option>)}
           </RecordCombobox>
         </label>}
         {canReadRuns && <label className={s.field}>{t("fields.runOptional")}

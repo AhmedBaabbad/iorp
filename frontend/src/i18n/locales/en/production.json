@@ -735,7 +735,8 @@
         "active": "No demands waiting for planning",
         "all": "No demands"
       }
-    }
+    },
+    "otherSpecifications": "Other specifications"
   },
   "allocation": {
     "title": "Quantity allocation",

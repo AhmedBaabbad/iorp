@@ -3,6 +3,7 @@ import {bilingualText} from "@/lib/bilingual-text";
 import { localName } from "@/lib/local-name";
 import {RecordCombobox} from "@/components/ui/RecordCombobox";
 import { NumericSpecInput } from "@/components/forms/NumericSpecInput";
+import { useSpecDisplay } from "@/features/masterdata/spec-display";
 import { parseNumericSpec, formatSpecValue, formatSpecification, numericSpecOrText } from "@/lib/spec-value";
 
 import {UnitLabel} from "@/components/UnitLabel";
@@ -82,7 +83,9 @@ export function MeasurementsSection({ check, onChange }: { check: QualityCheckDa
   const matching = candidates?.filter(c => c.matches_product) ?? [];
   const others = candidates?.filter(c => !c.matches_product) ?? [];
   const option = (c: PlanCandidate) => <option key={c.id} value={c.id}>{c.code} — rev {c.revision} — {c.title}</option>;
-  const keyLabel = (key: string) => (t.has(`keys.${key}`) ? t(`keys.${key}`) : key);
+  const spec = useSpecDisplay();
+  // A specification key by the product catalogue's name (master data); the usual words until a product defines it.
+  const keyLabel = (key: string) => { const found = spec.property(key); return found ? spec.name(found) : t.has(`keys.${key}`) ? t(`keys.${key}`) : key; };
 
   const counts = { pass: 0, fail: 0, pending: 0, recorded: 0 };
   check.measurements.forEach(m => { counts[m.status] += 1; });
