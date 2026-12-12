@@ -298,14 +298,13 @@ class ComplaintService:
     def closure_requirements(self, row):
         """What closing this complaint still needs, in the order it is done (ISO 10002 / ISO 9001 10.2). The one source for
         both the closure guard and the "closure requirements" box, so the screen never offers a closure the server refuses.
-        A verified quality complaint needs a linked non-conformance report; every linked report must be closed by Quality,
-        and its effectiveness reviewed when a review date was set."""
+        A non-conformance report is optional: the complaint's own investigation, resolution and evidence are its corrective
+        record. Once a report is linked (referred to Quality), it must be closed by Quality, and its effectiveness reviewed
+        when a review date was set, unless the referral is withdrawn with a reason (unrefer_quality)."""
         reqs = [dict(key='finding', met=row.finding != 'pending')]
         reqs += [dict(key=key, met=bool(getattr(row, key))) for key in EVIDENCE[1:]]
         links = self.db.scalars(select(ComplaintLink).where(ComplaintLink.organization_id == self.org, ComplaintLink.complaint_id == row.id,
                                                             ComplaintLink.kind == 'ncr').order_by(ComplaintLink.created_at)).all()
-        if row.category == 'quality' and row.finding == 'verified':
-            reqs.append(dict(key='ncr_linked', met=bool(links)))
         t = table('non_conformance_reports')
         for link in links:
             ncr = self.db.execute(select(t).where(t.c.organization_id == self.org, t.c.id == link.record_id)).mappings().first()
@@ -319,8 +318,6 @@ class ComplaintService:
         missing = {r['key'] for r in self.closure_requirements(row) if not r['met']}
         if missing & set(EVIDENCE):
             fail('CLOSURE_EVIDENCE_REQUIRED', 422)
-        if 'ncr_linked' in missing:
-            fail('QUALITY_NCR_REQUIRED', 422)
         if missing & {'ncr_closed', 'ncr_effective'}:
             fail('QUALITY_REVIEW_PENDING', 422)
 
@@ -336,6 +333,26 @@ class ComplaintService:
                                             statement=row.statement, customer_id=customer.id, customer_name=customer.name)
         self.db.add(ComplaintLink(organization_id=self.org, complaint_id=cid, kind='ncr', record_id=record_id, created_by=self.tenant.user_id))
         self.event(row, 'refer_quality', data.notes, ncr_number=number)
+        self.db.commit()
+        return row
+
+    def ncr_links(self, cid):
+        return self.db.scalars(select(ComplaintLink).where(ComplaintLink.organization_id == self.org, ComplaintLink.complaint_id == cid,
+                                                           ComplaintLink.kind == 'ncr').order_by(ComplaintLink.created_at)).all()
+
+    def unrefer_quality(self, cid, data):
+        """Withdraw the referral to Quality: the report is no longer linked, so the complaint no longer waits for it. The
+        report itself stays in Quality, untouched; the reason and the report's number are kept in the complaint's history."""
+        row = self.get(cid, data.version)
+        self.writable(row)
+        links = self.ncr_links(cid)
+        if not links:
+            fail('REFERENCE_NOT_LINKED', 409)
+        t = table('non_conformance_reports')
+        numbers = [self.db.scalar(select(t.c.report_number).where(t.c.organization_id == self.org, t.c.id == link.record_id)) for link in links]
+        for link in links:
+            self.db.delete(link)
+        self.event(row, 'unrefer_quality', data.notes, ncr_number='، '.join(n for n in numbers if n))
         self.db.commit()
         return row
 
@@ -422,12 +439,14 @@ class ComplaintService:
             Customer.organization_id == self.org, Customer.id.in_({r.customer_id for r in rows})))}
         names = user_names(self.db, self.org, list({x for r in rows for x in (r.owner_user_id, r.created_by, r.closed_by) if x}))
         today = organization_today(self.db, self.org)
-        return [self._view(r, can, detail, customers, names, today) for r in rows]
+        referred = set(self.db.scalars(select(ComplaintLink.complaint_id).where(
+            ComplaintLink.organization_id == self.org, ComplaintLink.kind == 'ncr', ComplaintLink.complaint_id.in_({r.id for r in rows}))))
+        return [self._view(r, can, detail, customers, names, today, r.id in referred) for r in rows]
 
     def view(self, row, can, detail=True):
         return self.views([row], can, detail)[0]
 
-    def _view(self, row, can, detail, customers, names, today):
+    def _view(self, row, can, detail, customers, names, today, referred=False):
         result = {c.name: getattr(row, c.name) for c in Complaint.__table__.columns}
         customer = customers.get(row.customer_id)
         result.update(customer_name=customer.name if customer else None,
@@ -438,8 +457,10 @@ class ComplaintService:
             operations = (('assign', 'assign'), ('investigate', 'investigate'), ('resolve', 'resolve'), ('items', 'update'), ('communicate', 'update'),
                           ('link', 'update'), ('attach', 'update'))
             result['actions'] += [op for op, perm in operations if can(PREFIX + perm)]
-            if can(PREFIX + 'investigate') and can('quality:ncr_reports:create'):
+            if can(PREFIX + 'investigate') and can('quality:ncr_reports:create') and not referred:
                 result['actions'].append('refer_quality')
+            if can(PREFIX + 'investigate') and referred:
+                result['actions'].append('unrefer_quality')
         result['overdue'] = bool(row.due_date and row.due_date < today and row.status not in ACTIVE_FILTER_EXCLUDED)
         if not detail:
             return result

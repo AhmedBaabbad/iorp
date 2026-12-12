@@ -84,6 +84,11 @@ def investigate(cid:UUID,data:Investigation,s=Depends(service),can=Depends(permi
 def refer_quality(cid:UUID,data:Note,s=Depends(service),can=Depends(permission_check)):
     return execute(s,can,lambda:s.refer_quality(cid,data))
 
+# Withdraw the referral (a reason is required): the complaint no longer waits for the report; the report stays in Quality.
+@router.post('/{cid}/unrefer-quality',dependencies=[Depends(require_permission(PREFIX+'investigate'))])
+def unrefer_quality(cid:UUID,data:Note,s=Depends(service),can=Depends(permission_check)):
+    return execute(s,can,lambda:s.unrefer_quality(cid,data))
+
 @router.post('/{cid}/resolve',dependencies=[Depends(require_permission(PREFIX+'resolve'))])
 def resolve(cid:UUID,data:Resolution,s=Depends(service),can=Depends(permission_check)):
     return execute(s,can,lambda:s.change(cid,data,'resolve',can))

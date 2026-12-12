@@ -810,7 +810,8 @@
       "return": "Return for processing",
       "reopen": "Reopen",
       "cancel": "Cancel the complaint",
-      "communicate": "Record contact"
+      "communicate": "Record contact",
+      "unrefer_quality": "Withdraw referral"
     },
     "events": {
       "created": "Complaint registered",
@@ -829,7 +830,8 @@
       "approve_close": "Closure approved",
       "return": "Returned for processing",
       "reopen": "Reopened",
-      "cancel": "Complaint cancelled"
+      "cancel": "Complaint cancelled",
+      "unrefer_quality": "Referral to quality withdrawn"
     },
     "history": {
       "title": "Follow-up and decisions",
@@ -848,7 +850,8 @@
       "reference": "{kind}: {label}",
       "ncr": "Non-conformance report {number} opened",
       "file": "File: {name}",
-      "lines": "Product lines: {count}"
+      "lines": "Product lines: {count}",
+      "ncrUnlinked": "Non-conformance report {number} unlinked; the report stays with Quality"
     },
     "items": {
       "title": "Products and specifications",
@@ -892,7 +895,8 @@
       "saving": "Saving…",
       "toCustomer": "This was sent to the customer (it counts as the reply)",
       "referral": "What quality should establish",
-      "chooseFile": "Choose a file"
+      "chooseFile": "Choose a file",
+      "unreferral": "Why is the referral withdrawn? (the report stays with Quality)"
     },
     "investigation": {
       "title": "Investigation and resolution",
@@ -923,7 +927,6 @@
       "COMPLAINT_LOCKED": "The complaint cannot be edited at this stage.",
       "ASSIGNEE_NOT_ELIGIBLE": "This user lacks the permissions or the access to this customer.",
       "CLOSURE_EVIDENCE_REQUIRED": "Before closing, complete the finding, the investigation, the resolution, its evidence and the customer response.",
-      "QUALITY_NCR_REQUIRED": "A verified quality complaint needs a linked non-conformance report before it is closed: use “Refer to quality” or “Link a record” for an existing report.",
       "QUALITY_REVIEW_PENDING": "Quality has not yet closed the linked report or reviewed its effectiveness. See “Closure requirements”.",
       "INDEPENDENT_APPROVAL_REQUIRED": "A critical complaint must be approved by someone other than the person who requested closure.",
       "REFERENCE_NOT_FOUND": "The record does not exist or does not belong to this customer.",
@@ -944,7 +947,8 @@
       "FILE_QUOTA_EXCEEDED": "The organization's storage is full: the file was not uploaded.",
       "FILE_INVALID_IMAGE": "The image could not be read.",
       "FILE_INVALID_PDF": "The PDF file is incomplete or damaged.",
-      "FILE_EMPTY": "The file is empty."
+      "FILE_EMPTY": "The file is empty.",
+      "REFERENCE_NOT_LINKED": "No non-conformance report is linked to this complaint."
     },
     "next": {
       "title": "Next step",
@@ -952,8 +956,7 @@
       "investigate": "Establish what is true: the finding, the evidence, the measurements and any containment. Refer technical defects to quality.",
       "resolve": "Record the resolution, the evidence it was carried out and the customer's response.",
       "request_close": "Everything is recorded: request closure so a manager approves it.",
-      "approve_close": "Review the evidence and the customer's response, then approve or return for processing.",
-      "refer_quality": "A verified quality complaint: refer it to Quality to open a non-conformance report, or link an existing one."
+      "approve_close": "Review the evidence and the customer's response, then approve or return for processing."
     },
     "sections": {
       "statement": "What the customer reported",
@@ -972,11 +975,9 @@
         "resolution": "Resolution recorded",
         "implementation_evidence": "Evidence of the resolution recorded",
         "customer_response": "Customer response recorded",
-        "ncr_linked": "Non-conformance report linked (verified quality complaint)",
         "ncr_closed": "Non-conformance report {number} closed by Quality",
         "ncr_effective": "Effectiveness of report {number} reviewed as effective"
       },
-      "needsQuality": "Needs someone allowed to create non-conformance reports",
       "openReport": "Open report {number}",
       "waitingQuality": "Waiting for Quality",
       "waiting": {

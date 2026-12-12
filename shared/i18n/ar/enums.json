@@ -43,6 +43,7 @@
       "note": "المتابعة",
       "response": "ما أُرسل للعميل",
       "refer_quality": "ملاحظة الإحالة",
+      "unrefer_quality": "سبب إلغاء الإحالة",
       "other": "السبب"
     },
     "customerStatus": {

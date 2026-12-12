@@ -4,16 +4,16 @@ import { resolve } from "node:path";
 import ar from "../src/i18n/locales/ar/commercial.json";
 import en from "../src/i18n/locales/en/commercial.json";
 
-// The "closure requirements" box of a verified quality complaint that waits for Quality to close its report.
+// The "closure requirements" box of a complaint referred to Quality: it waits for the report, or the referral is withdrawn.
 const met = ["finding", "investigation", "resolution", "implementation_evidence", "customer_response"].map(key => ({ key, met: true }));
 const complaint = { id: "c1", number: "CC-2026-0004", title: "Thin strap", statement: "Strap thinner than agreed", customer_id: "k1",
   customer_name: "Customer", customer_name_ar: "عميل الاختبار", customer_name_en: "Test customer", contact: null, channel: "email",
   category: "quality", priority: "high", status: "processing", version: 6, department: "quality", owner_name: "Owner", owner_user_id: "u1",
   received_date: "2026-12-01", due_date: "2026-12-20", response_due_date: null, external_reference: null, finding: "verified",
   investigation: "Measured 0.55", containment: null, resolution: "Replace", implementation_evidence: "Replaced", customer_response: "Accepted",
-  overdue: false, actions: ["request_close", "investigate", "resolve", "link", "attach", "communicate"], items: [], events: [], attachments: [],
+  overdue: false, actions: ["request_close", "investigate", "resolve", "unrefer_quality", "link", "attach", "communicate"], items: [], events: [], attachments: [],
   links: [{ kind: "ncr", label: "NCR-2026-0012", href: "/non-conformance-reports/n1", record_id: "n1" }],
-  closure_requirements: [...met, { key: "ncr_linked", met: true },
+  closure_requirements: [...met,
     { key: "ncr_closed", met: false, record_id: "n1", report_number: "NCR-2026-0012", href: "/non-conformance-reports/n1" }] };
 
 async function fixture(page: Page, locale: "ar" | "en") {
@@ -42,6 +42,7 @@ for (const locale of ["ar", "en"] as const) {
     await expect(box).toBeVisible();
     await expect(box.getByRole("link", { name: c.closure.openReport.replace("{number}", "NCR-2026-0012") })).toBeVisible();
     await expect(page.getByRole("button", { name: c.operations.request_close })).toHaveCount(0);
+    await expect(box.getByRole("button", { name: c.operations.unrefer_quality })).toBeVisible();
     await expect(page.getByText(c.closure.waiting.ncr_closed.replace("{number}", "NCR-2026-0012"))).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(width).toBeLessThanOrEqual(1);

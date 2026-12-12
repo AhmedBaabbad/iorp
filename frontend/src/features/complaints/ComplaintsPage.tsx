@@ -38,7 +38,7 @@ const CHANNELS = ['email', 'phone', 'visit', 'message', 'other'];
 const FINDINGS = ['pending', 'verified', 'not_verified', 'inconclusive'];
 const KINDS = ['order', 'shipment', 'return', 'ncr'];
 const SUMMARY = ['active', 'overdue', 'response_overdue', 'pending_closure', 'closed'];
-const FORMS = ['assign', 'investigate', 'resolve', 'items', 'communicate', 'refer_quality', 'link', 'attach'];
+const FORMS = ['assign', 'investigate', 'resolve', 'items', 'communicate', 'refer_quality', 'unrefer_quality', 'link', 'attach'];
 
 /** The one decision the complaint waits for now (ISO 10002 order), when the user may take it. */
 function nextStep(row: Complaint | null): string | null {
@@ -49,7 +49,6 @@ function nextStep(row: Complaint | null): string | null {
   if (row.status !== 'processing') return null;
   if (row.finding === 'pending' || !row.investigation) return may('investigate');
   if (!row.resolution || !row.implementation_evidence || !row.customer_response) return may('resolve');
-  if (missing(row).some(r => r.key === 'ncr_linked')) return may('refer_quality');
   if (missing(row).length) return null;  // waiting for Quality: the closure box says on which report
   return may('request_close');
 }
@@ -71,12 +70,10 @@ function ClosureChecklist({ row, busy, open }: { row: Complaint; busy: boolean; 
   function action(r: NonNullable<Complaint['closure_requirements']>[number]) {
     if (r.met) return null;
     if (EVIDENCE_STEP[r.key]) return step(EVIDENCE_STEP[r.key]);
-    if (r.key === 'ncr_linked') {
-      const refer = step('refer_quality'), link = step('link');
-      return refer || link ? <>{refer}{link}</> : <span className={s.muted}>{t('needsQuality')}</span>;
-    }
-    return r.href ? <Link className={s.button} href={r.href}>{t('openReport', { number: r.report_number ?? '' })}</Link>
+    // A linked report: open it, or withdraw the referral (with a reason) when the complaint itself holds the corrective action.
+    const report = r.href ? <Link className={s.button} href={r.href}>{t('openReport', { number: r.report_number ?? '' })}</Link>
       : <span className={s.muted}>{t('waitingQuality')}</span>;
+    return <>{report}{step('unrefer_quality')}</>;
   }
   const done = reqs.filter(r => r.met).length;
   return <section className={s.panel} aria-labelledby="closure-requirements">
@@ -368,8 +365,8 @@ export function ComplaintDetail({ id }: { id: string }) {
       let result: Complaint;
       const body: Record<string, unknown> = { version: row.version };
       const keys: Record<string, string[]> = { assign: ['owner_user_id', 'department', 'due_date', 'reason'], investigate: ['finding', 'investigation', 'containment'],
-        resolve: ['resolution', 'implementation_evidence', 'customer_response'], communicate: ['notes'], refer_quality: ['notes'], link: ['kind', 'record_id'] };
-      const endpoints: Record<string, string> = { refer_quality: 'refer-quality', communicate: 'communications', link: 'links' };
+        resolve: ['resolution', 'implementation_evidence', 'customer_response'], communicate: ['notes'], refer_quality: ['notes'], unrefer_quality: ['notes'], link: ['kind', 'record_id'] };
+      const endpoints: Record<string, string> = { refer_quality: 'refer-quality', unrefer_quality: 'unrefer-quality', communicate: 'communications', link: 'links' };
       if (operation === 'attach') {
         if (!file) return;
         const form = new FormData(); form.set('version', String(row.version)); form.set('file', file);
@@ -453,6 +450,7 @@ export function ComplaintDetail({ id }: { id: string }) {
             <label className={s.check}><input type="checkbox" checked={fields.to_customer === 'true'} onChange={e => set('to_customer', e.target.checked ? 'true' : '')} /> {t('form.toCustomer')}</label>
           </>}
           {operation === 'refer_quality' && text('notes', t('form.referral'))}
+          {operation === 'unrefer_quality' && text('notes', t('form.unreferral'))}
           {operation === 'link' && <>
             <Field name={t('form.referenceKind')}><RecordCombobox aria-label={t('form.referenceKind')} value={fields.kind} onChange={selectedValue => { set('kind', selectedValue); set('record_id', ''); }}>{KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox></Field>
             <SearchSelect key={fields.kind} title={t('form.reference')} endpoint={`${root}/${id}/references?kind=${fields.kind}`} value={fields.record_id || ''} onChange={v => set('record_id', v)} />

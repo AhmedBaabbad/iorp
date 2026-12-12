@@ -380,13 +380,13 @@ def test_closure_requirements_follow_the_guard_step_by_step(client,db,setup):
     assert keys(row)=={'finding':False,'investigation':False,'resolution':False,'implementation_evidence':False,'customer_response':False}
     row=change(client,row,'investigate',finding='verified',investigation='Thickness below spec',containment='Stock held')
     row=change(client,row,'resolve',resolution='Replace',implementation_evidence='Replaced',customer_response='Accepted')
-    assert keys(row)['ncr_linked'] is False and all(v for k,v in keys(row).items() if k!='ncr_linked')
-    response=client.post(f"{PATH}/{row['id']}/transitions",json=dict(version=row['version'],action='request_close',reason='Done'))
-    assert response.status_code==422 and response.json()['detail']=='QUALITY_NCR_REQUIRED'
+    # A non-conformance report is optional: the complaint's own record is enough to close it.
+    assert 'ncr_linked' not in keys(row) and all(keys(row).values())
+    assert 'refer_quality' in row['actions'] and 'unrefer_quality' not in row['actions']
     row=change(client,row,'refer-quality',notes='Open a report')
     report=next(x for x in row['closure_requirements'] if x['key']=='ncr_closed')
     assert report['met'] is False and report['report_number'] and report['href']=='/non-conformance-reports/'+report['record_id']
-    assert keys(row)['ncr_linked'] is True
+    assert 'unrefer_quality' in row['actions'] and 'refer_quality' not in row['actions']
     response=client.post(f"{PATH}/{row['id']}/transitions",json=dict(version=row['version'],action='request_close',reason='Done'))
     assert response.status_code==422 and response.json()['detail']=='QUALITY_REVIEW_PENDING'
     ncr=db.get(NonConformanceReport,UUID(report['record_id']));ncr.status='closed';db.commit()
@@ -401,3 +401,34 @@ def test_closure_requirements_follow_the_guard_step_by_step(client,db,setup):
 def test_a_delivery_complaint_needs_no_quality_report(client,setup):
     row=ready(client,setup)
     assert 'ncr_linked' not in {x['key'] for x in row['closure_requirements']} and all(x['met'] for x in row['closure_requirements'])
+
+
+def test_a_verified_quality_complaint_closes_without_a_report(client,setup):
+    row=processing(client,setup,category='quality')
+    row=change(client,row,'investigate',finding='verified',investigation='Our own line: thickness below spec',containment='Stock held')
+    row=change(client,row,'resolve',resolution='Replace',implementation_evidence='Replaced',customer_response='Accepted')
+    row=change(client,row,'transitions',action='request_close',reason='Done')
+    assert row['status']=='pending_closure'
+
+
+def test_withdrawing_the_referral_needs_a_reason_and_frees_the_closure(client,db,setup):
+    from app.quality.infrastructure.models import NonConformanceReport
+    row=processing(client,setup,category='quality')
+    row=change(client,row,'investigate',finding='verified',investigation='Thickness below spec',containment='Stock held')
+    row=change(client,row,'resolve',resolution='Replace',implementation_evidence='Replaced',customer_response='Accepted')
+    row=change(client,row,'refer-quality',notes='Open a report')
+    report=next(x for x in row['closure_requirements'] if x['key']=='ncr_closed')
+    blank=client.post(f"{PATH}/{row['id']}/unrefer-quality",json=dict(version=row['version'],notes=''))
+    assert blank.status_code==422  # a reason is required
+    row=change(client,row,'unrefer-quality',notes='Our own product: the complaint holds the corrective action')
+    assert row['closure_requirements'] and all(x['met'] for x in row['closure_requirements'])
+    assert not [l for l in row['links'] if l['kind']=='ncr']
+    assert 'refer_quality' in row['actions'] and 'unrefer_quality' not in row['actions']
+    ncr=db.get(NonConformanceReport,UUID(report['record_id']))
+    assert ncr is not None and ncr.status!='closed'  # the report stays with Quality, untouched
+    event=next(e for e in row['events'] if e['action']=='unrefer_quality')
+    assert report['report_number'] in str(event) and 'Our own product' in str(event)
+    again=client.post(f"{PATH}/{row['id']}/unrefer-quality",json=dict(version=row['version'],notes='again'))
+    assert again.status_code==409 and again.json()['detail']=='REFERENCE_NOT_LINKED'
+    row=change(client,row,'transitions',action='request_close',reason='Done')
+    assert row['status']=='pending_closure'
