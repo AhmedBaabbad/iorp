@@ -116,3 +116,31 @@ it('leads with the one next step and sends contact with the customer as a reply'
   await waitFor(() => expect(api.call).toHaveBeenCalledWith('/commercial/complaints/c1/communications',
     { method: 'POST', body: { version: 4, notes: 'Acknowledged by phone', to_customer: true } }));
 });
+
+it('lists the closure requirements, offers the step that meets each one and never offers a closure the server refuses', async () => {
+  const done = { investigation: 'Checked', resolution: 'Replace', implementation_evidence: 'Sent', customer_response: 'Accepted' };
+  const base = { ...record, ...done, status: 'processing', actions: ['request_close', 'investigate', 'resolve', 'refer_quality', 'link'] };
+  const met = ['finding', 'investigation', 'resolution', 'implementation_evidence', 'customer_response'].map(key => ({ key, met: true }));
+  api.call.mockImplementation((path: string) => Promise.resolve(path.endsWith('/products') ? []
+    : { ...base, closure_requirements: [...met, { key: 'ncr_linked', met: false }] }));
+  ui(<ComplaintDetail id="c1" />);
+  expect(await screen.findByRole('heading', { name: 'Closure requirements' })).toBeTruthy();
+  expect(screen.getByText('5 of 6')).toBeTruthy();
+  expect(screen.getByText(/refer it to Quality to open a non-conformance report/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Request closure' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Refer to quality' }).length).toBeGreaterThan(0);
+
+  cleanup();
+  api.call.mockImplementation((path: string) => Promise.resolve(path.endsWith('/products') ? []
+    : { ...base, closure_requirements: [...met, { key: 'ncr_linked', met: true },
+      { key: 'ncr_closed', met: false, record_id: 'n1', report_number: 'NCR-2026-0009', href: '/non-conformance-reports/n1' }] }));
+  ui(<ComplaintDetail id="c1" />);
+  expect(await screen.findByText(/Waiting for Quality to close non-conformance report NCR-2026-0009/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Open report NCR-2026-0009' }).getAttribute('href')).toBe('/non-conformance-reports/n1');
+  expect(screen.queryByRole('button', { name: 'Request closure' })).toBeNull();
+
+  cleanup();
+  api.call.mockImplementation((path: string) => Promise.resolve(path.endsWith('/products') ? [] : { ...base, closure_requirements: met }));
+  ui(<ComplaintDetail id="c1" />);
+  expect(await screen.findByRole('button', { name: 'Request closure' })).toBeTruthy();
+});

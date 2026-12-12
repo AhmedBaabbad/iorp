@@ -31,6 +31,8 @@ from app.commercial.infrastructure.complaint_models import (
 from app.commercial.infrastructure.complaint_queries import LINKS, eligible_users, organization_today, reference_query, table, user_names
 
 LOCKED = ('closed', 'cancelled', 'pending_closure')
+# What a closure needs before any quality review (the finding first, then the written evidence).
+EVIDENCE = ('finding', 'investigation', 'resolution', 'implementation_evidence', 'customer_response')
 ACTIVE_FILTER_EXCLUDED = ('closed', 'cancelled')
 
 
@@ -254,8 +256,6 @@ class ComplaintService:
             if row.status not in sources:
                 fail('TRANSITION_NOT_ALLOWED')
             if data.action in ('request_close', 'approve_close'):
-                if row.finding == 'pending' or not all((row.investigation, row.resolution, row.implementation_evidence, row.customer_response)):
-                    fail('CLOSURE_EVIDENCE_REQUIRED', 422)
                 self.close_guard(row)
             if data.action == 'request_close':
                 row.closure_requested_by = self.tenant.user_id
@@ -295,16 +295,34 @@ class ComplaintService:
                                 measured_en={props[m.key].name_en: m.measured for m in finding.measurements if m.measured}))
         return summary
 
-    def close_guard(self, row):
+    def closure_requirements(self, row):
+        """What closing this complaint still needs, in the order it is done (ISO 10002 / ISO 9001 10.2). The one source for
+        both the closure guard and the "closure requirements" box, so the screen never offers a closure the server refuses.
+        A verified quality complaint needs a linked non-conformance report; every linked report must be closed by Quality,
+        and its effectiveness reviewed when a review date was set."""
+        reqs = [dict(key='finding', met=row.finding != 'pending')]
+        reqs += [dict(key=key, met=bool(getattr(row, key))) for key in EVIDENCE[1:]]
         links = self.db.scalars(select(ComplaintLink).where(ComplaintLink.organization_id == self.org, ComplaintLink.complaint_id == row.id,
-                                                            ComplaintLink.kind == 'ncr')).all()
-        if row.category == 'quality' and row.finding == 'verified' and not links:
-            fail('QUALITY_NCR_REQUIRED', 422)
+                                                            ComplaintLink.kind == 'ncr').order_by(ComplaintLink.created_at)).all()
+        if row.category == 'quality' and row.finding == 'verified':
+            reqs.append(dict(key='ncr_linked', met=bool(links)))
+        t = table('non_conformance_reports')
         for link in links:
-            t = table('non_conformance_reports')
             ncr = self.db.execute(select(t).where(t.c.organization_id == self.org, t.c.id == link.record_id)).mappings().first()
-            if not ncr or ncr['status'] != 'closed' or (ncr['effectiveness_due_date'] and ncr['effectiveness_result'] != 'effective'):
-                fail('QUALITY_REVIEW_PENDING', 422)
+            report = dict(record_id=link.record_id, report_number=ncr['report_number'] if ncr else None)
+            reqs.append(dict(key='ncr_closed', met=bool(ncr and ncr['status'] == 'closed'), **report))
+            if ncr and ncr['effectiveness_due_date']:
+                reqs.append(dict(key='ncr_effective', met=ncr['effectiveness_result'] == 'effective', **report))
+        return reqs
+
+    def close_guard(self, row):
+        missing = {r['key'] for r in self.closure_requirements(row) if not r['met']}
+        if missing & set(EVIDENCE):
+            fail('CLOSURE_EVIDENCE_REQUIRED', 422)
+        if 'ncr_linked' in missing:
+            fail('QUALITY_NCR_REQUIRED', 422)
+        if missing & {'ncr_closed', 'ncr_effective'}:
+            fail('QUALITY_REVIEW_PENDING', 422)
 
     def refer_quality(self, cid, data):
         from app.core.interfaces.complaint_quality import refer_complaint
@@ -425,6 +443,13 @@ class ComplaintService:
         result['overdue'] = bool(row.due_date and row.due_date < today and row.status not in ACTIVE_FILTER_EXCLUDED)
         if not detail:
             return result
+        result['closure_requirements'] = []
+        if row.status in ('processing', 'pending_closure'):
+            readable = self.reference_allowed(row.customer_id, 'ncr', can)
+            for req in self.closure_requirements(row):
+                if 'record_id' in req:
+                    req['href'] = LINKS['ncr'][3] + str(req['record_id']) if readable else None
+                result['closure_requirements'].append(req)
         result['items'] = [dict({c.name: getattr(i, c.name) for c in ComplaintItem.__table__.columns},
                                 properties=[{c.name: getattr(p, c.name) for c in ComplaintItemProperty.__table__.columns} for p in i.properties])
                            for i in row.items]

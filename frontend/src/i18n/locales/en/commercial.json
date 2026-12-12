@@ -923,8 +923,8 @@
       "COMPLAINT_LOCKED": "The complaint cannot be edited at this stage.",
       "ASSIGNEE_NOT_ELIGIBLE": "This user lacks the permissions or the access to this customer.",
       "CLOSURE_EVIDENCE_REQUIRED": "Before closing, complete the finding, the investigation, the resolution, its evidence and the customer response.",
-      "QUALITY_NCR_REQUIRED": "A verified quality complaint needs a linked non-conformance report before it is closed.",
-      "QUALITY_REVIEW_PENDING": "Quality has not yet closed the linked report or reviewed its effectiveness.",
+      "QUALITY_NCR_REQUIRED": "A verified quality complaint needs a linked non-conformance report before it is closed: use “Refer to quality” or “Link a record” for an existing report.",
+      "QUALITY_REVIEW_PENDING": "Quality has not yet closed the linked report or reviewed its effectiveness. See “Closure requirements”.",
       "INDEPENDENT_APPROVAL_REQUIRED": "A critical complaint must be approved by someone other than the person who requested closure.",
       "REFERENCE_NOT_FOUND": "The record does not exist or does not belong to this customer.",
       "REFERENCE_PERMISSION_REQUIRED": "You cannot read this record.",
@@ -952,14 +952,38 @@
       "investigate": "Establish what is true: the finding, the evidence, the measurements and any containment. Refer technical defects to quality.",
       "resolve": "Record the resolution, the evidence it was carried out and the customer's response.",
       "request_close": "Everything is recorded: request closure so a manager approves it.",
-      "approve_close": "Review the evidence and the customer's response, then approve or return for processing."
+      "approve_close": "Review the evidence and the customer's response, then approve or return for processing.",
+      "refer_quality": "A verified quality complaint: refer it to Quality to open a non-conformance report, or link an existing one."
     },
     "sections": {
       "statement": "What the customer reported",
       "investigation": "What was established",
       "resolution": "Resolution and closure"
     },
-    "moreDetails": "More details (contact, reply due, customer reference)"
+    "moreDetails": "More details (contact, reply due, customer reference)",
+    "closure": {
+      "title": "Closure requirements",
+      "progress": "{done} of {total}",
+      "met": "done",
+      "missing": "missing",
+      "items": {
+        "finding": "Finding decided",
+        "investigation": "Investigation recorded",
+        "resolution": "Resolution recorded",
+        "implementation_evidence": "Evidence of the resolution recorded",
+        "customer_response": "Customer response recorded",
+        "ncr_linked": "Non-conformance report linked (verified quality complaint)",
+        "ncr_closed": "Non-conformance report {number} closed by Quality",
+        "ncr_effective": "Effectiveness of report {number} reviewed as effective"
+      },
+      "needsQuality": "Needs someone allowed to create non-conformance reports",
+      "openReport": "Open report {number}",
+      "waitingQuality": "Waiting for Quality",
+      "waiting": {
+        "ncr_closed": "Waiting for Quality to close non-conformance report {number}. Closure can be requested after that.",
+        "ncr_effective": "Waiting for Quality to review the effectiveness of report {number}. Closure can be requested after that."
+      }
+    }
   },
   "recordHistory": {
     "fields": {
