@@ -62,6 +62,11 @@ export type CommercialOrderData = CommercialOrderListItem & {
   fulfilment?: "none" | "partial" | "full";
   history?: SalesOrderHistoryEntry[];
   notes: string | null;
+  /** VAT % (0 = without VAT; null = an older order whose VAT was never set) and the amounts the server computes. */
+  tax_rate?: string | null;
+  subtotal_amount?: string | null;
+  tax_amount?: string | null;
+  total_amount?: string | null;
   items: CommercialOrderItem[];
 };
 

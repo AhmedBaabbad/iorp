@@ -729,6 +729,8 @@ class CommercialOrderCreate(BaseModel):
     order_date: AwareDatetime
     requested_delivery_date: AwareDatetime | None = None
     notes: str | None = None
+    # VAT %: the organization's rate or 0 (without VAT). Omitted on create: the quotation's rate, else the organization's.
+    tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     items: list[CommercialOrderItemCreate] = Field(min_length=1)
 
 
@@ -740,6 +742,8 @@ class CommercialOrderUpdate(BaseModel):
     order_date: AwareDatetime | None = None
     requested_delivery_date: AwareDatetime | None = None
     notes: str | None = None
+    # VAT %: the organization's rate or 0 (without VAT). Omitted on create: the quotation's rate, else the organization's.
+    tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     items: list[CommercialOrderItemCreate] | None = Field(default=None, min_length=1)
 
 
@@ -786,4 +790,9 @@ class CommercialOrderRead(CommercialOrderListItem):
     fulfilment: str = "none"
     history: list[StatusHistoryEntry] = Field(default_factory=list)
     notes: str | None
+    # Before VAT, VAT and including VAT; tax and total are null while the rate is not set (an older order).
+    tax_rate: Decimal | None = None
+    subtotal_amount: Decimal | None = None
+    tax_amount: Decimal | None = None
+    total_amount: Decimal | None = None
     items: list[CommercialOrderItemRead]

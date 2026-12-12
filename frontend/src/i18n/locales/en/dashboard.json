@@ -342,7 +342,7 @@
       "quotes_issued": "Issued quotations",
       "acceptance_rate": "Quotation acceptance",
       "orders_confirmed": "Confirmed sales orders",
-      "confirmed_value": "Confirmed value · {currency}",
+      "confirmed_value": "Confirmed value before VAT · {currency}",
       "samples_requested": "Sample requests",
       "overdue_follow_ups": "Overdue follow-ups",
       "due_today_follow_ups": "Follow-ups remaining today",

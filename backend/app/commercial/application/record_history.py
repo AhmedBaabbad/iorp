@@ -28,7 +28,7 @@ QUOTE_FIELDS = ('sample', 'issue_date', 'valid_until', 'currency', 'attention', 
                 'tax_amount', 'subtotal_amount', 'discount_amount', 'total_amount')
 QUOTE_LINE_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 'unit_price', 'discount_percent',
                      'description_ar', 'description_en')
-ORDER_FIELDS = ('quote', 'order_date', 'customer_reference', 'requested_delivery_date', 'currency', 'notes')
+ORDER_FIELDS = ('quote', 'order_date', 'customer_reference', 'requested_delivery_date', 'currency', 'tax_rate', 'notes')
 ORDER_LINE_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 'agreed_unit_price')
 SAMPLE_FIELDS = ('status', 'final_outcome', 'is_sample_requested', 'request_date', 'notes')
 SAMPLE_ITEM_FIELDS = ('product_type', 'requested_spec_json', 'quantity', 'unit', 'outcome')

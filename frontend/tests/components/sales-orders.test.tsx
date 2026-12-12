@@ -103,6 +103,43 @@ describe("sales order detail", () => {
   });
 });
 
+describe("sales order VAT", () => {
+  const priced = { items: [{ id: "i1", line_no: 1, product_type: "pp_strap", requested_spec_json: null, quantity: "1000.00", unit: "kg",
+    agreed_unit_price: "3.70", line_total: "3700.00" }] };
+  it("shows the amount before VAT, the VAT and the total including VAT", async () => {
+    api.apiClient.mockImplementation(answer(order({ ...priced, tax_rate: "15.00", subtotal_amount: "3700.00", tax_amount: "555.00", total_amount: "4255.00" })));
+    ui(<CommercialOrderDetail />);
+    expect(await screen.findByText("Amount before VAT")).toBeTruthy();
+    expect(screen.getByText("VAT (15%)")).toBeTruthy();
+    expect(screen.getByText("Total including VAT")).toBeTruthy();
+    const total = screen.getByText("Total including VAT").parentElement!;
+    expect(total.textContent?.replace(/[^0-9.]/g, "")).toContain("4255");
+  });
+  it("says VAT is not set on an older order and shows only the amount before VAT", async () => {
+    api.apiClient.mockImplementation(answer(order({ ...priced, tax_rate: null, subtotal_amount: "3700.00", tax_amount: null, total_amount: null })));
+    ui(<CommercialOrderDetail />, "ar");
+    expect(await screen.findByText("المجموع قبل الضريبة")).toBeTruthy();
+    expect(screen.getByText("غير محددة لهذا الأمر")).toBeTruthy();
+    expect(screen.queryByText("الإجمالي شامل الضريبة")).toBeNull();
+  });
+  it("sends the chosen VAT with a draft: the rate, or none when unticked", async () => {
+    const draft = order({ ...priced, status: "draft", tax_rate: "15.00", allowed_actions: ["edit"] });
+    api.apiClient.mockImplementation((path: string, opts?: { method?: string }) => {
+      if (opts?.method === "PATCH") return Promise.resolve(draft);
+      if (path.startsWith("/masterdata/settings")) return Promise.resolve({ vat_rate: "15", default_currency: "SAR", currencies: [] });
+      return answer(draft)(path, opts);
+    });
+    ui(<CommercialOrderForm order={draft} />);
+    const box = await screen.findByRole("checkbox", { name: "Include VAT 15%" }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByText("Total including VAT")).toBeTruthy();
+    fireEvent.click(box);
+    expect(screen.getByText("Without VAT")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(call("/commercial/orders/o1", "PATCH")?.[1]?.body).toMatchObject({ tax_rate: 0 }));
+  });
+});
+
 describe("sales order form", () => {
   it("has no JSON field and the screen's new subtitle; a direct order needs the customer's reference", async () => {
     api.apiClient.mockImplementation((path: string) => Promise.resolve(path.startsWith("/commercial/customers") && !path.includes("/quotes")

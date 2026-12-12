@@ -12,6 +12,7 @@ import { PageFrame } from "@/components/layout/page-frame";
 import { Tabs } from "@/components/ui/Tabs";
 import { RecordHistory } from "@/components/RecordHistory";
 import { Money, pricePlaces } from "@/components/money/Money";
+import { OrderTotals } from "./OrderTotals";
 import { getCustomer } from "@/features/customers";
 import { useProductName } from "@/features/masterdata";
 import { ReasonDialog } from "@/features/production-demands/reason-dialog";
@@ -184,7 +185,9 @@ export function CommercialOrderDetail() {
             </tbody>
           </table>
         </div>
-        {priced && currency && <p style={{ marginBottom: 0 }}><strong>{t("fields.total")}:</strong> <Money amount={total} currency={currency} /></p>}
+        {priced && currency && <OrderTotals subtotal={Number(order.subtotal_amount ?? total)} currency={currency}
+          rate={order.tax_rate == null ? null : Number(order.tax_rate)} tax={order.tax_amount == null ? null : Number(order.tax_amount)}
+          total={order.total_amount == null ? null : Number(order.total_amount)} />}
       </section>
 
       <OrderShippingBox orderId={order.id} />

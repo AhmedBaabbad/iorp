@@ -342,7 +342,7 @@
       "quotes_issued": "عروض الأسعار الصادرة",
       "acceptance_rate": "نسبة قبول عروض الأسعار",
       "orders_confirmed": "أوامر البيع المؤكدة",
-      "confirmed_value": "قيمة الأوامر المؤكدة · {currency}",
+      "confirmed_value": "قيمة الأوامر المؤكدة قبل الضريبة · {currency}",
       "samples_requested": "طلبات العينات",
       "overdue_follow_ups": "المتابعات المتأخرة",
       "due_today_follow_ups": "المتبقي من متابعات اليوم",

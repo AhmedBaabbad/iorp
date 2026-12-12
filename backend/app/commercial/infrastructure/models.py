@@ -504,6 +504,9 @@ class CommercialOrder(Base):
     )
     requested_delivery_date: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # VAT % on the lines after discount (the quotation's rate, else the organization's); 0 = without VAT; null = an order
+    # saved before VAT was recorded and not set since. The amounts are computed from it, never stored (domain/pricing.py).
+    tax_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("foundation_users.id"),
@@ -521,6 +524,25 @@ class CommercialOrder(Base):
         default=utc_now,
         onupdate=utc_now,
     )
+
+    @property
+    def subtotal_amount(self) -> Decimal | None:
+        """Σ line totals (each already after the quotation's discount), before VAT; None when no line is priced."""
+        totals = [Decimal(i.line_total) for i in self.items if i.line_total is not None]
+        return sum(totals, Decimal("0")) if totals else None
+
+    @property
+    def tax_amount(self) -> Decimal | None:
+        from app.commercial.domain import pricing
+        subtotal = self.subtotal_amount
+        return None if subtotal is None or self.tax_rate is None else pricing.vat(subtotal, self.tax_rate)
+
+    @property
+    def total_amount(self) -> Decimal | None:
+        """Including VAT; None while the rate is unknown (the screen then shows the subtotal as "before VAT")."""
+        tax = self.tax_amount
+        return None if tax is None else self.subtotal_amount + tax
+
     items: Mapped[list["CommercialOrderItem"]] = relationship(
         back_populates="commercial_order",
         cascade="all, delete-orphan",
