@@ -12,8 +12,9 @@ export type Option = { id: string; name: string; detail?: string; is_default?: b
   /** A driver's vehicles (SHIP-PR1b), its default one included. */
   vehicles?: Option[]; vehicle_ids?: string[] };
 
-export function DirectorySelect({ path, value, label, onChange, manual = false }: {
+export function DirectorySelect({ path, value, label, onChange, manual = false, affiliation }: {
   path: string; value?: string|null; label: string; onChange: (id: string, row?: Option) => void; manual?: boolean;
+  affiliation?: "internal" | "external";
 }) {
   const t=useTranslations("directory"), canRead=usePermission("shipping:directory:read");
   const [query,setQuery]=useState(""), [rows,setRows]=useState<Option[]>([]);
@@ -23,9 +24,12 @@ export function DirectorySelect({ path, value, label, onChange, manual = false }
     const timer=setTimeout(async()=>{
       setLoading(true);
       try {
-        const found=await apiClient<Option[]>(`${path}?search=${encodeURIComponent(query)}${path.endsWith("/options")&&value?`&selected_id=${encodeURIComponent(value)}`:""}`);
+        const params = new URLSearchParams({search: query});
+        if (path.endsWith("/options") && value) params.set("selected_id", value);
+        if (affiliation) params.set("affiliation", affiliation);
+        const found=await apiClient<Option[]>(`${path}?${params}`);
         let full:Option[]=[];
-        if(canRead && /^\/shipping\/directory\/(drivers|vehicles)\/options$/.test(path)) {
+        if(canRead && path === "/shipping/directory/vehicles/options") {
           try {
             const details=await apiClient<{items:Option[]}>(`${path.replace("/options","")}?page=1&page_size=100&search=${encodeURIComponent(query)}`);
             full=details.items??[];
@@ -39,8 +43,9 @@ export function DirectorySelect({ path, value, label, onChange, manual = false }
       finally{if(live)setLoading(false);}
     },200);
     return()=>{live=false;clearTimeout(timer);};
-  },[path,query,value,canRead,t]);
-  const options=rows.map(row=>({...row,detail:[row.role,row.phone,row.plate,row.affiliation?t(row.affiliation==="internal"?"internal":"external"):null].filter(Boolean).join(" · ")}));
+  },[path,query,value,canRead,t,affiliation]);
+  const options=rows.filter(row => !affiliation || !row.affiliation || row.affiliation === affiliation || row.id === value)
+    .map(row=>({...row,detail:[row.role,row.phone,row.plate,row.affiliation?t(row.affiliation==="internal"?"internal":"external"):null].filter(Boolean).join(" · ")}));
   return <div>
     <Combobox label={label} value={value} options={options} onChange={onChange} onSearch={setQuery} loading={loading} error={error}/>
     {manual&&value&&<button className={css.manual} type="button" aria-label={`${t("manual")} — ${label}`} onClick={()=>onChange("")}>{t("manual")}</button>}

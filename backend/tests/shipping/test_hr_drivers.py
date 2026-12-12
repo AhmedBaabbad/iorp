@@ -49,22 +49,36 @@ def test_internal_personal_data_is_live_and_incoming_values_are_ignored(ship):
     ship.db.commit()
     options = ship.client.get(f'{ROOT}/drivers/options?search=Updated').json()
     assert options[0]['name'] == 'Updated employee'
-    assert 'email' not in options[0] and 'identity_no' not in options[0]
+    assert options[0]['phone'] == '0500000000' and options[0]['identity_no'] == 'EMP-ID'
+    assert 'email' not in options[0]
     saved = ship.client.patch(f"/api/v1/shipping/trips/{original['id']}", json={'notes': 'Unrelated edit'}).json()
     assert saved['driver_name'] == 'Employee' and saved['driver_phone'] == original['driver_phone']
+
+
+def test_driver_options_filter_and_keep_the_selected_driver(ship):
+    worker = employee(ship, national_id='EMP-ID')
+    internal = ship.client.post(f'{ROOT}/drivers', json={'affiliation': 'internal', 'workforce_member_id': str(worker.id)})
+    outside = ship.client.post(f'{ROOT}/drivers', json=external())
+    assert internal.status_code == outside.status_code == 201
+    url = f'{ROOT}/drivers/options'
+    assert [row['id'] for row in ship.client.get(url, params={'affiliation': 'internal'}).json()] == [internal.json()['id']]
+    assert [row['id'] for row in ship.client.get(url, params={'affiliation': 'external'}).json()] == [outside.json()['id']]
+    rows = ship.client.get(url, params={'affiliation': 'external', 'selected_id': internal.json()['id']}).json()
+    assert [row['id'] for row in rows] == [internal.json()['id'], outside.json()['id']]
 
 
 def test_driver_fields_vehicle_validation_and_options_privacy(ship):
     vehicle = Vehicle(organization_id=ship.org.id, name='Truck', plate='ABC', created_by=ship.user.id, updated_by=ship.user.id)
     ship.db.add(vehicle)
     ship.db.commit()
-    body = external(email='driver@example.com', license_no='L1', license_expiry='2020-01-01',
+    body = external(phone='0559876543', email='driver@example.com', license_no='L1', license_expiry='2020-01-01',
                     default_vehicle_id=str(vehicle.id), notes='No blocking on expired licenses')
     created = ship.client.post(f'{ROOT}/drivers', json=body)
     assert created.status_code == 201, created.text
     option = ship.client.get(f'{ROOT}/drivers/options').json()[0]
     assert option['default_vehicle_id'] == str(vehicle.id) and option['license_expiry'] == '2020-01-01'
-    assert 'identity_no' not in option and 'email' not in option
+    assert option['identity_no'] == 'ID-001' and option['phone']
+    assert 'email' not in option
     body.update(identity_no='ANOTHER', email='invalid')
     assert ship.client.post(f'{ROOT}/drivers', json=body).status_code == 422
     body.update(email=None, default_vehicle_id=str(uuid4()))

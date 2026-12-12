@@ -1,10 +1,13 @@
 "use client";
 import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { apiClient } from "@/lib/api-client";
 import { usePermission } from "@/features/auth/permission-hooks";
 import { Combobox } from "@/components/ui/Combobox";
+import { Detail, Details, Notice } from "@/components/ui/RecordLayout";
+import { formatDate } from "@/lib/formatters";
+import type { Locale } from "@/i18n/config";
 import { DirectorySelect, type Option } from "./RecordSelect";
 import { QuickDriverDialog } from "./QuickDriverDialog";
 import s from "@/features/production-demands/demands.module.css";
@@ -18,8 +21,10 @@ const OTHER="__other";
 
 /** Who carries the goods (SHIP-PR1b): choosing a driver brings his vehicle at once (plate and type); a driver with several
  * vehicles shows them in a list, and any other vehicle of the directory can still be chosen and linked to him. */
-export function TransportSelection({value,onChange,carrier=false,onRecord}:{
+export function TransportSelection({value,onChange,carrier=false,onRecord,driverSnapshot,externalOnly=false}:{
   value:TransportValues;onChange:(value:TransportValues)=>void;carrier?:boolean;onRecord?:(kind:TransportKind,row?:Option)=>void;
+  /** A customer pickup: the driver is the customer's, never one of our employees, so no affiliation question. */
+  driverSnapshot?: Option; externalOnly?: boolean;
 }){
   const t=useTranslations("directory"),canWrite=usePermission("shipping:directory:write");
   const canCreateShipment=usePermission("shipping:shipments:create"),canUpdateShipment=usePermission("shipping:shipments:update");
@@ -27,11 +32,15 @@ export function TransportSelection({value,onChange,carrier=false,onRecord}:{
   const canQuick=canCreateShipment||canUpdateShipment||canCreateReceipt||canUpdateReceipt;
   const [quick,setQuick]=useState(false),[selected,setSelected]=useState<Option|null>(null),[other,setOther]=useState(false);
   const [linking,setLinking]=useState(false),[linkError,setLinkError]=useState("");
-  useEffect(()=>{let live=true;if(!value.driver_id){setSelected(null);return;}
+  const locale = useLocale() as Locale;
+  useEffect(()=>{let live=true;if(carrier||!value.driver_id)return;
     apiClient<Option[]>(`/shipping/directory/drivers/options?selected_id=${encodeURIComponent(value.driver_id)}`)
       .then(rows=>{if(live)setSelected(old=>old&&old.id===value.driver_id&&old.vehicles?old:rows.find(row=>row.id===value.driver_id)??null);}).catch(()=>{});
-    return()=>{live=false;};},[value.driver_id]);
-  const own=selected?.vehicles??[];
+    return()=>{live=false;};},[value.driver_id,carrier]);
+  const driver = value.driver_id && selected?.id === value.driver_id ? selected
+    : value.driver_id && driverSnapshot?.id === value.driver_id ? driverSnapshot : undefined;
+  const affiliation = !externalOnly && (value.driver_affiliation ?? driver?.affiliation) === "internal" ? "internal" : "external";
+  const own=driver?.vehicles??[];
   const ownChosen=own.find(item=>item.id===value.vehicle_id);
   function choose(row:Option){
     setQuick(false);setOther(false);setLinkError("");
@@ -63,18 +72,31 @@ export function TransportSelection({value,onChange,carrier=false,onRecord}:{
   const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
   const ownList=!carrier&&own.length>1;
   const anyVehicle=carrier||!ownList||other||(Boolean(value.vehicle_id)&&!ownChosen);
-  const canLink=!carrier&&Boolean(value.driver_id&&value.vehicle_id&&selected&&!ownChosen)&&(canWrite||canQuick);
+  const canLink=!carrier&&Boolean(value.driver_id&&value.vehicle_id&&driver&&!ownChosen)&&(canWrite||canQuick);
   return <div className={s.grid}>
     {carrier?<DirectorySelect manual path="/shipping/directory/carriers/options" label={t("savedCarrier")} value={value.carrier_id}
       onChange={(id,row)=>{if((id||null)===(value.carrier_id??null))return;onRecord?.("carrier",row);onChange({...value,carrier_id:id||null});}}/>:<>
-      <DirectorySelect manual path="/shipping/directory/drivers/options" label={t("savedDriver")} value={value.driver_id}
-        onChange={(id,row)=>{if(row)choose(row);else{setSelected(null);setOther(false);onRecord?.("driver");onChange({...value,driver_id:id||null});}}}/>
-      {canQuick&&<div><button className={s.button} type="button" onClick={()=>setQuick(true)}>{t("addDriver")}</button></div>}
-      {selected?.license_expiry&&selected.license_expiry<today&&<p role="status" className={s.error}>{t("licenseExpired")}</p>}
-      {quick&&<QuickDriverDialog onClose={()=>setQuick(false)} onSelect={choose}/>}
-      {!value.driver_id&&<label className={s.field}>{t("driverAffiliation")}<RecordCombobox aria-label={t("driverAffiliation")} value={value.driver_affiliation??""} onChange={selectedValue => onChange({...value,driver_affiliation:selectedValue||null})}>
-        <option value="">{t("chooseAffiliation")}</option><option value="internal">{t("internal")}</option><option value="external">{t("external")}</option>
+      {!externalOnly&&<label className={s.field}>{t("driverAffiliation")}<RecordCombobox aria-label={t("driverAffiliation")} value={affiliation} onChange={next => {
+        const clearDriver = Boolean(value.driver_id && (driver?.affiliation ?? value.driver_affiliation) !== next);
+        if (clearDriver) {setSelected(null);setOther(false);onRecord?.("driver");}
+        onChange({...value,driver_affiliation:next,...(clearDriver ? {driver_id:null} : {})});
+      }}>
+        <option value="internal">{t("internal")}</option><option value="external">{t("external")}</option>
       </RecordCombobox></label>}
+      <DirectorySelect manual path="/shipping/directory/drivers/options" label={t("savedDriver")} value={value.driver_id} affiliation={affiliation}
+        onChange={(id,row)=>{if(row)choose(row);else{setSelected(null);setOther(false);onRecord?.("driver");onChange({...value,driver_id:id||null});}}}/>
+      {affiliation === "internal" ? <Notice>{t("driver.internalDirectoryHint")}</Notice>
+        : canQuick && <div><button className={s.button} type="button" onClick={()=>setQuick(true)}>{t("addDriver")}</button></div>}
+      {quick&&affiliation==="external"&&<QuickDriverDialog onClose={()=>setQuick(false)} onSelect={choose}/>}
+      {driver && <div style={{gridColumn: "1 / -1"}}>
+        <Details>
+          <Detail label={t("fields.name")}><bdi>{driver.name || "—"}</bdi></Detail>
+          <Detail label={t("fields.phone")}><bdi>{driver.phone || "—"}</bdi></Detail>
+          <Detail label={t("fields.identity_no")}><bdi>{driver.identity_no || "—"}</bdi></Detail>
+          <Detail label={t("fields.license_expiry")}>{driver.license_expiry ? formatDate(driver.license_expiry, locale) : "—"}</Detail>
+        </Details>
+        {driver.license_expiry && driver.license_expiry < today && <Notice tone="warning">{t("licenseExpired")}</Notice>}
+      </div>}
     </>}
     {ownList&&<Combobox label={t("driverVehicle")} value={ownChosen&&!other?ownChosen.id:OTHER}
       options={[...own.map(item=>({...item,name:item.plate??item.name,detail:item.id===selected?.default_vehicle_id?t("defaultVehicle"):""})),{id:OTHER,name:t("otherVehicle")}]}

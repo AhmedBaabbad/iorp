@@ -508,7 +508,7 @@ describe("shipment detail", () => {
     changeControl(within(dialog).getByLabelText("Driver"), {target: {value: "Saleh"}});
     changeControl(within(dialog).getByLabelText("Vehicle plate"), {target: {value: "ABC 123"}});
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", {name: "Save"})); });
-    expect(sent("/shipping/trips", "POST")).toMatchObject({shipment_id: "s1", mode: "factory_delivery", driver_name: "Saleh"});
+    expect(sent("/shipping/trips", "POST")).toMatchObject({shipment_id: "s1", mode: "factory_delivery", driver_name: "Saleh", driver_affiliation: "external"});
     expect(nav.push).toHaveBeenCalledWith("/shipping/trips/trip");
   });
 
