@@ -86,7 +86,7 @@ export function OrderResultSection({ order, revision = 0, onChanged }: {
     {dialog?.kind === "delete" && <Dialog title={t("delete.title")} onClose={close} busy={busy} role="alertdialog"
       footer={<><button type="button" className={s.button} disabled={busy} onClick={close} autoFocus>{t("actions.cancel")}</button>
         <button type="button" className={`${s.button} ${s.danger}`} disabled={busy} onClick={() => run(() => deleteResultEntry(order.id, dialog.entry.id))}>{t("actions.delete")}</button></>}>
-      <p className={s.muted}>{t("delete.text", { disposition: t(`dispositions.${dialog.entry.disposition}`), quantity: dialog.entry.quantity, unit: dialog.entry.unit })}</p>
+      <p className={s.muted}>{t("delete.text", { disposition: t(`dispositions.${dialog.entry.disposition}`), quantity: dialog.entry.quantity, unit: unitText(dialog.entry.unit) })}</p>
       {error && <p role="alert" className={s.error}>{error}</p>}
     </Dialog>}
   </section>;

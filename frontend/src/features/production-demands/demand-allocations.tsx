@@ -66,7 +66,7 @@ export function DemandAllocations({ demand, onChanged }: { demand: Demand; onCha
         <td><Link href={`/production-orders/${a.production_order_id}`}>{a.production_order_number}</Link></td>
         <td>{enums(`enums.productionOrder.status.${a.production_order_status}`)}</td>
         <td>{a.allocated_quantity} <UnitLabel value={a.unit??item.unit}/></td>
-        <td><Specs value={a.target_spec_json_snapshot??null}/></td>
+        <td><Specs value={a.target_spec_json_snapshot??null} productKey={item.product_type}/></td>
         <td><AllocationStatusBadge status={a.status} /></td>
         <td>{fmt.dateTime(a.created_at)}</td>
         <td>{a.released_at ? fmt.dateTime(a.released_at) : "—"}</td>

@@ -6,7 +6,8 @@ import { Dialog } from "@/components/ui/Dialog";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import s from "@/features/production-demands/demands.module.css";
-import { customerRoom, DISPOSITIONS, exceeds, FIXED_LOSS, lossFor, QUANTITY, specSummary } from "../result-rules";
+import { customerRoom, DISPOSITIONS, exceeds, FIXED_LOSS, lossFor, QUANTITY } from "../result-rules";
+import { useSpecDisplay } from "@/features/masterdata/spec-display";
 import type { Disposition, OrderResult, ResultEntryInput, ResultOriginal } from "../types";
 
 // Add or edit one result entry while the order is completed.
@@ -15,6 +16,7 @@ export function ResultEntryDialog({ view, entry, busy, error, onSave, onClose }:
   onSave: (body: ResultEntryInput) => void; onClose: () => void;
 }) {
   const t = useTranslations("production.results");
+  const spec = useSpecDisplay();
   const id = useId();
   const multi = view.items.length > 1;
   const [disposition, setDisposition] = useState<Disposition>(entry?.disposition ?? "stock_good");
@@ -59,7 +61,7 @@ export function ResultEntryDialog({ view, entry, busy, error, onSave, onClose }:
     {multi && <label className={s.field}>{t("fields.item")}
       <RecordCombobox aria-label={t("fields.item")} required value={itemId} disabled={busy} onChange={e => setItemId(e)}>
         <option value="">{t("dialog.selectItem")}</option>
-        {view.items.map(i => <option key={i.id} value={i.id}>{t("dialog.itemOption", { no: String(i.line_no), spec: specSummary(i.target_spec_json) || "—", unit: i.unit })}</option>)}
+        {view.items.map(i => <option key={i.id} value={i.id}>{t("dialog.itemOption", { no: String(i.line_no), spec: spec.text(i.target_spec_json, view.order.product_type) || "—", unit: spec.unitLabel(i.unit) })}</option>)}
       </RecordCombobox>
     </label>}
     <label className={s.field}>{t("fields.quantityWithUnit", { unit })}

@@ -39,7 +39,7 @@ STANDARD: dict[str, tuple[tuple[str, ...], ...]] = {
     WASTE_REASON: (
         ("startup_scrap", "هالك بداية التشغيل", "Start-up scrap"), ("edge_trim", "قص الحواف", "Edge trim"), ("film_break", "انقطاع الفيلم", "Film break"),
         ("gauge_variation", "تفاوت السماكة", "Gauge variation"), ("contamination", "تلوث / شوائب", "Contamination"),
-        ("winding_defect", "عيب اللف", "Winding defect"), ("color_change", "تغيير اللون", "Color change"), ("roll_end", "نهاية الرول", "Roll end"),
+        ("winding_defect", "عيب اللف", "Winding defect"), ("color_change", "تغيير اللون", "Color change"), ("roll_end", "نهاية اللفة", "Roll end"),
         ("handling_damage", "تلف أثناء المناولة", "Handling damage"), ("other", "أخرى", "Other"),
     ),
     WORKFORCE_SKILL: (

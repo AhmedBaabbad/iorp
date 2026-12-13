@@ -52,6 +52,7 @@ class BusinessSettings:
 
 class ProductCatalog(Protocol):
     def numeric_properties(self, db: Session, organization_id: UUID) -> list[PropertyInfo]: ...
+    def all_properties(self, db: Session, organization_id: UUID) -> dict[str, PropertyInfo]: ...
     def defined(self, db: Session, organization_id: UUID) -> bool: ...
     def products(self, db: Session, organization_id: UUID, keys: Iterable[str]) -> dict[str, ProductInfo]: ...
     def settings(self, db: Session, organization_id: UUID) -> BusinessSettings: ...
@@ -135,6 +136,28 @@ def unknown_product_types(db: Session, organization_id: UUID, values: Iterable[s
     wanted = {v for v in values if v and v not in kept}
     found = products(db, organization_id, wanted)
     return sorted(v for v in wanted if not (v in found and found[v].active))
+
+
+def catalog_properties(db: Session, organization_id: UUID) -> dict[str, PropertyInfo]:
+    """{key: property} over every product's template (the first product, by code, to define a key names it): how a
+    specification key is named where a record's own product does not define it. The only source of those names."""
+    return _provider.all_properties(db, organization_id) if _provider else {}
+
+
+def spec_label(key: str, lang: str, own: dict[str, PropertyInfo] | None = None, catalog: dict[str, PropertyInfo] | None = None) -> str:
+    """A specification key as people read it: the record's own product property, else the catalogue's, else the key."""
+    prop = (own or {}).get(key) or (catalog or {}).get(key)
+    if prop is None:
+        return key
+    preferred, fallback = (prop.name_ar, prop.name_en) if lang == "ar" else (prop.name_en, prop.name_ar)
+    return (preferred or "").strip() or (fallback or "").strip() or key
+
+
+def spec_choice(prop: PropertyInfo | None, raw, lang: str):
+    """A choice value by its label in `lang`; any other value as stored."""
+    if prop is None or not isinstance(raw, str):
+        return raw
+    return next(((o[1] if lang == "ar" else o[2]) or raw for o in prop.options if o[0] == raw), raw)
 
 
 def numeric_properties(db: Session, organization_id: UUID) -> list[PropertyInfo]:

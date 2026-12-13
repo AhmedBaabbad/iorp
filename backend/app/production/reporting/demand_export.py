@@ -27,9 +27,6 @@ PRIORITY = {"low": "منخفضة", "normal": "عادية", "high": "عالية",
 ORDER_STATUS = {"draft": "مسودة", "released": "معتمد", "in_progress": "قيد الإنتاج", "on_hold": "معلق", "completed": "مكتمل", "closed": "مغلق",
                 "cancelled": "ملغى"}
 LINE_STATE = {"ready_for_planning": "غير مخطط", "partially_planned": "مخطط جزئيًا", "planned": "مخطط بالكامل"}
-SPEC_NAMES = {"width_mm": "العرض", "width": "العرض", "color": "اللون", "colour": "اللون", "thickness_mm": "السماكة", "thickness": "السماكة",
-              "roll_weight_kg": "وزن الرول", "weight_kg": "الوزن", "weight": "الوزن", "length_m": "الطول", "core_mm": "الكور", "material": "الخامة"}
-
 HEADERS = ["رقم الطلب", "العميل", "رمز العميل", "أمر البيع", "عرض السعر", "تاريخ الطلب", "التسليم المطلوب", "الأولوية", "حالة الطلب",
            "ترتيب التخطيط", "رقم البند", "المنتج", "المواصفات", "الكمية المطلوبة", "المخصص للإنتاج", "المتبقي", "الوحدة", "نسبة التخطيط %",
            "حالة البند", "أوامر الإنتاج", "ملاحظات الطلب", "ملاحظات البند", "أنشأه", "تاريخ الإنشاء"]
@@ -49,19 +46,6 @@ def _number(value):
 
 def _unit(code):
     return SYMBOLS.get(code, (code,))[0] if code else ""
-
-
-def _spec(spec, product=None):
-    """«العرض: 5، اللون: أسود»: each property by the product's own Arabic name (master data), a choice by its label."""
-    if not isinstance(spec, dict):
-        return ""
-    props = {p.key: p for p in (product.properties if product else ())}
-    def name(key):
-        return props[key].name_ar if key in props else SPEC_NAMES.get(key, key)
-    def value(key, raw):
-        options = {o[0]: o[1] for o in props[key].options} if key in props else {}
-        return format_spec_value(options.get(raw, raw) if isinstance(raw, str) else raw)
-    return "، ".join(f"{name(k)}: {value(k, v)}" for k, v in spec.items() if v not in (None, ""))
 
 
 def demands(svc, filters, statuses, planning=False):

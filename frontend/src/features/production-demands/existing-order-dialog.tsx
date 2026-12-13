@@ -40,7 +40,7 @@ export function ExistingOrderDialog({ item, quantity, onClose }: { item: Item; q
   }
   return <Dialog title={t("existingTitle")} onClose={onClose} busy={busy} size="lg"
     footer={<button type="button" className={s.button} disabled={busy} onClick={onClose}>{common("actions.cancel")}</button>}>
-    <p className={s.muted}>{t("existingHint", { quantity, unit: item.unit })}</p>
+    <p className={s.muted}>{t("existingHint", { quantity, unit: unitText(item.unit) })}</p>
     {Boolean(error) && <p role="alert" className={s.error}>{schedulingError(error,scheduling,()=>{const code=lifecycleErrorCode(error);return t(`errors.${t.has(`errors.${code}`)?code:"request_failed"}`);})}</p>}
     {orders === null ? <p>{d("loading")}</p> : !orders.length ? <p>{t("noEligible")}</p> :
       <div className={s.tableWrap}><table className={s.table} aria-label={t("existingTitle")}>

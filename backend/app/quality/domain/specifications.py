@@ -32,8 +32,8 @@ MAX_READINGS = 50
 STANDARD_PARAMETERS = (
     ("WIDTH", "العرض", "Width", NUMERIC, "mm", "Calibrated vernier caliper"),
     ("THICKNESS", "السماكة", "Thickness", NUMERIC, "mm", "Calibrated thickness gauge / micrometer"),
-    ("ROLL_WEIGHT", "وزن الرول الصافي", "Net roll weight", NUMERIC, "kg", "Calibrated weighing scale"),
-    ("ROLL_LENGTH", "طول الرول", "Roll length", NUMERIC, "m", "Length counter / calculated from verified g/m"),
+    ("ROLL_WEIGHT", "وزن اللفة الصافي", "Net roll weight", NUMERIC, "kg", "Calibrated weighing scale"),
+    ("ROLL_LENGTH", "طول اللفة", "Roll length", NUMERIC, "m", "Length counter / calculated from verified g/m"),
     ("BREAK_STRENGTH", "قوة الكسر", "Break strength", NUMERIC, "N", "Tensile tester"),
     ("ELONGATION", "الاستطالة عند الكسر", "Elongation at break", NUMERIC, "%", "Tensile tester"),
     ("COLOR", "اللون", "Color", ATTRIBUTE, None, "Approved color sample / visual inspection"),

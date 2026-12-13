@@ -134,7 +134,7 @@ export function SpecificationForm({ specId }: { specId?: string }) {
             <label className={s.field}>{label}<input dir="ltr" inputMode="decimal" value={(line[key] as string | null) ?? ""} disabled={busy || locked}
               onChange={e => setLine(index, { [key]: e.target.value })} {...extra} /></label>;
           return <fieldset key={line.parameter_id} data-row="spec-lines" className={s.panel} style={{ margin: "0 0 12px", padding: 16 }} disabled={busy || locked}>
-            <legend style={{ fontWeight: 700 }}>{index + 1}. {name(p)} {p?.unit && <span className={s.muted}>({p.unit})</span>}</legend>
+            <legend style={{ fontWeight: 700 }}>{index + 1}. {name(p)} {p?.unit && <span className={s.muted}>({unitText(p.unit)})</span>}</legend>
             <div className={s.grid}>
               {numeric ? <>
                 <label className={s.field}>{t("fields.targetSource")}

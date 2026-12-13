@@ -1,5 +1,5 @@
 "use client";
-import { specificationRows } from "@/lib/spec-value";
+import { useSpecDisplay } from "@/features/masterdata/spec-display";
 import { useTranslations } from "next-intl";
 import { ApiClientError } from "@/lib/api-client";
 import type { DemandPriority, DemandStatus, Item } from "./api";
@@ -28,7 +28,8 @@ export function Badge({ value, priority = false }: { value: DemandStatus | Deman
   const color = priority ? ({ urgent: styles.urgent, high: styles.high, normal: styles.blue, low: "" }[value as DemandPriority]) : ({ draft: "", ready_for_planning: styles.blue, partially_planned: styles.high, planned: styles.green, cancelled: styles.cancelled }[value as DemandStatus]);
   return <span className={`${styles.badge} ${color}`}>{t(`${priority ? "priorities" : "statuses"}.${value}`)}</span>;
 }
-export function Specs({ value }: { value: Item["target_spec_json"] }) {
-  const t = useTranslations("production.planning");
-  return <div className={styles.specs}>{specificationRows(value,{label:key=>t.has(`specColumns.${key}`)?t(`specColumns.${key}`):key}).map(row=><div key={row.key}><strong>{row.name}</strong>{": "}<bdi dir={row.range?"ltr":"auto"}>{row.valueWithUnit}</bdi></div>)}</div>;
+/** A demand line's specification, named by its product's template (master data) in the screen's language. */
+export function Specs({ value, productKey }: { value: Item["target_spec_json"]; productKey?: string | null }) {
+  const rows = useSpecDisplay().rows(value, productKey);
+  return <div className={styles.specs}>{rows.map(row=><div key={row.key}><strong>{row.name}</strong>{": "}<bdi dir={row.range?"ltr":"auto"}>{row.valueWithUnit}</bdi></div>)}</div>;
 }

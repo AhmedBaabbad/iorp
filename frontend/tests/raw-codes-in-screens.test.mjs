@@ -32,8 +32,40 @@ test('screens show units, products, reference reasons and dates in the selected 
         const code=rawCode(node.expression);
         if(code&&!(FREE_TEXT_UNITS.has(file)&&code==='unit'))violations.push(`${at(node)}: {…${code}} printed raw`);
       }
+      // t("plannedOf", {unit: item.unit}): a value handed to a message is printed as it is too.
+      if(ts.isCallExpression(node)&&node.arguments.length>=2&&ts.isStringLiteralLike(node.arguments[0])&&ts.isObjectLiteralExpression(node.arguments[1]))
+        for(const property of node.arguments[1].properties){
+          const code=ts.isPropertyAssignment(property)?rawCode(property.initializer):null;
+          if(code&&!(FREE_TEXT_UNITS.has(file)&&code==='unit'))violations.push(`${at(property)}: message value …${code} passed raw`);
+        }
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&/^toLocale(?:Date|Time)?String$/.test(node.expression.name.text)&&node.arguments.length===0)
         violations.push(`${at(node)}: ${node.expression.name.text}() follows the browser's language`);
+      ts.forEachChild(node,visit);
+    }
+    visit(tree);
+  }
+  assert.deepEqual(violations,[]);
+});
+
+// A specification is named by the product catalogue (master data): every screen that lists one passes the template's
+// properties (or goes through features/masterdata/spec-display.tsx), never its own dictionary of names.
+const SPEC_NAMED_ELSEWHERE=new Set([
+  'lib/spec-value.ts','lib/units.ts', // the helpers themselves; units.ts prints values only
+  'features/complaints/history.ts',   // the server stores the measured values already named in each language
+]);
+test('specifications are named by the product catalogue',()=>{
+  const root=new URL('../src/',import.meta.url),violations=[];
+  for(const path of readdirSync(root,{recursive:true}).filter(p=>/\.tsx?$/.test(p))){
+    const file=path.replaceAll('\\','/');
+    if(SPEC_NAMED_ELSEWHERE.has(file))continue;
+    const source=readFileSync(new URL(file,root),'utf8');
+    const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,file.endsWith('x')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
+    function visit(node){
+      if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&['specificationRows','formatSpecification'].includes(node.expression.text)){
+        const options=node.arguments[1],named=options&&ts.isObjectLiteralExpression(options)&&options.properties.some(p=>p.name&&['properties','label','valuesOnly'].includes(p.name.getText(tree)));
+        if(!named)violations.push(`${file}:${tree.getLineAndCharacterOfPosition(node.getStart(tree)).line+1}: ${node.expression.text} without the template's properties`);
+      }
+      if(ts.isVariableDeclaration(node)&&/^SPEC_(NAMES|LABELS)$/.test(node.name.getText(tree)))violations.push(`${file}: its own dictionary of specification names`);
       ts.forEachChild(node,visit);
     }
     visit(tree);

@@ -27,7 +27,8 @@ import { DemandAllocations } from "@/features/production-demands/demand-allocati
 import { OrderAllocations } from "@/features/production-orders/components/OrderAllocations";
 
 let messages: Record<string, unknown>;
-beforeAll(async () => { messages = await loadMessages("en") as Record<string, unknown>; });
+let arabic: Record<string, unknown>;
+beforeAll(async () => { messages = await loadMessages("en") as Record<string, unknown>; arabic = await loadMessages("ar") as Record<string, unknown>; });
 beforeAll(() => {  // jsdom has no <dialog> methods; the allocation panel uses them
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
@@ -40,6 +41,9 @@ afterEach(cleanup);
 
 function ui(node: ReactNode) {
   return render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{node}</NextIntlClientProvider>);
+}
+function arabicUi(node: ReactNode) {
+  return render(<NextIntlClientProvider locale="ar" messages={arabic} timeZone="UTC">{node}</NextIntlClientProvider>);
 }
 
 function allocation(overrides: Partial<DemandItemAllocation> = {}): DemandItemAllocation {
@@ -66,21 +70,50 @@ const planningCalls = () => api.apiClient.mock.calls.map(([path]) => String(path
 const viewOf = (path: string) => new URLSearchParams(path.split("?")[1]).get("view");
 const statusesOf = (path: string) => new URLSearchParams(path.split("?")[1]).getAll("statuses");
 
+// The product catalogue (master data) is the only source of specification names.
+const PRODUCTS = [
+  { id: "p1", code: "P-001", key: "film", name_ar: "فيلم", name_en: "Film", active: true, properties: [
+    { key: "thickness_mm", name_ar: "سماكة الشريط", name_en: "Strap thickness", kind: "number", unit: "mm" },
+    { key: "color", name_ar: "اللون", name_en: "Color", kind: "choice", options: [{ value: "black", label_ar: "أسود", label_en: "Black" }] }] },
+  { id: "p2", code: "P-002", key: "strap", name_ar: "شريط", name_en: "Strap", active: true, properties: [
+    { key: "core_size", name_ar: "قطر الكور", name_en: "Core size", kind: "text" }] },
+];
+
 function routeApi(queue: (view: string | null, statuses: string[]) => Demand[]) {
   api.apiClient.mockImplementation((path: string) => {
     if (path.startsWith("/production/planning/demands")) return Promise.resolve(page(queue(viewOf(path), statusesOf(path))));
     if (path.startsWith("/production/demand-lookups/customers")) return Promise.resolve([]);
+    if (path.startsWith("/masterdata/products")) return Promise.resolve(PRODUCTS);
     return Promise.resolve({});
   });
 }
 
 describe("planning queue", () => {
-  it("formats a thickness interval in both the planning column and the specification summary",async()=>{
+  it("formats a thickness interval in a planning column named by the product template",async()=>{
     routeApi(()=>[demand({spec_summary:{thickness_mm:{min:.7,max:.75}}})]);
-    ui(<DemandList planning/>);
+    arabicUi(<DemandList planning/>);
     await screen.findByText('PD-2026-000001');
-    expect(screen.getAllByText('0.70 – 0.75').length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByRole("columnheader",{name:"سماكة الشريط (مم)"})).toBeTruthy();
+    expect(screen.getAllByText('0.70 – 0.75')).toHaveLength(1);
     expect(screen.queryByText('[object Object]')).toBeNull();
+    expect(screen.queryByText(/thickness_mm/)).toBeNull();
+  });
+  it("names a value outside the product template by the catalogue, and a choice by its label, never by its key",async()=>{
+    routeApi(()=>[demand({spec_summary:{thickness_mm:0.5,color:"black",core_size:"76"}})]);
+    arabicUi(<DemandList planning/>);
+    await screen.findByText('PD-2026-000001');
+    expect(await screen.findByRole("columnheader",{name:"اللون"})).toBeTruthy();
+    expect(screen.getByText("أسود")).toBeTruthy();
+    expect(screen.getByRole("columnheader",{name:"مواصفات أخرى"})).toBeTruthy();
+    expect(screen.getByText("قطر الكور")).toBeTruthy();
+    expect(screen.queryByText(/black|core_size|color/)).toBeNull();
+  });
+  it("prints the planned and remaining unit in the screen's language",async()=>{
+    routeApi(()=>[demand({items:[{...demand().items[0],unit:"roll"}]})]);
+    arabicUi(<DemandList planning/>);
+    await screen.findByText('PD-2026-000001');
+    expect(screen.queryByText(/roll/)).toBeNull();
+    expect(screen.getAllByText(/لفة/).length).toBeGreaterThan(0);
   });
   it("requests the active view by default so completed planning is hidden", async () => {
     const planned = demand({ id: "d2", demand_number: "PD-PLANNED", status: "planned", total_remaining: "0" });

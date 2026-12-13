@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
+from app.core.interfaces.product_catalog import catalog_properties, spec_choice, spec_label
 from app.core.interfaces.reference_lists import list_items
 from app.core.db import Base
 from app.core.reporting.contracts import ReportData, ReportLimitError, TableSection
@@ -173,16 +174,10 @@ def fetch(db, query):
     return rows
 
 
-# Specification keys as the planning screens name them; other keys are shown as written.
-SPEC_LABELS = {
-    'width_mm': ('العرض (مم)', 'Width (mm)'), 'thickness_mm': ('السماكة (مم)', 'Thickness (mm)'),
-    'thickness_micron': ('السماكة (ميكرون)', 'Thickness (µm)'), 'color': ('اللون', 'Color'),
-    'roll_weight_kg': ('وزن الرول (كجم)', 'Roll weight (kg)'), 'weight_kg': ('الوزن (كجم)', 'Weight (kg)'), 'length_m': ('الطول (م)', 'Length (m)'),
-}
-
-
-def spec_text(spec, lang):
-    return ' · '.join(f'{SPEC_LABELS.get(k, (k, k))[lang == "en"]}: {format_spec_value(v)}' for k, v in (spec or {}).items()) or None
+def spec_text(spec, lang, catalog):
+    """«العرض: 5 · اللون: أسود»: each key by the product catalogue's name for it (master data), a choice by its label."""
+    return ' · '.join(f'{spec_label(k, lang, catalog=catalog)}: {format_spec_value(spec_choice(catalog.get(k), v, lang))}'
+                      for k, v in (spec or {}).items()) or None
 
 
 # ── Q1: one inspection ──────────────────────────────────────────────────────────────────────────
@@ -200,6 +195,7 @@ def check_full(db, tenant, params, selected):
     closer = approvals.signed_name(approvals.latest(approvals.signatures(db, tenant.organization_id, "quality_check", [check.id])[check.id], "close"),
                                    names.get(check.closed_by_user_id), lang)
     unit, closed = check.unit or '', text(check.status) == 'closed'
+    catalog = catalog_properties(db, tenant.organization_id)
     if 'information' in selected:
         codes = CommercialReads(db, tenant.organization_id).sample_codes([check.sample_id], [check.sample_item_id]) if check.sample_id else {}
         sample = codes.get(check.sample_item_id) or codes.get(check.sample_id)
@@ -210,11 +206,11 @@ def check_full(db, tenant, params, selected):
             rows.append(('العينة / Sample', sample))
         else:
             rows += [('أمر الإنتاج / Production order', number), ('المنتج / Product', product),
-                     ('البند / Line', line_no if line_no else ('الأمر كله / Whole order' if number else None)), ('المواصفات / Specification', spec_text(spec, lang))]
+                     ('البند / Line', line_no if line_no else ('الأمر كله / Whole order' if number else None)), ('المواصفات / Specification', spec_text(spec, lang, catalog))]
         if check.specification_code:
             rows.append(('المواصفة المرجعية / Reference specification', f'{check.specification_code} — rev {check.specification_revision}'))
         if check.lot_values:
-            rows.append(('قيم الدفعة التي أدخلها الفاحص / Lot values entered by the inspector', spec_text(check.lot_values, lang)))
+            rows.append(('قيم الدفعة التي أدخلها الفاحص / Lot values entered by the inspector', spec_text(check.lot_values, lang, catalog)))
         rows += [('بدأ في / Started at', text(check.started_at, zone)),
                  ('أُغلق في / Closed at', f'{text(check.closed_at, zone)} — {closer}'.strip(' —') if check.closed_at else None)]
         if check.cancel_reason:
