@@ -1,6 +1,6 @@
 vi.mock("next/navigation",async()=> (await import("./list-navigation")).listNavigation);
 import {changeControl,findRecordOption} from "./record-test-helpers";
-import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { cleanup,fireEvent,render,screen,waitFor,within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 const mocks=vi.hoisted(()=>({api:vi.fn(),allowed:true}));
@@ -24,18 +24,33 @@ function Form({initial={}}:{initial?:TransportValues}){const [v,set]=useState<Tr
 it('allows internal one-off entry without creating a driver or user account',async()=>{
   render(<Form/>);
   changeControl(screen.getByLabelText('Driver affiliation'),{target:{value:'internal'}});
-  expect(screen.getByRole('status').textContent).toContain('internal');
-  await waitFor(()=>expect(mocks.api).toHaveBeenCalled());
+  expect(screen.getByText(/Add internal drivers from the transport directory/)).toBeTruthy();
+  await waitFor(()=>expect(mocks.api.mock.calls.some(([url])=>url.includes('affiliation=internal'))).toBe(true));
   expect(mocks.api.mock.calls.every(([,options])=>!options?.method)).toBe(true);
 });
 
-it('selects a saved external driver and prevents changing its affiliation',async()=>{
-  mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers/')?[{id:'d1',name:'Driver',affiliation:'external'}]:[]));
+it('filters saved drivers after the affiliation control and displays their phone and ID',async()=>{
+  mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers/')?[{id:'d1',name:'Driver',affiliation:'external',phone:'0550011223',identity_no:'DR-ID'}]:[]));
   render(<Form/>);
+  expect(screen.getAllByRole('combobox').slice(0,2)).toEqual([
+    screen.getByRole('combobox',{name:'Driver affiliation'}),screen.getByRole('combobox',{name:'Saved driver'}),
+  ]);
   fireEvent.click(screen.getByRole('combobox',{name:'Saved driver'}));
   fireEvent.click(await findRecordOption(/Driver.*External/));
-  expect(screen.queryByLabelText('Driver affiliation')).toBeNull();
+  expect(screen.getAllByRole('combobox',{name:'Driver affiliation'})).toHaveLength(1);
+  expect(mocks.api.mock.calls.some(([url])=>url.includes('affiliation=external'))).toBe(true);
+  expect(screen.getByText('0550011223')).toBeTruthy();
+  expect(screen.getByText('DR-ID')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toContain('"driver_id":"d1"');
+  changeControl(screen.getByLabelText('Driver affiliation'),{target:{value:'internal'}});
+  expect(screen.getByText(/"driver_id":null/)).toBeTruthy();
+});
+
+it('asks no affiliation for a customer pickup and lists external drivers only',async()=>{
+  render(<TransportSelection value={{driver_affiliation:'internal'}} onChange={()=>{}} externalOnly/>);
+  expect(screen.queryByRole('combobox',{name:'Driver affiliation'})).toBeNull();
+  await waitFor(()=>expect(mocks.api.mock.calls.some(([url])=>url.includes('affiliation=external'))).toBe(true));
+  expect(mocks.api.mock.calls.some(([url])=>url.includes('affiliation=internal'))).toBe(false);
 });
 
 it('keeps legacy classification honest',()=>{
@@ -122,15 +137,21 @@ it('offers to select the existing driver after a duplicate identity response',as
 });
 
 
-it('shows internal driver personal fields read-only from the employee record',async()=>{
-  mocks.api.mockImplementation((path:string)=>Promise.resolve(path.includes('/drivers?')?{items:[{
-    id:'internal',name:'Canonical employee',phone:'0551234567',email:'employee@example.com',identity_no:'EMP-1',
+it('shows the employee summary, warns about missing data, and omits personal fields on save',async()=>{
+  mocks.api.mockImplementation((path:string, options?:{method?:string})=>Promise.resolve(options?{}:path.includes('/drivers?')?{items:[{
+    id:'internal',name:'Canonical employee',phone:'0551234567',email:'employee@example.com',identity_no:null,
     affiliation:'internal',workforce_member_id:'w1',active:true,version:1}],pages:1}:[]));
   render(<DirectoryPanel path="/shipping/directory/drivers" kind="drivers" writePermission="shipping:directory:write"/>);
   fireEvent.click(await screen.findByRole('button',{name:'Edit'}));
-  expect((screen.getByLabelText('Name') as HTMLInputElement).readOnly).toBe(true);
-  expect((screen.getByLabelText('Phone') as HTMLInputElement).readOnly).toBe(true);
-  expect((screen.getByLabelText('Email') as HTMLInputElement).readOnly).toBe(true);
-  expect((screen.getByLabelText('National ID / Iqama') as HTMLInputElement).readOnly).toBe(true);
-  expect(screen.getByText(/Edit them in Human resources/)).toBeTruthy();
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('textbox',{name:'Phone'})).toBeNull();
+  expect(dialog.getByText('Canonical employee')).toBeTruthy();
+  expect(dialog.getByText('0551234567')).toBeTruthy();
+  expect(dialog.getByText('The employee record has no identity number.')).toBeTruthy();
+  expect(dialog.getByRole('link',{name:'Open employee record'}).getAttribute('target')).toBe('_blank');
+  fireEvent.click(dialog.getByRole('button',{name:'Save'}));
+  await waitFor(()=>expect(mocks.api.mock.calls.some(([,o])=>o?.method==='PUT')).toBe(true));
+  const [,options]=mocks.api.mock.calls.find(([,o])=>o?.method==='PUT')!;
+  expect(options.body).toMatchObject({affiliation:'internal',workforce_member_id:'w1'});
+  for (const field of ['name','phone','email','identity_no']) expect(options.body).not.toHaveProperty(field);
 });

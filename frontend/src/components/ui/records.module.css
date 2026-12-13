@@ -6,6 +6,8 @@
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:1rem;border:0;padding:0;margin:0;min-width:0}
 .fields>label,.combo{display:flex;flex-direction:column;gap:.45rem}
 .combo{position:relative}
+/* A searchable list is labelled like every other field (same size and weight as .field labels). */
+.combo>label{font-size:var(--label-size);font-weight:var(--label-weight)}
 .comboControl{display:flex;min-width:0;gap:.25rem}
 .comboControl input{flex:1;min-width:0;width:100%;min-block-size:var(--control-height);box-sizing:border-box;padding:.65rem .8rem;border:1px solid var(--control-border);border-radius:var(--control-radius);background:var(--surface);color:var(--text);font:inherit}
 .comboControl button{flex-shrink:0;min-width:44px;min-block-size:var(--control-height);border:1px solid var(--control-border);border-radius:var(--control-radius);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}

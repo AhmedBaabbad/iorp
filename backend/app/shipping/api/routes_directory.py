@@ -39,12 +39,12 @@ class DriverInput(CarrierInput):
     vehicle_type: str | None = Field(None, max_length=80)
     notes: str | None = None
     vehicle_ids: list[UUID] | None = Field(None, max_length=50)  # SHIP-PR1b: the vehicles this driver drives
+    # A new vehicle typed with the driver (same form in the directory and from a trip): an existing plate is linked, a new one added.
+    vehicle_plate: str | None = Field(None, max_length=40)
 
 
 class QuickDriverInput(DriverInput):
     affiliation: Literal['external'] = 'external'
-    # SHIP-PR1b: the driver's vehicle, typed with him; an existing plate is linked, a new one is added.
-    vehicle_plate: str | None = Field(None, max_length=40)
 
 
 class VehicleInput(BaseModel):
@@ -91,11 +91,13 @@ def search_match(db, org, kind, model, search):
     return match
 
 
-def driver_views(db, org, search='', active_only=False):
+def driver_views(db, org, search='', active_only=False, affiliation=None):
     from app.core.phones import phone_search_terms
     terms = {term.casefold() for term in phone_search_terms(search)}
     m = MODELS['drivers']
     query = select(m).where(m.organization_id == org)
+    if affiliation:
+        query = query.where(m.affiliation == affiliation)
     if active_only:query = query.where(m.active.is_(True))
     rows = list(db.scalars(query))
     members = workforce().batch(db, org, {r.workforce_member_id for r in rows if r.affiliation == 'internal'})
@@ -111,10 +113,11 @@ def driver_views(db, org, search='', active_only=False):
 
 
 @router.get('/{kind}/options', dependencies=[Depends(require_any_permission(USE))])
-def options(kind: str, search: str = Query('', max_length=120), selected_id: UUID | None = None, db=Depends(get_db), tenant=Depends(get_current_tenant)):
+def options(kind: str, search: str = Query('', max_length=120), selected_id: UUID | None = None,
+            affiliation: Literal['internal', 'external'] | None = None, db=Depends(get_db), tenant=Depends(get_current_tenant)):
     m = model_for(kind)
     if kind == 'drivers':
-        rows = driver_views(db, tenant.organization_id, search, active_only=True)
+        rows = driver_views(db, tenant.organization_id, search, active_only=True, affiliation=affiliation)
         if selected_id and not any(r['id'] == selected_id for r in rows):
             selected = db.scalar(select(m).where(m.organization_id == tenant.organization_id, m.id == selected_id, m.active.is_(True)))
             if selected:
@@ -123,7 +126,8 @@ def options(kind: str, search: str = Query('', max_length=120), selected_id: UUI
                     rows.append(view(db, tenant.organization_id, selected, members,
                                      driver_vehicles(db, tenant.organization_id, [selected.id], active_only=True)))
         rows.sort(key=lambda row: row['id'] != selected_id)
-        return [{key:row[key] for key in ('id','name','affiliation','default_vehicle_id','license_expiry','vehicles')} for row in rows[:50]]
+        fields = ('id', 'name', 'affiliation', 'phone', 'identity_no', 'default_vehicle_id', 'license_expiry', 'vehicles')
+        return [{key: row[key] for key in fields} for row in rows[:50]]
     rows = db.scalars(select(m).where(m.organization_id == tenant.organization_id, m.active.is_(True),
         or_(search_match(db, tenant.organization_id, kind, m, search), m.id == selected_id)).order_by(case((m.id == selected_id, 0), else_=1), m.name, m.id).limit(50))
     result = []
@@ -203,8 +207,12 @@ def save(kind, payload, db, tenant, record_id=None, schema=None):
 
 
 def _driver_vehicles(db, tenant, driver, vehicle_ids, quick_plate, vehicle_type):
-    """The driver's vehicles: the list given (the default vehicle is always one of them), or the quick dialog's plate."""
+    """The driver's vehicles: the list given (the default vehicle is always one of them), plus a typed plate linked to him."""
     org = tenant.organization_id
+    if vehicle_ids is not None:
+        if vehicle_ids and not driver.default_vehicle_id:
+            driver.default_vehicle_id = vehicle_ids[0]
+        link_vehicles(db, org, driver, [*vehicle_ids, driver.default_vehicle_id])
     if quick_plate:
         vehicle = db.scalar(select(MODELS['vehicles']).where(MODELS['vehicles'].organization_id == org, MODELS['vehicles'].plate == quick_plate))
         if vehicle is None:
@@ -214,13 +222,10 @@ def _driver_vehicles(db, tenant, driver, vehicle_ids, quick_plate, vehicle_type)
             db.flush()
         elif not vehicle.active:
             raise HTTPException(422, 'TRANSPORT_RECORD_UNAVAILABLE')
-        driver.default_vehicle_id = vehicle.id
+        if not vehicle_ids:
+            driver.default_vehicle_id = vehicle.id  # a driver typed with only this plate drives it by default
         link_vehicles(db, org, driver, [vehicle.id], replace=False)
-    elif vehicle_ids is not None:
-        if vehicle_ids and not driver.default_vehicle_id:
-            driver.default_vehicle_id = vehicle_ids[0]
-        link_vehicles(db, org, driver, [*vehicle_ids, driver.default_vehicle_id])
-    elif driver.default_vehicle_id:
+    elif vehicle_ids is None and driver.default_vehicle_id:
         link_vehicles(db, org, driver, [driver.default_vehicle_id], replace=False)
     db.flush()
 

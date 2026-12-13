@@ -1,5 +1,4 @@
 "use client";
-import { RecordCombobox } from "@/components/ui/RecordCombobox";
 import {RecordHistoryButton} from "@/components/RecordHistoryButton";
 import {useListPage} from "@/hooks/useListPage";
 import {Pagination,ListToolbar} from "@/components/pagination";
@@ -78,6 +77,9 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
   async function save(){
     if(!draft||busy)return false;setBusy(true);setError("");
     const body:Record<string,unknown>={...draft};delete body.id;if(!["contacts","sites"].includes(kind))delete body.is_default;
+    if (kind === "drivers" && draft.affiliation === "internal") {
+      for (const field of ["name", "phone", "email", "identity_no"]) delete body[field];
+    }
     for(const key of Object.keys(body))if(body[key]==="")body[key]=null;
     try{await apiClient(`${path}${draft.id?`/${draft.id}`:""}`,{method:draft.id?"PUT":"POST",body});if(path.startsWith("/shipping/directory/"))window.dispatchEvent(new Event("shipping-directory:saved"));await load();return true;}
     catch(e){const code=apiErrorCode(e);setErrorCode(code??"");setError(code&&t.has(`errors.${code}`)?t(`errors.${code}`):getApiErrorMessage(e,messages));return false;}
@@ -110,7 +112,8 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
     if(key==="license_expiry")return <span className={row.license_expiry&&String(row.license_expiry)<today?s.error:undefined}>{row[key]??"—"}</span>;
     return row[key]??"—";
   }
-  const invalid=!String(draft?.name??"").trim()||(kind==="sites"&&!String(draft?.address??"").trim())||(kind==="sites"&&String(draft?.city??"").endsWith("_other")&&!String(draft?.city_other??"").trim())||(kind==="drivers"&&draft?.affiliation==="external"&&identityRequired&&!String(draft?.identity_no??"").trim());
+  const invalid=(kind==="drivers"&&draft?.affiliation==="internal" ? !draft.workforce_member_id : !String(draft?.name??"").trim())||(kind==="sites"&&!String(draft?.address??"").trim())||(kind==="sites"&&String(draft?.city??"").endsWith("_other")&&!String(draft?.city_other??"").trim())||(kind==="drivers"&&draft?.affiliation==="external"&&identityRequired&&!String(draft?.identity_no??"").trim());
+  const active = draft && <label><input type="checkbox" checked={!!draft.active} onChange={event=>{set("active",event.target.checked);if(!event.target.checked)set("is_default",false);}}/>{t("active")}</label>;
   return <section className={s.panel} style={{minWidth:0,maxWidth:"100%"}}>
     <div className={s.actions}><h2>{label(kind)}</h2>{canWrite&&<button className={s.button} type="button" onClick={()=>edit()}>{t("add")}</button>}</div>
     <ListToolbar search={paging.filters.search} onSearch={value=>paging.set("search",value)} searchHint={t("searchHint")} onClear={paging.clear}/>
@@ -119,19 +122,15 @@ export function DirectoryPanel({path,kind,writePermission,contactPath}:{path:str
       <tbody>{rows.map(row=><tr key={row.id}>{columns[kind].map(key=><td key={key} style={{overflowWrap:"anywhere"}}>{cell(row,key)}</td>)}
         <td>{["drivers","vehicles","carriers"].includes(kind)&&<RecordHistoryButton entityType={kind==="drivers"?"shipping_driver":kind==="vehicles"?"shipping_vehicle":"shipping_carrier"} entityId={row.id} namespace="shipping.recordHistory"/>}{canWrite&&<button className={s.button} type="button" onClick={()=>edit(row)}>{t("edit")}</button>}</td></tr>)}</tbody></table></div>
     <Pagination {...paging.pagination} disabled={paging.pending||busy}/>
-    {draft&&<RecordDialog title={`${t(draft.id?"edit":"add")} — ${label(kind)}`} onClose={()=>setDraft(null)} onSave={save} disabled={invalid}
+    {draft&&<RecordDialog title={kind==="drivers"?t(draft.id?"driver.editTitle":"newDriver"):`${t(draft.id?"edit":"add")} — ${label(kind)}`} onClose={()=>setDraft(null)} onSave={save} disabled={invalid}
       error={error} errorAction={errorCode==="DIRECTORY_CHANGED"?<button className={s.button} type="button" disabled={busy} onClick={()=>void reload()}>{t("reload")}</button>:undefined}>
-      {kind==="drivers"?<>
-        <label className={s.field}>{t("driverAffiliation")}<RecordCombobox aria-label={t("driverAffiliation")} value={String(draft.affiliation)} onChange={selectedValue => {setIdentityRequired(true);setDraft(old=>({...old,affiliation:selectedValue,workforce_member_id:null,name:"",phone:"",email:"",identity_no:""}));}}>
-          <option value="internal">{t("internal")}</option><option value="external">{t("external")}</option></RecordCombobox></label>
-        {draft.affiliation==="internal"&&<DirectorySelect path="/shipping/directory/workers" value={draft.workforce_member_id as string} label={t("employee")}
-          onChange={(id,row)=>setDraft(old=>({...old,workforce_member_id:id||null,name:row?.name??"",phone:row?.phone??"",email:row?.email??"",identity_no:row?.identity_no??""}))}/>}
-        <DriverFields value={draft as DriverDraft} internal={draft.affiliation==="internal"} requireIdentity={identityRequired} onChange={set}/>
-      </>:kind==="sites"?<SiteFields value={draft} contactPath={contactPath} onChange={patch=>setDraft(old=>({...old,...patch}))}/>
+      {kind==="drivers"?<DriverFields value={draft as DriverDraft} requireIdentity={identityRequired} active={active}
+        onChange={patch=>{if("affiliation" in patch)setIdentityRequired(true);setDraft(old=>({...old,...patch} as Partial<Row>));}}/>
+:kind==="sites"?<SiteFields value={draft} contactPath={contactPath} onChange={patch=>setDraft(old=>({...old,...patch}))}/>
       :kind==="contacts"?<ContactFields value={draft} onChange={patch=>setDraft(old=>({...old,...patch}))}/>
       :<>{fields[kind].map(field=>field==="vehicle_type"?<label key={field} className={s.field}>{label(field)}<ListSelect list="vehicle_type" value={String(draft[field]??"")} onChange={value=>set(field,value||null)} ariaLabel={label(field)}/></label>:textInput(field))}</>}
       {kind==="vehicles"&&<DirectorySelect path="/shipping/directory/carriers/options" value={draft.carrier_id as string} label={label("carrier_id")} onChange={id=>set("carrier_id",id||null)}/>}
-      <label><input type="checkbox" checked={!!draft.active} onChange={event=>{set("active",event.target.checked);if(!event.target.checked)set("is_default",false);}}/>{t("active")}</label>
+      {kind!=="drivers"&&active}
       {["contacts","sites"].includes(kind)&&<label><input type="checkbox" checked={!!draft.is_default} disabled={!draft.active} onChange={event=>set("is_default",event.target.checked)}/>{t("default")}</label>}
     </RecordDialog>}
   </section>;

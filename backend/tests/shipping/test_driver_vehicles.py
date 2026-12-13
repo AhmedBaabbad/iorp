@@ -58,6 +58,17 @@ def test_the_quick_driver_brings_its_vehicle_and_reuses_a_known_plate(ship):
     assert len(ship.db.scalars(select(Vehicle).where(Vehicle.plate == 'NEW 77')).all()) == 1
 
 
+def test_the_directory_form_adds_a_typed_plate_next_to_the_chosen_vehicles(ship):
+    """One driver form everywhere: the directory also takes a new plate, linked beside the vehicles picked from the list."""
+    a = vehicle(ship, 'SAVED 1')
+    row = driver(ship, vehicle_ids=[str(a.id)], vehicle_plate='typed 9')
+    typed = ship.db.scalar(select(Vehicle).where(Vehicle.organization_id == ship.org.id, Vehicle.plate == 'TYPED 9'))
+    assert typed is not None
+    assert set(row['vehicle_ids']) == {str(a.id), str(typed.id)} and row['default_vehicle_id'] == str(a.id)
+    only = driver(ship, identity='ID-V2', vehicle_plate='SOLO 3')
+    assert only['default_vehicle_id'] == only['vehicle_ids'][0]
+
+
 def test_a_vehicle_chosen_on_a_shipment_can_be_linked_to_its_driver(ship):
     a, b = vehicle(ship, 'ONE 1'), vehicle(ship, 'TWO 2')
     row = driver(ship, vehicle_ids=[str(a.id)])

@@ -25,7 +25,7 @@ export function OptionalDateInput({ value, onChange, label, type = "date", min, 
         onChange={event => toggle(event.target.checked)} />
       <span aria-hidden="true">{t("set")}</span>
     </span>
-    {enabled ? <input ref={input} type={type} value={value} min={min} max={max} disabled={disabled} aria-label={label} style={style}
+    {enabled ? <input ref={input} type={type} lang="en-GB" dir="ltr" value={value} min={min} max={max} disabled={disabled} aria-label={label} style={style}
       className={css.input} onChange={event => onChange(event.target.value)} />
       : <span className={css.none}>{t("none")}</span>}
   </span>;

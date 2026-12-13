@@ -114,8 +114,10 @@ describe("goods receipts", () => {
     changeControl(screen.getByLabelText("Supplier's lot"), { target: { value: "SUP-7781" } });
     changeControl(screen.getByLabelText("Quantity"), { target: { value: "20000" } });
     changeControl(screen.getByLabelText("Packages"), { target: { value: "800" } });
+    changeControl(screen.getByLabelText("Driver", {exact: true}), { target: { value: "Manual driver" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); });
-    expect(sent("/procurement/receipts", "POST")).toMatchObject({ supplier_id: "s1",
+    expect(sent("/procurement/receipts", "POST")).toMatchObject({ supplier_id: "s1", driver_name: "Manual driver",
+      driver_affiliation: "external",
       lines: [{ material_id: "m1", description: null, supplier_lot: "SUP-7781", quantity: "20000", unit: "kg", package_count: 800, weight: null, weight_unit: "kg" }] });
     expect(nav.push).toHaveBeenCalledWith("/goods-receipts/r1");
   });

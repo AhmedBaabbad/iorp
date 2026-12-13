@@ -96,8 +96,9 @@ test("creates a shipment with immediate saved contact and site fields, and binds
   await page.getByRole("button", {name: "Create trip"}).click();
   await page.getByRole("combobox",{name:"Saved driver",exact:true}).click();
   await page.getByRole("option",{name:/Stored driver/}).click();
-  await expect(page.getByLabel("Driver phone",{exact:true})).toHaveValue("+966557654321");
-  await expect(page.getByLabel("Driver",{exact:true})).toHaveAttribute("readonly","");
+  await expect(page.getByRole("dialog").getByText("+966557654321",{exact:true})).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("ID-1",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Driver",exact:true})).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", {name: "Cancel",exact:true}).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 });

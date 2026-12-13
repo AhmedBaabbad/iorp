@@ -229,7 +229,13 @@ export function ReceiptForm({ receiptId, supplierId, orderId }: { receiptId?: st
     } catch (e) { setError(procurementErrorMessage(e, errors)); setBusy(false); }
   }
   const input = (field: keyof Header, extra: Record<string, unknown> = {}) =>
-    <label className={s.field}>{t(`fields.${field}`)}<input value={h[field]} onChange={e => setH(old => ({ ...old, [field]: e.target.value }))} {...extra} /></label>;
+    <label className={s.field}>{t(`fields.${field}`)}<input value={h[field]} onChange={e => {
+      const value = e.target.value;
+      setH(old => ({ ...old, [field]: value }));
+      if (field === "driver_name" && value.trim()) {
+        setTransport(old => old.driver_affiliation ? old : {...old, driver_affiliation: "external"});
+      }
+    }} {...extra} /></label>;
   const title = receiptId ? t("receipts.editTitle") : t("receipts.createTitle");
   const back = receiptId ? `/goods-receipts/${receiptId}` : orderId ? `/purchase-orders/${orderId}` : "/goods-receipts";
   const chosen = suppliers.find(o => o.id === supplier);
@@ -253,7 +259,7 @@ export function ReceiptForm({ receiptId, supplierId, orderId }: { receiptId?: st
             {input("supplier_invoice_no", { maxLength: 80, dir: "ltr" })}
             {!order && input("purchase_reference", { maxLength: 80, dir: "ltr" })}
             {input("vehicle_plate", { maxLength: 40 })}
-            <TransportSelection value={transport} onChange={setTransport}/>{input("driver_name", { maxLength: 200, disabled:!!transport.driver_id })}
+            <TransportSelection value={transport} onChange={setTransport}/>{!transport.driver_id && input("driver_name", { maxLength: 200 })}
           </div>
           {chosen && chosen.status !== "approved" && <p className={s.error} role="status" style={{ marginBottom: 0 }}>
             {t("receipts.supplierNotApproved")} <SupplierStatusBadge status={chosen.status} /></p>}

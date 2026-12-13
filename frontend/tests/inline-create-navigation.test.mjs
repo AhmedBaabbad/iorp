@@ -23,7 +23,8 @@ test('form components and contextual add actions never navigate to a creation pa
           const href=staticText(attrs.find(a=>a.name.getText(tree)==='href')?.initializer);
           const target=staticText(attrs.find(a=>a.name.getText(tree)==='target')?.initializer);
           if(/\/new(?:[/?#]|$)/.test(href))violations.push(`${file}: ${component} links to ${href}`);
-          if(target==='_blank'&&!(component==='ListCreateDialog'&&href.startsWith('/master-data/lists?')))
+          const opensExistingEmployee=component==='DriverFields'&&href==='/workforce/{value}';
+          if(target==='_blank'&&!opensExistingEmployee&&!(component==='ListCreateDialog'&&href.startsWith('/master-data/lists?')))
             violations.push(`${file}: ${component} opens an add link in a new tab`);
         }
       }
