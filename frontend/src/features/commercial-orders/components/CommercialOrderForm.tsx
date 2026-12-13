@@ -13,6 +13,7 @@ import { PageFrame } from "@/components/layout/page-frame";
 import { SpecEditor } from "@/components/forms/SpecEditor";
 import { UnitSelect } from "@/components/forms/UnitSelect";
 import { Money } from "@/components/money/Money";
+import { OrderTotals } from "./OrderTotals";
 import { CustomerPicker, customersByIds } from "@/features/customers";
 import { ProductSelect, useBusinessSettings, useProducts } from "@/features/masterdata";
 import { getQuoteById, listQuotesForCustomer } from "@/features/quotes";
@@ -34,6 +35,9 @@ type Values = {
   requested_delivery_date: string;
   notes: string;
   lines: Line[];
+  /** VAT: on (at `rate`), off (without VAT), or unset (an older draft whose VAT was never recorded; sent only once chosen). */
+  vat: "on" | "off" | "unset";
+  rate: number | null;
 };
 type QuoteOption = { id: string; quote_number: string; status: string };
 
@@ -50,6 +54,8 @@ function fromOrder(order: CommercialOrderData): Values {
     order_date: toDatetimeLocalValue(new Date(order.order_date)),
     requested_delivery_date: order.requested_delivery_date ? toDatetimeLocalValue(new Date(order.requested_delivery_date)) : "",
     notes: order.notes ?? "",
+    vat: order.tax_rate == null ? "unset" : Number(order.tax_rate) > 0 ? "on" : "off",
+    rate: order.tax_rate != null && Number(order.tax_rate) > 0 ? Number(order.tax_rate) : null,
     lines: [...order.items].sort((a, b) => a.line_no - b.line_no).map((i) => ({
       product_type: i.product_type, quantity: String(Number(i.quantity)), unit: i.unit,
       unit_price: i.agreed_unit_price != null ? String(Number(i.agreed_unit_price)) : "", spec: specString(i.requested_spec_json),
@@ -74,7 +80,7 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
   const editing = Boolean(order);
   const [values, setValues] = useState<Values>(() => order ? fromOrder(order) : {
     customer_id: "", source: "quote", quote_id: "", customer_reference: "", currency: "SAR",
-    order_date: toDatetimeLocalValue(new Date()), requested_delivery_date: "", notes: "", lines: [emptyLine()],
+    order_date: toDatetimeLocalValue(new Date()), requested_delivery_date: "", notes: "", lines: [emptyLine()], vat: "on", rate: null,
   });
   const revealLine = useRevealNewRow(values.lines.length, "order-lines");
   const [customerName, setCustomerName] = useState("");
@@ -123,9 +129,14 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
       const q = await getQuoteById(quoteId);
       setValues((v) => ({
         ...v, quote_id: q.id, currency: q.currency === "USD" ? "USD" : "SAR",
+        // The quotation's VAT carries over (a quotation saved before VAT was recorded: the organization's rate).
+        vat: q.tax_rate != null && Number(q.tax_rate) === 0 ? "off" : "on",
+        rate: q.tax_rate != null && Number(q.tax_rate) > 0 ? Number(q.tax_rate) : null,
         lines: [...q.items].sort((a, b) => a.line_no - b.line_no).map((i) => ({
           product_type: i.product_type, quantity: String(Number(i.quantity)), unit: i.unit,
-          unit_price: String(Number(i.unit_price)), spec: specString(i.requested_spec_json),
+          // The price the customer accepted: after the line's discount, four places (as the server's net unit price).
+          unit_price: String(Math.round(Number(i.unit_price) * (100 - Number(i.discount_percent ?? 0)) * 100) / 10000),
+          spec: specString(i.requested_spec_json),
         })),
       }));
     } catch (e) { setError(salesErrorMessage(e, errors, messages)); } finally { setLoadingQuote(false); }
@@ -148,6 +159,7 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
       order_date: new Date(values.order_date).toISOString(),
       requested_delivery_date: values.requested_delivery_date ? new Date(values.requested_delivery_date).toISOString() : null,
       notes: values.notes.trim() || null,
+      ...(values.vat === "unset" ? {} : { tax_rate: values.vat === "on" ? vatRate : 0 }),
       items,
     };
     setBusy(true);
@@ -158,7 +170,8 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
   }
 
   const priced = values.lines.some((l) => l.unit_price.trim() !== "");
-  const total = values.lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
+  const total = values.lines.reduce((sum, l) => sum + Math.round(Number(l.quantity || 0) * Number(l.unit_price || 0) * 100) / 100, 0);
+  const vatRate = values.rate ?? settings.vatRate;
   const back = order ? `/commercial-orders/${order.id}` : "/commercial-orders";
 
   return (
@@ -255,7 +268,14 @@ export function CommercialOrderForm({ order }: { order?: CommercialOrderData }) 
           <button type="button" className={s.button} disabled={busy} onClick={() => { revealLine(); set("lines", [...values.lines, emptyLine()]); }}>
             {t("items.addButton")}
           </button>
-          {priced && <p style={{ marginBottom: 0 }}><strong>{t("fields.total")}:</strong> <Money amount={total} currency={values.currency} /></p>}
+          {priced && <div style={{ display: "grid", gap: 12, marginBlockStart: 16 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="checkbox" checked={values.vat === "on"} disabled={busy} onChange={(e) => set("vat", e.target.checked ? "on" : "off")} />
+              <span>{t("totals.include", { rate: String(vatRate) })}</span>
+            </label>
+            {values.vat === "unset" && <p className={s.muted} style={{ margin: 0 }}>{t("totals.unsetHint")}</p>}
+            <OrderTotals subtotal={total} currency={values.currency} rate={values.vat === "unset" ? null : values.vat === "on" ? vatRate : 0} />
+          </div>}
         </section>
 
         <section className={s.panel}>

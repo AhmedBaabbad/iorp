@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.interfaces import approvals
 from app.commercial.application import status_history
 from app.commercial.application import record_history as H
-from app.commercial.application.product_rules import assert_known_products
+from app.commercial.application.product_rules import assert_known_products, assert_vat_rate
 from app.commercial.api.schemas import (
     CommercialOrderCreate,
     CommercialOrderItemCreate,
@@ -175,7 +175,12 @@ class OrderService:
         assert_known_products(self.db, tenant.organization_id, [item.product_type for item in data.items],
                               keep=[item.product_type for item in quote.items] if quote is not None else ())
         self._validate_items(tenant, data.items, quote.items if quote is not None else ())
-        default = quote.currency if quote is not None else product_catalog.business_settings(self.db, tenant.organization_id).default_currency
+        settings = product_catalog.business_settings(self.db, tenant.organization_id)
+        default = quote.currency if quote is not None else settings.default_currency
+        # VAT: what was chosen (the organization's rate or none), else the quotation's, else the organization's.
+        quote_rate = quote.tax_rate if quote is not None else None
+        assert_vat_rate(self.db, tenant.organization_id, data.tax_rate, keep=quote_rate)
+        tax_rate = data.tax_rate if data.tax_rate is not None else quote_rate if quote_rate is not None else settings.vat_rate
         order = CommercialOrder(
             organization_id=tenant.organization_id,
             customer_id=customer.id,
@@ -183,8 +188,9 @@ class OrderService:
             created_by_user_id=tenant.user_id,
             status=CommercialOrderStatus.DRAFT,
             items=self._build_order_items(data.items),
-            **data.model_dump(exclude={"items", "currency"}),
+            **data.model_dump(exclude={"items", "currency", "tax_rate"}),
             currency=self._currency(data.currency, data.items, default),
+            tax_rate=tax_rate,
         )
         self.orders.add(order)
         self.db.flush()
@@ -217,6 +223,9 @@ class OrderService:
             organization_id=tenant.organization_id, customer_id=quote.customer_id, quote_id=quote.id,
             order_number=self._generate_order_number(tenant), created_by_user_id=tenant.user_id,
             status=CommercialOrderStatus.DRAFT, order_date=utc_now(), currency=quote.currency,
+            # The quotation's VAT; a quotation saved before VAT was recorded leaves the organization's rate.
+            tax_rate=quote.tax_rate if quote.tax_rate is not None
+            else product_catalog.business_settings(self.db, tenant.organization_id).vat_rate,
             items=self._build_order_items(items),
         )
         for line, source in zip(order.items, lines):
@@ -307,6 +316,11 @@ class OrderService:
         if payload.get("quote_id") is not None:
             self._quote_of(tenant, payload["quote_id"], order.customer_id)
             self._assert_quote_free(tenant, payload["quote_id"], order.id)
+        if "tax_rate" in payload:
+            if payload["tax_rate"] is None:
+                payload.pop("tax_rate")  # a rate, once set, is changed (to the organization's or none), never erased
+            else:
+                assert_vat_rate(self.db, tenant.organization_id, payload["tax_rate"], keep=order.tax_rate)
         for field, value in payload.items():
             if field != "currency":
                 setattr(order, field, value)

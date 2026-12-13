@@ -683,7 +683,18 @@
       "cancelTitle": "Cancel sales order",
       "cancelText": "Cancelling cannot be undone. The reason is recorded in the history."
     },
-    "searchHint": "Order number, customer reference or customer"
+    "searchHint": "Order number, customer reference or customer",
+    "totals": {
+      "title": "Amounts",
+      "subtotal": "Amount before VAT",
+      "vat": "VAT",
+      "vatRate": "VAT ({rate}%)",
+      "total": "Total including VAT",
+      "vatNotSet": "Not set for this order",
+      "withoutVat": "Without VAT",
+      "include": "Include VAT {rate}%",
+      "unsetHint": "This order was saved before sales orders recorded VAT: choose whether VAT applies, then save."
+    }
   },
   "currency": {
     "SAR": "SAR — Saudi Riyal",
