@@ -38,7 +38,7 @@ const CHANNELS = ['email', 'phone', 'visit', 'message', 'other'];
 const FINDINGS = ['pending', 'verified', 'not_verified', 'inconclusive'];
 const KINDS = ['order', 'shipment', 'return', 'ncr'];
 const SUMMARY = ['active', 'overdue', 'response_overdue', 'pending_closure', 'closed'];
-const FORMS = ['assign', 'investigate', 'resolve', 'items', 'communicate', 'refer_quality', 'link', 'attach'];
+const FORMS = ['assign', 'investigate', 'resolve', 'items', 'communicate', 'refer_quality', 'unrefer_quality', 'link', 'attach'];
 
 /** The one decision the complaint waits for now (ISO 10002 order), when the user may take it. */
 function nextStep(row: Complaint | null): string | null {
@@ -49,7 +49,42 @@ function nextStep(row: Complaint | null): string | null {
   if (row.status !== 'processing') return null;
   if (row.finding === 'pending' || !row.investigation) return may('investigate');
   if (!row.resolution || !row.implementation_evidence || !row.customer_response) return may('resolve');
+  if (missing(row).length) return null;  // waiting for Quality: the closure box says on which report
   return may('request_close');
+}
+
+const missing = (row: Complaint) => (row.closure_requirements ?? []).filter(r => !r.met);
+const CLOSING = ['request_close', 'approve_close'];
+const EVIDENCE_STEP: Record<string, string> = { finding: 'investigate', investigation: 'investigate', resolution: 'resolve',
+  implementation_evidence: 'resolve', customer_response: 'resolve' };
+
+/** "Closure requirements": every condition the closure guard checks, met or not, with the step that meets it, so nobody
+ *  presses "Request closure" to learn what is missing. */
+function ClosureChecklist({ row, busy, open }: { row: Complaint; busy: boolean; open: (operation: string) => void }) {
+  const t = useTranslations('commercial.complaints.closure');
+  const ops = useTranslations('commercial.complaints.operations');
+  const reqs = row.closure_requirements ?? [];
+  if (!reqs.length) return null;
+  const step = (operation: string) => row.actions.includes(operation)
+    ? <button type="button" className={s.button} disabled={busy} onClick={() => open(operation)}>{ops(operation)}</button> : null;
+  function action(r: NonNullable<Complaint['closure_requirements']>[number]) {
+    if (r.met) return null;
+    if (EVIDENCE_STEP[r.key]) return step(EVIDENCE_STEP[r.key]);
+    // A linked report: open it, or withdraw the referral (with a reason) when the complaint itself holds the corrective action.
+    const report = r.href ? <Link className={s.button} href={r.href}>{t('openReport', { number: r.report_number ?? '' })}</Link>
+      : <span className={s.muted}>{t('waitingQuality')}</span>;
+    return <>{report}{step('unrefer_quality')}</>;
+  }
+  const done = reqs.filter(r => r.met).length;
+  return <section className={s.panel} aria-labelledby="closure-requirements">
+    <div className={s.header}><h2 id="closure-requirements" style={{ margin: 0 }}>{t('title')}</h2>
+      <span className={s.badge}>{t('progress', { done, total: reqs.length })}</span></div>
+    <ul className={s.checklist}>{reqs.map((r, i) => <li key={`${r.key}-${r.record_id ?? i}`} className={r.met ? s.met : s.unmet}>
+      <span role="img" aria-label={t(r.met ? 'met' : 'missing')} className={s.mark}>{r.met ? '✓' : '✗'}</span>
+      <span className={s.requirement}>{t(`items.${r.key}`, { number: r.report_number ?? '' })}</span>
+      <span className={s.step}>{action(r)}</span>
+    </li>)}</ul>
+  </section>;
 }
 
 function useWords() {
@@ -330,8 +365,8 @@ export function ComplaintDetail({ id }: { id: string }) {
       let result: Complaint;
       const body: Record<string, unknown> = { version: row.version };
       const keys: Record<string, string[]> = { assign: ['owner_user_id', 'department', 'due_date', 'reason'], investigate: ['finding', 'investigation', 'containment'],
-        resolve: ['resolution', 'implementation_evidence', 'customer_response'], communicate: ['notes'], refer_quality: ['notes'], link: ['kind', 'record_id'] };
-      const endpoints: Record<string, string> = { refer_quality: 'refer-quality', communicate: 'communications', link: 'links' };
+        resolve: ['resolution', 'implementation_evidence', 'customer_response'], communicate: ['notes'], refer_quality: ['notes'], unrefer_quality: ['notes'], link: ['kind', 'record_id'] };
+      const endpoints: Record<string, string> = { refer_quality: 'refer-quality', unrefer_quality: 'unrefer-quality', communicate: 'communications', link: 'links' };
       if (operation === 'attach') {
         if (!file) return;
         const form = new FormData(); form.set('version', String(row.version)); form.set('file', file);
@@ -365,7 +400,10 @@ export function ComplaintDetail({ id }: { id: string }) {
   const measure = (itemId: string, change: Partial<Findings[string]>) => setFindings(f => ({ ...f, [itemId]: { ...f[itemId], ...change } }));
   const quantity = (v: string | null, u: string) => (v == null || v === '' ? '—' : `${fmt.number(v)} ${unit(u)}`);
   const next = nextStep(row);
-  const others = row ? row.actions.filter(a => a !== next) : [];
+  const blocked = row ? missing(row).length > 0 : false;
+  const waiting = row && !next && row.status === 'processing' ? missing(row).find(r => r.key === 'ncr_closed' || r.key === 'ncr_effective') : undefined;
+  // A closure the server would refuse is never offered; the closure box shows what it still needs.
+  const others = row ? row.actions.filter(a => a !== next && !(blocked && CLOSING.includes(a))) : [];
   const show = (value: string | null | undefined) => <p className={s.text}>{value || '—'}</p>;
   return <Frame><RecordHistoryTabs entityType="complaint" entityId={id} namespace="commercial.recordHistory">
     <BackLink href="/complaints">{t("back")}</BackLink>
@@ -385,13 +423,15 @@ export function ComplaintDetail({ id }: { id: string }) {
           {row.external_reference && <p>{t('fields.externalReference')}: {row.external_reference}</p>}
         </div>}
       </div>
-      {(next || others.length > 0) && <section className={`${s.panel} ${s.next}`}>
+      {(next || waiting || others.length > 0) && <section className={`${s.panel} ${s.next}`}>
         {next && <><h2>{t('next.title')}</h2><p>{t(`next.${next}`)}</p></>}
+        {waiting && <><h2>{t('next.title')}</h2><p>{t(`closure.waiting.${waiting.key}`, { number: waiting.report_number ?? '' })}</p></>}
         <div className={s.actions}>
           {next && <button className={`${s.button} ${s.primary}`} disabled={busy} onClick={() => open(next)}>{t(`operations.${next}`)}</button>}
           {others.map(a => <button key={a} className={s.button} disabled={busy} onClick={() => open(a)}>{t(`operations.${a}`)}</button>)}
         </div>
       </section>}
+      <ClosureChecklist row={row} busy={busy} open={open} />
       {operation && <section className={s.panel}><h2>{t(`operations.${operation}`)}</h2><form onSubmit={submit}><fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
         <div className={s.grid}>
           {operation === 'assign' && <>
@@ -410,6 +450,7 @@ export function ComplaintDetail({ id }: { id: string }) {
             <label className={s.check}><input type="checkbox" checked={fields.to_customer === 'true'} onChange={e => set('to_customer', e.target.checked ? 'true' : '')} /> {t('form.toCustomer')}</label>
           </>}
           {operation === 'refer_quality' && text('notes', t('form.referral'))}
+          {operation === 'unrefer_quality' && text('notes', t('form.unreferral'))}
           {operation === 'link' && <>
             <Field name={t('form.referenceKind')}><RecordCombobox aria-label={t('form.referenceKind')} value={fields.kind} onChange={selectedValue => { set('kind', selectedValue); set('record_id', ''); }}>{KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}</RecordCombobox></Field>
             <SearchSelect key={fields.kind} title={t('form.reference')} endpoint={`${root}/${id}/references?kind=${fields.kind}`} value={fields.record_id || ''} onChange={v => set('record_id', v)} />

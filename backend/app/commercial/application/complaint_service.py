@@ -31,6 +31,8 @@ from app.commercial.infrastructure.complaint_models import (
 from app.commercial.infrastructure.complaint_queries import LINKS, eligible_users, organization_today, reference_query, table, user_names
 
 LOCKED = ('closed', 'cancelled', 'pending_closure')
+# What a closure needs before any quality review (the finding first, then the written evidence).
+EVIDENCE = ('finding', 'investigation', 'resolution', 'implementation_evidence', 'customer_response')
 ACTIVE_FILTER_EXCLUDED = ('closed', 'cancelled')
 
 
@@ -254,8 +256,6 @@ class ComplaintService:
             if row.status not in sources:
                 fail('TRANSITION_NOT_ALLOWED')
             if data.action in ('request_close', 'approve_close'):
-                if row.finding == 'pending' or not all((row.investigation, row.resolution, row.implementation_evidence, row.customer_response)):
-                    fail('CLOSURE_EVIDENCE_REQUIRED', 422)
                 self.close_guard(row)
             if data.action == 'request_close':
                 row.closure_requested_by = self.tenant.user_id
@@ -295,16 +295,31 @@ class ComplaintService:
                                 measured_en={props[m.key].name_en: m.measured for m in finding.measurements if m.measured}))
         return summary
 
-    def close_guard(self, row):
+    def closure_requirements(self, row):
+        """What closing this complaint still needs, in the order it is done (ISO 10002 / ISO 9001 10.2). The one source for
+        both the closure guard and the "closure requirements" box, so the screen never offers a closure the server refuses.
+        A non-conformance report is optional: the complaint's own investigation, resolution and evidence are its corrective
+        record. Once a report is linked (referred to Quality), it must be closed by Quality, and its effectiveness reviewed
+        when a review date was set, unless the referral is withdrawn with a reason (unrefer_quality)."""
+        reqs = [dict(key='finding', met=row.finding != 'pending')]
+        reqs += [dict(key=key, met=bool(getattr(row, key))) for key in EVIDENCE[1:]]
         links = self.db.scalars(select(ComplaintLink).where(ComplaintLink.organization_id == self.org, ComplaintLink.complaint_id == row.id,
-                                                            ComplaintLink.kind == 'ncr')).all()
-        if row.category == 'quality' and row.finding == 'verified' and not links:
-            fail('QUALITY_NCR_REQUIRED', 422)
+                                                            ComplaintLink.kind == 'ncr').order_by(ComplaintLink.created_at)).all()
+        t = table('non_conformance_reports')
         for link in links:
-            t = table('non_conformance_reports')
             ncr = self.db.execute(select(t).where(t.c.organization_id == self.org, t.c.id == link.record_id)).mappings().first()
-            if not ncr or ncr['status'] != 'closed' or (ncr['effectiveness_due_date'] and ncr['effectiveness_result'] != 'effective'):
-                fail('QUALITY_REVIEW_PENDING', 422)
+            report = dict(record_id=link.record_id, report_number=ncr['report_number'] if ncr else None)
+            reqs.append(dict(key='ncr_closed', met=bool(ncr and ncr['status'] == 'closed'), **report))
+            if ncr and ncr['effectiveness_due_date']:
+                reqs.append(dict(key='ncr_effective', met=ncr['effectiveness_result'] == 'effective', **report))
+        return reqs
+
+    def close_guard(self, row):
+        missing = {r['key'] for r in self.closure_requirements(row) if not r['met']}
+        if missing & set(EVIDENCE):
+            fail('CLOSURE_EVIDENCE_REQUIRED', 422)
+        if missing & {'ncr_closed', 'ncr_effective'}:
+            fail('QUALITY_REVIEW_PENDING', 422)
 
     def refer_quality(self, cid, data):
         from app.core.interfaces.complaint_quality import refer_complaint
@@ -318,6 +333,26 @@ class ComplaintService:
                                             statement=row.statement, customer_id=customer.id, customer_name=customer.name)
         self.db.add(ComplaintLink(organization_id=self.org, complaint_id=cid, kind='ncr', record_id=record_id, created_by=self.tenant.user_id))
         self.event(row, 'refer_quality', data.notes, ncr_number=number)
+        self.db.commit()
+        return row
+
+    def ncr_links(self, cid):
+        return self.db.scalars(select(ComplaintLink).where(ComplaintLink.organization_id == self.org, ComplaintLink.complaint_id == cid,
+                                                           ComplaintLink.kind == 'ncr').order_by(ComplaintLink.created_at)).all()
+
+    def unrefer_quality(self, cid, data):
+        """Withdraw the referral to Quality: the report is no longer linked, so the complaint no longer waits for it. The
+        report itself stays in Quality, untouched; the reason and the report's number are kept in the complaint's history."""
+        row = self.get(cid, data.version)
+        self.writable(row)
+        links = self.ncr_links(cid)
+        if not links:
+            fail('REFERENCE_NOT_LINKED', 409)
+        t = table('non_conformance_reports')
+        numbers = [self.db.scalar(select(t.c.report_number).where(t.c.organization_id == self.org, t.c.id == link.record_id)) for link in links]
+        for link in links:
+            self.db.delete(link)
+        self.event(row, 'unrefer_quality', data.notes, ncr_number='، '.join(n for n in numbers if n))
         self.db.commit()
         return row
 
@@ -404,12 +439,14 @@ class ComplaintService:
             Customer.organization_id == self.org, Customer.id.in_({r.customer_id for r in rows})))}
         names = user_names(self.db, self.org, list({x for r in rows for x in (r.owner_user_id, r.created_by, r.closed_by) if x}))
         today = organization_today(self.db, self.org)
-        return [self._view(r, can, detail, customers, names, today) for r in rows]
+        referred = set(self.db.scalars(select(ComplaintLink.complaint_id).where(
+            ComplaintLink.organization_id == self.org, ComplaintLink.kind == 'ncr', ComplaintLink.complaint_id.in_({r.id for r in rows}))))
+        return [self._view(r, can, detail, customers, names, today, r.id in referred) for r in rows]
 
     def view(self, row, can, detail=True):
         return self.views([row], can, detail)[0]
 
-    def _view(self, row, can, detail, customers, names, today):
+    def _view(self, row, can, detail, customers, names, today, referred=False):
         result = {c.name: getattr(row, c.name) for c in Complaint.__table__.columns}
         customer = customers.get(row.customer_id)
         result.update(customer_name=customer.name if customer else None,
@@ -420,11 +457,20 @@ class ComplaintService:
             operations = (('assign', 'assign'), ('investigate', 'investigate'), ('resolve', 'resolve'), ('items', 'update'), ('communicate', 'update'),
                           ('link', 'update'), ('attach', 'update'))
             result['actions'] += [op for op, perm in operations if can(PREFIX + perm)]
-            if can(PREFIX + 'investigate') and can('quality:ncr_reports:create'):
+            if can(PREFIX + 'investigate') and can('quality:ncr_reports:create') and not referred:
                 result['actions'].append('refer_quality')
+            if can(PREFIX + 'investigate') and referred:
+                result['actions'].append('unrefer_quality')
         result['overdue'] = bool(row.due_date and row.due_date < today and row.status not in ACTIVE_FILTER_EXCLUDED)
         if not detail:
             return result
+        result['closure_requirements'] = []
+        if row.status in ('processing', 'pending_closure'):
+            readable = self.reference_allowed(row.customer_id, 'ncr', can)
+            for req in self.closure_requirements(row):
+                if 'record_id' in req:
+                    req['href'] = LINKS['ncr'][3] + str(req['record_id']) if readable else None
+                result['closure_requirements'].append(req)
         result['items'] = [dict({c.name: getattr(i, c.name) for c in ComplaintItem.__table__.columns},
                                 properties=[{c.name: getattr(p, c.name) for c in ComplaintItemProperty.__table__.columns} for p in i.properties])
                            for i in row.items]

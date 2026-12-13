@@ -30,7 +30,11 @@ export type Complaint = { id: string; number: string; title: string; statement: 
   external_reference: string | null; finding: string; investigation: string | null; containment: string | null;
   resolution: string | null; implementation_evidence: string | null; customer_response: string | null; overdue: boolean; actions: string[];
   items: Item[]; events: ComplaintEvent[]; links: { kind: string; label: string; href: string; record_id: string }[];
-  attachments: { id: string; filename: string }[] };
+  attachments: { id: string; filename: string }[];
+  /** What closing still needs (server-computed, the same rule the closure guard applies); empty outside processing/pending closure. */
+  closure_requirements?: ClosureRequirement[] };
+
+export type ClosureRequirement = { key: string; met: boolean; record_id?: string; report_number?: string | null; href?: string | null };
 
 export const listComplaints = (query: string) => apiClient<Page<Complaint>>(`${root}?${query}`);
 export const getComplaint = (id: string) => apiClient<Complaint>(`${root}/${id}`);

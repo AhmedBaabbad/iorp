@@ -11,7 +11,7 @@ type Has = (key: string) => boolean;
 
 const TRANSITIONS = ['assess', 'start', 'request_close', 'approve_close', 'return', 'reopen', 'cancel'];
 const FIELDS = ['investigation', 'containment', 'waiting_reason', 'resolution', 'implementation_evidence', 'customer_response'];
-const REASONS = ['assign', 'note', 'response', 'refer_quality'];
+const REASONS = ['assign', 'note', 'response', 'refer_quality', 'unrefer_quality'];
 
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
 
@@ -44,6 +44,8 @@ export function describeEvent(event: ComplaintEvent, t: T, has: Has, date: (valu
     lines.push(t('history.reference', { kind: word('kinds', d.kind), label: text(d.label) }));
   } else if (event.action === 'refer_quality' && d.ncr_number) {
     lines.push(t('history.ncr', { number: text(d.ncr_number) }));
+  } else if (event.action === 'unrefer_quality' && d.ncr_number) {
+    lines.push(t('history.ncrUnlinked', { number: text(d.ncr_number) }));
   } else if (event.action === 'attachment' && d.filename) {
     lines.push(t('history.file', { name: text(d.filename) }));
   } else if (event.action === 'items_updated') {

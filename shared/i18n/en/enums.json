@@ -43,6 +43,7 @@
       "note": "Follow-up",
       "response": "Sent to the customer",
       "refer_quality": "Referral note",
+      "unrefer_quality": "Reason for withdrawing",
       "other": "Reason"
     },
     "customerStatus": {

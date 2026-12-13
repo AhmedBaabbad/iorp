@@ -1,7 +1,7 @@
 import {changeControl,findRecordOption} from "./record-test-helpers";
 // COMPLAINTS-001: the complaint screens in the reader's language, a history worded from its facts (never an id or a code),
 // lines whose agreed values come from the customer's sales order line or sample, and the measurements of the investigation.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -115,4 +115,32 @@ it('leads with the one next step and sends contact with the customer as a reply'
   fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
   await waitFor(() => expect(api.call).toHaveBeenCalledWith('/commercial/complaints/c1/communications',
     { method: 'POST', body: { version: 4, notes: 'Acknowledged by phone', to_customer: true } }));
+});
+
+it('lists the closure requirements, waits for a linked report and offers to withdraw the referral with a reason', async () => {
+  const done = { investigation: 'Checked', resolution: 'Replace', implementation_evidence: 'Sent', customer_response: 'Accepted' };
+  const base = { ...record, ...done, status: 'processing', actions: ['request_close', 'investigate', 'resolve', 'refer_quality', 'link'] };
+  const met = ['finding', 'investigation', 'resolution', 'implementation_evidence', 'customer_response'].map(key => ({ key, met: true }));
+
+  // A verified quality complaint needs no report: its own record closes it; "Refer to quality" stays an option.
+  api.call.mockImplementation((path: string) => Promise.resolve(path.endsWith('/products') ? [] : { ...base, finding: 'verified', closure_requirements: met }));
+  ui(<ComplaintDetail id="c1" />);
+  expect(await screen.findByRole('button', { name: 'Request closure' })).toBeTruthy();
+  expect(screen.getByText('5 of 5')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Refer to quality' }).length).toBeGreaterThan(0);
+
+  cleanup();
+  const referred = { ...base, actions: ['request_close', 'investigate', 'resolve', 'unrefer_quality', 'link'],
+    closure_requirements: [...met, { key: 'ncr_closed', met: false, record_id: 'n1', report_number: 'NCR-2026-0009', href: '/non-conformance-reports/n1' }] };
+  api.call.mockImplementation((path: string) => Promise.resolve(path.endsWith('/products') ? [] : referred));
+  ui(<ComplaintDetail id="c1" />);
+  expect(await screen.findByText(/Waiting for Quality to close non-conformance report NCR-2026-0009/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Open report NCR-2026-0009' }).getAttribute('href')).toBe('/non-conformance-reports/n1');
+  expect(screen.queryByRole('button', { name: 'Request closure' })).toBeNull();
+  const box = screen.getByRole('heading', { name: 'Closure requirements' }).closest('section')!;
+  fireEvent.click(within(box).getByRole('button', { name: 'Withdraw referral' }));
+  changeControl(screen.getByLabelText(/Why is the referral withdrawn/), { target: { value: 'Our own product' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
+  await waitFor(() => expect(api.call).toHaveBeenCalledWith('/commercial/complaints/c1/unrefer-quality',
+    { method: 'POST', body: { version: 4, notes: 'Our own product' } }));
 });
