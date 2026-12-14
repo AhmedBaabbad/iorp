@@ -1,0 +1,12 @@
+.fields { display: grid; gap: 1rem; min-inline-size: 0; }
+.fields p { margin: 0; }
+.fields label { display: grid; gap: .45rem; }
+.fields input {
+  inline-size: 100%; min-inline-size: 0; min-block-size: var(--control-height); box-sizing: border-box;
+  padding: .65rem .8rem; border: 1px solid var(--control-border); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.overlay.overlay {
+  z-index: 10000;
+}
+
