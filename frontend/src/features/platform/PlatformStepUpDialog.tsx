@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, ApiClientError } from "@/lib/api-client";
+import { apiErrorCode } from "@/lib/api-error-handler";
+import { Dialog } from "@/components/ui/Dialog";
+import { DialogFooter, Notice } from "@/components/ui/RecordLayout";
+import styles from "./platform-step-up.module.css";
 import type { Pending } from "./platform-step-up";
 
 export function PlatformStepUpDialog() {
@@ -11,32 +15,47 @@ export function PlatformStepUpDialog() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"failed" | "invalidCodeFormat" | "locked" | "unavailable" | "sessionExpired" | null>(null);
   useEffect(() => {
     const receive = (event: Event) => {
       const next = (event as CustomEvent<Pending>).detail;
       if (current.current) { next.reject(new Error("Verification already pending")); return; }
-      current.current = next; setPending(next); setError(false);
+      current.current = next; setPending(next); setError(null);
     };
     window.addEventListener("iorp-platform-step-up", receive);
     return () => { window.removeEventListener("iorp-platform-step-up", receive); current.current?.reject(new Error("Verification cancelled")); };
   }, []);
   const close = () => { setPending(null); current.current = null; setPassword(""); setCode(""); };
   if (!pending) return null;
-  return <div role="dialog" aria-modal="true" aria-labelledby="step-title" style={{ position: "fixed", inset: 0, zIndex: 10000, background: "var(--overlay)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto", overscrollBehavior: "contain" }}>
-    <form style={{ margin: "auto", flexShrink: 0, maxHeight: "calc(100dvh - 32px)", overflowY: "auto", background: "var(--surface)", color: "var(--text)", padding: 24, borderRadius: 12, display: "grid", gap: 16, maxWidth: 480 }} onSubmit={async e => {
-      e.preventDefault(); setBusy(true); setError(false);
+  const cancel = () => { pending.reject(new Error(t("cancelled"))); close(); };
+  return <Dialog title={t("verifyTitle")} size="sm" overlayClassName={styles.overlay} busy={busy} onClose={cancel}
+    footer={<DialogFooter submitLabel={t("verify")} busy={busy} onCancel={cancel} />}
+    onSubmit={async e => {
+      e.preventDefault();
+      if (busy) return;
+      const normalized = code.trim().toLowerCase().replace(/[٠-٩۰-۹]/g, digit =>
+        String(digit.charCodeAt(0) & 15));
+      if (normalized && !/^(?:[0-9]{6}|[a-f0-9]{32})$/.test(normalized)) {
+        setError("invalidCodeFormat");
+        return;
+      }
+      setBusy(true); setError(null);
       try {
         const response = await apiClient<{ authorization: string }>("/platform/mfa/step-up", { method: "POST", token: pending.action.token, notify: false,
-          body: { password, code, method: pending.action.method, path: pending.action.path, body: pending.action.body ?? null } });
+          body: { password, code: normalized, method: pending.action.method, path: pending.action.path, body: pending.action.body ?? null } });
         pending.resolve(response.authorization); close();
-      } catch { setError(true); } finally { setBusy(false); }
+      } catch (caught) {
+        const reason = apiErrorCode(caught);
+        setError(reason === "VERIFICATION_LOCKED" ? "locked" : reason === "MFA_UNAVAILABLE" ? "unavailable"
+          : caught instanceof ApiClientError && caught.status === 401 ? "sessionExpired" : "failed");
+      } finally { setBusy(false); }
     }}>
-      <h2 id="step-title">{t("verifyTitle")}</h2><p>{t("verifyHint")}</p><code dir="ltr">{pending.action.path}</code>
-      <label>{t("password")}<input autoFocus type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      <label>{t("code")}<input dir="ltr" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} /></label>
-      {error && <p role="alert">{t("failed")}</p>}<button disabled={busy} type="submit">{t("verify")}</button>
-      <button disabled={busy} type="button" onClick={() => { pending.reject(new Error(t("cancelled"))); close(); }}>{t("cancel")}</button>
-    </form>
-  </div>;
+      <div className={styles.fields}>
+        <p>{t("verifyHint")}</p>
+        <label>{t("password")}<input name="current-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+        <label>{t("code")}<input name="verification-code" dir="ltr" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false}
+          value={code} onChange={e => setCode(e.target.value)} /></label>
+        {error && <Notice tone="danger" role="alert">{t(error)}</Notice>}
+      </div>
+    </Dialog>;
 }

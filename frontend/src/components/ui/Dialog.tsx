@@ -10,6 +10,7 @@ export type DialogProps = {
   onClose: () => void;
   busy?: boolean;
   size?: "sm" | "md" | "lg";
+  overlayClassName?: string;
   footer?: ReactNode;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   role?: "dialog" | "alertdialog";
@@ -26,7 +27,7 @@ function focusable(root: HTMLElement) {
     getComputedStyle(node).display !== "none" && getComputedStyle(node).visibility !== "hidden");
 }
 
-export function Dialog({ title, onClose, busy = false, size = "md", footer, onSubmit, role = "dialog", children }: DialogProps) {
+export function Dialog({ title, onClose, busy = false, size = "md", overlayClassName, footer, onSubmit, role = "dialog", children }: DialogProps) {
   const t = useTranslations("common");
   const titleId = useId();
   const panel = useRef<HTMLDivElement & HTMLFormElement>(null);
@@ -94,7 +95,7 @@ export function Dialog({ title, onClose, busy = false, size = "md", footer, onSu
   </>;
   const props = { ref: panel, role, "aria-modal": true as const, "aria-labelledby": titleId, "aria-busy": busy,
     tabIndex: -1, className: `${s.panel} ${s[size]}` };
-  return createPortal(<div className={s.overlay}>
+  return createPortal(<div className={overlayClassName ? `${s.overlay} ${overlayClassName}` : s.overlay}>
     {onSubmit ? <form {...props} onSubmit={event => { event.stopPropagation(); onSubmit(event); }}>{content}</form> : <div {...props}>{content}</div>}
   </div>, document.body);
 }

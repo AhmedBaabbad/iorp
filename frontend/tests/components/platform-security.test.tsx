@@ -4,8 +4,10 @@ import { it, expect, vi, afterEach } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/i18n/locales/en/platform.json';
 import ar from '@/i18n/locales/ar/platform.json';
+import commonEn from '@/i18n/locales/en/common.json';
+import commonAr from '@/i18n/locales/ar/common.json';
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
-vi.mock('@/lib/api-client', () => ({ apiClient: mocks.api }));
+vi.mock('@/lib/api-client', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/api-client')>(), apiClient: mocks.api }));
 import { PlatformStepUpDialog } from '@/features/platform/PlatformStepUpDialog';
 import { requestStepUp } from '@/features/platform/platform-step-up';
 vi.mock('@/features/platform/platform-auth-context', () => ({ usePlatformAuth: () => ({ token: 'session', logout: vi.fn() }) }));
@@ -16,11 +18,11 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it.each(['en', 'ar'])('verifies exact action without persisting credentials in %s', async locale => {
   const labels = locale === 'ar' ? ar : en;
   mocks.api.mockResolvedValue({ authorization: 'single-use-proof' });
-  render(<NextIntlClientProvider locale={locale} messages={{ platform: labels }}><PlatformStepUpDialog /></NextIntlClientProvider>);
+  render(<NextIntlClientProvider locale={locale} messages={{ platform: labels, common: locale === 'ar' ? commonAr : commonEn }}><PlatformStepUpDialog /></NextIntlClientProvider>);
   let promise: Promise<string>;
   act(() => { promise = requestStepUp({ method: 'PUT', path: '/platform/organizations/id/storage', body: { quota_bytes: 12345 }, token: 'session' }); });
   changeControl(screen.getByLabelText(labels.security.password), { target: { value: 'password' } });
-  changeControl(screen.getByLabelText(labels.security.code), { target: { value: '123456' } });
+  changeControl(screen.getByLabelText(labels.security.code), { target: { value: locale === 'ar' ? '١٢٣٤٥٦' : '123456' } });
   fireEvent.click(screen.getByRole('button', { name: labels.security.verify }));
   await expect(promise!).resolves.toBe('single-use-proof');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -29,9 +31,30 @@ it.each(['en', 'ar'])('verifies exact action without persisting credentials in %
   } }));
 });
 
+it('keeps organization verification open when the code has the wrong format', async () => {
+  mocks.api.mockResolvedValue({ authorization: 'organization-proof' });
+  render(<NextIntlClientProvider locale="en" messages={{ platform: en, common: commonEn }}><PlatformStepUpDialog /></NextIntlClientProvider>);
+  let promise: Promise<string>;
+  const body = { name: 'Example organization' };
+  act(() => { promise = requestStepUp({ method: 'POST', path: '/platform/organizations', body, token: 'session' }); });
+  changeControl(screen.getByLabelText(en.security.password), { target: { value: 'password' } });
+  const codeInput = screen.getByLabelText(en.security.code);
+  changeControl(codeInput, { target: { value: 'invalid-code' } });
+  fireEvent.click(screen.getByRole('button', { name: en.security.verify }));
+  expect(screen.getByRole('alert').textContent).toBe(en.security.invalidCodeFormat);
+  expect(mocks.api).not.toHaveBeenCalled();
+
+  changeControl(codeInput, { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: en.security.verify }));
+  await expect(promise!).resolves.toBe('organization-proof');
+  expect(mocks.api).toHaveBeenCalledWith('/platform/mfa/step-up', expect.objectContaining({ body: {
+    password: 'password', code: '123456', method: 'POST', path: '/platform/organizations', body,
+  } }));
+});
+
 it('does not authorize when verification fails and supports cancellation', async () => {
   mocks.api.mockRejectedValue(new Error('Expired session'));
-  render(<NextIntlClientProvider locale="en" messages={{ platform: en }}><PlatformStepUpDialog /></NextIntlClientProvider>);
+  render(<NextIntlClientProvider locale="en" messages={{ platform: en, common: commonEn }}><PlatformStepUpDialog /></NextIntlClientProvider>);
   let promise: Promise<string>;
   act(() => { promise = requestStepUp({ method: 'DELETE', path: '/platform/administrators/id' }); });
   const rejected = expect(promise!).rejects.toThrow();

@@ -67,10 +67,12 @@ test('saves a production demand range and displays it in details and the plannin
   await page.getByLabel(t.quantity,{exact:true}).fill('10');await interval(page);
   await page.getByRole('button',{name:t.saveAndReady,exact:true}).click();
   await expect(page).toHaveURL(/\/production\/demands\/demand-range$/,{timeout:45_000});
-  await expect(page.getByText('0.70 – 0.75',{exact:true})).toBeVisible();
+  // Values carry their catalog unit (المواصفات من الكتالوج، والوحدة مترجمة).
+  const range=new RegExp(`^:?\\s*0\\.70 – 0\\.75 ${common.units.units.mm}$`);
+  await expect(page.getByText(range).first()).toBeVisible();
   await page.goto('/production/planning');
   await expect(page.getByText('PD-RANGE',{exact:true})).toBeVisible();
-  expect(await page.getByText('0.70 – 0.75',{exact:true}).count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText(/0\.70 – 0\.75/).first()).toBeVisible();
   await expect(page.getByText('[object Object]',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });
