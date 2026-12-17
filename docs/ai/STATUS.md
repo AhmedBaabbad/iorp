@@ -10,7 +10,7 @@
 | موضع وحدة AI | [backend/app/ai](../../backend/app/ai/) | ملف تهيئة فارغ ومجلدا providers وservices مع .gitkeep |
 | وثائق العمارة | [architecture](../architecture/) | مراجع للواجهات والترجمة وأنماط الواجهة وسجل السجلات |
 | حزمة وثائق AI | [README](README.md) | أُنشئت كبداية للتخطيط |
-| تقييم الجاهزية (AI-PREP-01) | [AI_READINESS](AI_READINESS.md) | Implemented، قيد المراجعة في PR #54. لا عائق معماري لحالة قراءة فقط؛ ثلاثة عوائق فعلية: سياسة البيانات، عقد core واختبار عزل، سجل استخدام |
+| تقييم الجاهزية (AI-PREP-01) | [AI_READINESS](AI_READINESS.md) | Merged (PR #54، `0d57043`). لا عائق معماري لحالة قراءة فقط؛ ثلاثة عوائق فعلية: سياسة البيانات، عقد core واختبار عزل، سجل استخدام |
 
 حالة المراحل والمهام في [ROADMAP](ROADMAP.md) و[TASKS](TASKS.md)؛ هذا الملف لا يكررها.
 

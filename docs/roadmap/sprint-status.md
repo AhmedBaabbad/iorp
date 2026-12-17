@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-18 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
+Last updated: 2026-12-18 (ARCH-AI-002 Merged) · `main` at `0d57043` (PR #54).
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -13,21 +13,22 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 | Item | State | Evidence |
 |------|-------|----------|
 | Production | Live since 2026-11-15. Releases go staging first, then production, as GHCR images, with a database backup before every migration | `docs/operations/`, `deploy/`, `.github/workflows/ci.yml` |
-| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are Merged; their deployment is not recorded here, so the owner confirms it | Owner-reported. The repository does not record deployments |
+| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are Merged; their deployment is not recorded here, so the owner confirms it. PR #54 is documentation only and needs no deployment | Owner-reported. The repository does not record deployments |
 | CI gates | Tests, route authorization, tenant isolation, MFA and sessions, backup safety, PostgreSQL migrations, dependency and secret scans, image build | `.github/workflows/ci.yml` |
 | Architecture baseline | [docs/architecture/ARCHITECTURE_BASELINE.md](../architecture/ARCHITECTURE_BASELINE.md) | — |
 | Risks and technical debt | [docs/architecture/RISK_REGISTER.md](../architecture/RISK_REGISTER.md) | — |
 
 ## In progress
 
-| Track | Branch / task | State |
-|-------|---------------|-------|
-| AI readiness | ARCH-AI-002, branch `arch-ai/002-baseline-refresh`, PR #54 (documentation only) | **Implemented.** Codex review: changes requested, corrections pushed. Not yet Reviewed, Approved or Merged |
+| Track | Task | Executing agent | State |
+|-------|------|-----------------|-------|
+| AI readiness | ARCH-AI-003: AI core contract design (AI-PREP-03), design only. Its first commit carries Codex's deferred non-blocking notes N-01…N-05 from PR #54 | Claude Code | Next, in parallel with SEC-DEP-001. Not started |
+| Security | SEC-DEP-001 | Codex | Next, in parallel with ARCH-AI-003. Not started |
 
 ## Next (awaiting decision)
 
 1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
-2. ARCH-AI-003 (proposed): AI core contract design (AI-PREP-03). The `app/ai` boundary and isolation tests ship with AI-001, the first AI capability. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
+2. AI-001, the first AI capability, after ARCH-AI-003 and the policy decision. The `app/ai` boundary and isolation tests ship with it. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
 3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
 4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 
@@ -44,6 +45,7 @@ Every row is **Merged** into `main`. Deployment is tracked under Current state.
 | 2026-11-09 → 11-15 | UI dialogs and mobile layout, HR drivers, forms, customers, users UX and offboarding, production backups | #6–#17 |
 | 2026-11-18 → 11-26 | Specification ranges, i18n shared enums, decimals, directory integrity, pickers, reschedule, pagination | #18–#32 |
 | 2026-11-27 → 12-03 | Unified record history, demand rework, bilingual user names, samples restructure | #33–#39 |
+| 2026-12-18 | ARCH-AI-002: architecture baseline, risk register, AI readiness, reconstructed ADR-001…004, AGENTS.md, single sources of truth (documentation only). Approved by Ahmed after Codex approval | #54 (`0d57043`) |
 | 2026-12-04 → 12-17 | Shipping restructure (destinations, batches, trips, unified UI), translation leaks, complaint closure, sales order VAT, platform dialog, production waste and total loss % by net weight | #40–#53 |
 
 ### v0.1 sprints (2026-06 → 2026-07)
