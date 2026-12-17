@@ -47,7 +47,7 @@ export function ResultsList() {
     {!error && rows && rows.length > 0 && <section className={s.panel}>
       <div className={s.tableWrap}><table className={s.table} aria-label={t("list.title")}>
         <thead><tr>
-          {["order", "status", "unit", "planned", "customerGood", "stockGood", "samples", "scrap", "rework", "fulfillment", "lossPct", "entries"].map(c => <th key={c}>{t(`list.columns.${c}`)}</th>)}
+          {["order", "status", "unit", "planned", "customerGood", "stockGood", "samples", "scrap", "rework", "fulfillment", "lossPct", "wastePct", "totalLossPct", "entries"].map(c => <th key={c}>{t(`list.columns.${c}`)}</th>)}
           <th>{t("columns.actions")}</th>
         </tr></thead>
         <tbody>{rows.flatMap(row => (row.totals.length ? row.totals : [null]).map((total, n) => <tr key={`${row.id}-${total?.unit ?? "none"}`}>
@@ -65,6 +65,10 @@ export function ResultsList() {
           <td><bdi>{total ? fmt.number(total.rework_total) : "—"}</bdi></td>
           <td>{total ? pct(total.fulfillment_pct) : "—"}</td>
           <td>{total ? pct(total.loss_pct) : "—"}</td>
+          {n === 0 && [row.waste_pct, row.total_loss_pct].map((value, index) =>
+            <td key={index} rowSpan={Math.max(row.totals.length, 1)}>
+              <bdi title={value == null ? t("weightLoss.unavailable") : undefined}>{pct(value ?? null)}</bdi>
+            </td>)}
           {n === 0 ? <td rowSpan={Math.max(row.totals.length, 1)}>{row.entry_count}{row.correction_count ? ` (+${t("list.corrections", { count: String(row.correction_count) })})` : ""}</td> : null}
           {n === 0 ? <td rowSpan={Math.max(row.totals.length, 1)}>
             <Link className={`${s.button} ${row.status === "completed" ? s.primary : ""}`} href={`/production-orders/${row.id}#result`}>

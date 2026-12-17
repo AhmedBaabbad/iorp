@@ -7,24 +7,48 @@ The close guard itself lives in OrderStatusService, which calls close_readiness(
 """
 from collections import defaultdict
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from app.core.interfaces.user_directory import directory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 from app.core.pagination import paginate
 from app.core.db import Base
 from app.core.interfaces.activity_log import get_registered_activity_logger
+from app.core.interfaces.product_catalog import business_settings, products
 from app.production.domain import result_rules as rules
+from app.production.domain.weight_loss_rules import PlannedItem, core_is_valid, kilograms, summarize_weight_loss
 from app.production.domain.enums import ProductionOrderStatus as S, ResultDisposition as D, ResultEntryType as T
 from app.production.domain.result_rules import ResultError
-from app.production.infrastructure.models import ProductionAllocation, ProductionOrder, ProductionResultEntry
+from app.production.infrastructure.models import ProductionAllocation, ProductionOrder, ProductionResultEntry, WasteRecord
 
 PermissionCheck = Callable[[str], bool]
 from app.production.domain.permissions import RESULT_ACTIONS
 EDITABLE_FIELDS = ("production_order_item_id", "disposition", "quantity", "unit", "secondary_quantity", "secondary_unit",
                    "counts_as_loss", "reason_code", "notes")
+
+
+def _planned_items(items, product):
+    property = next((prop for prop in product.properties if prop.is_unit_weight), None) if product else None
+    planned = []
+    for item in items:
+        unit_weight = None
+        if property:
+            raw = (item.target_spec_json or {}).get(property.key)
+            try:
+                weight = Decimal(str(raw))
+            except InvalidOperation:
+                weight = None
+            if weight is not None and weight.is_finite() and weight > 0:
+                unit_weight = kilograms(weight, property.unit)
+        planned.append(PlannedItem(item.id, item.line_no, item.planned_quantity, item.unit, unit_weight, item.core_weight_kg))
+    return planned
+
+
+def _weight_loss(items, entries, waste, product, default_core):
+    return summarize_weight_loss(_planned_items(items, product), entries, waste, default_core)
 
 
 def close_readiness(db, organization_id, order):
@@ -40,6 +64,17 @@ class OrderResultService:
     def __init__(self, db, tenant):
         self.db, self.tenant = db, tenant
         self.org_id = tenant.organization_id
+
+    def _waste_by_order(self, order_ids):
+        grouped = defaultdict(list)
+        if order_ids:
+            for order_id, unit, quantity, count in self.db.execute(
+                select(WasteRecord.production_order_id, WasteRecord.unit, func.sum(WasteRecord.quantity_wasted), func.count())
+                .where(WasteRecord.organization_id == self.org_id, WasteRecord.production_order_id.in_(order_ids))
+                .group_by(WasteRecord.production_order_id, WasteRecord.unit)
+            ):
+                grouped[order_id].append((quantity, unit, count))
+        return grouped
 
     # ---- lookups (always tenant-scoped) -----------------------------------------------
 
@@ -251,12 +286,44 @@ class OrderResultService:
 
     # ---- read ---------------------------------------------------------------------------
 
+    def set_core_weights(self, order_id, updates):
+        order = self._locked_order(order_id)
+        rules.assert_writable(order.status)
+        items = {item.id: item for item in order.items}
+        product = products(self.db, self.org_id, [order.product_type]).get(order.product_type)
+        planned = {item.id: item for item in _planned_items(order.items, product)}
+        default = business_settings(self.db, self.org_id).default_core_weight_kg
+        for item_id, override in updates.items():
+            if item_id not in items:
+                raise ResultError("RESULT_ITEM_NOT_FOUND", 404)
+            item = planned[item_id]
+            core = override if override is not None else default
+            weighed = kilograms(Decimal(1), item.unit) is not None
+            if (weighed and override is not None) or (not weighed and core is not None and not core_is_valid(core, item.unit_weight_kg)):
+                raise ResultError("RESULT_CORE_WEIGHT_INVALID", 422, line_no=item.line_no)
+        for item_id, override in updates.items():
+            item = items[item_id]
+            old = item.core_weight_kg
+            if old == override:
+                continue
+            item.core_weight_kg = override
+            get_registered_activity_logger().log_activity(
+                self.db, self.org_id, "production_order.core_weight_changed", "production_order", order.id,
+                order.production_order_number, actor_id=self.tenant.user_id,
+                details={"item_id": str(item_id), "line_no": item.line_no, "changes": [{
+                    "field": "core_weight_kg", "old": str(old) if old is not None else None,
+                    "new": str(override) if override is not None else None,
+                }]},
+            )
+        self._commit()
+
     def overview(self, status=None, *, page=None, search=""):
-        """Completed and closed orders with their result totals, for the results list. Three queries in all."""
+        """Completed and closed orders with their result totals, batch-loaded for the page."""
         statuses = [S(status)] if status else sorted(rules.AVAILABLE, key=lambda s: s.value)
         if any(s not in rules.AVAILABLE for s in statuses):
             return ([], 0) if page is not None else []
-        query = select(ProductionOrder).where(ProductionOrder.organization_id == self.org_id, ProductionOrder.status.in_(statuses))
+        query = (select(ProductionOrder).options(selectinload(ProductionOrder.items))
+                 .where(ProductionOrder.organization_id == self.org_id, ProductionOrder.status.in_(statuses)))
         if search:
             query = query.where(ProductionOrder.production_order_number.icontains(search, autoescape=True) | ProductionOrder.product_type.icontains(search, autoescape=True))
         query = query.order_by(ProductionOrder.updated_at.desc(), ProductionOrder.id.desc())
@@ -272,6 +339,9 @@ class OrderResultService:
             for order_id, unit, quantity in self.db.execute(select(ProductionAllocation.production_order_id, ProductionAllocation.unit, ProductionAllocation.allocated_quantity).where(
                     ProductionAllocation.organization_id == self.org_id, ProductionAllocation.production_order_id.in_(ids), ProductionAllocation.status == "active")):
                 allocated[order_id][unit] += quantity
+        waste = self._waste_by_order(ids)
+        catalog = products(self.db, self.org_id, (order.product_type for order in orders))
+        default_core = business_settings(self.db, self.org_id).default_core_weight_kg if orders else None
         rows = []
         for order in orders:
             own = entries.get(order.id, [])
@@ -281,6 +351,7 @@ class OrderResultService:
             if not order.items:
                 planned[order.unit] += order.planned_quantity or Decimal(0)
             as_rule = [rules.Entry(e.production_order_item_id, e.disposition, e.quantity, e.unit, e.counts_as_loss, e.secondary_quantity, e.secondary_unit) for e in own]
+            weight = _weight_loss(order.items, as_rule, waste[order.id], catalog.get(order.product_type), default_core)
             units = sorted(set(planned) | {e.unit for e in as_rule})
             # Same rule as close_readiness, from the entries already loaded.
             with_entries = {e.production_order_item_id for e in own if e.entry_type == T.ORIGINAL.value}
@@ -290,6 +361,8 @@ class OrderResultService:
                 id=order.id, number=order.production_order_number, status=S(order.status).value, product_type=order.product_type,
                 entry_count=sum(1 for e in own if e.entry_type == T.ORIGINAL.value), correction_count=sum(1 for e in own if e.entry_type == T.CORRECTION.value),
                 ready_to_close=ready,
+                waste_pct=weight["waste_pct"], total_loss_pct=weight["total_loss_pct"],
+                weight_loss_missing=weight["waste_pct"] is None or weight["total_loss_pct"] is None or bool(weight["waste_unconverted_count"]),
                 totals=[dict(unit=u, **rules.summarize([e for e in as_rule if e.unit == u], planned.get(u, Decimal(0)), allocated[order.id].get(u))) for u in units],
             ))
         return (rows, total) if page is not None else rows
@@ -363,10 +436,15 @@ class OrderResultService:
                 corrections=[view(c) for c in own],
                 actions=entry_actions))
         readiness = close_readiness(self.db, self.org_id, order)
+        catalog = products(self.db, self.org_id, [order.product_type])
+        default_core = business_settings(self.db, self.org_id).default_core_weight_kg
         return dict(
             order=dict(id=order.id, number=order.production_order_number, status=status.value, product_type=order.product_type, unit=order.unit),
             available=status in rules.AVAILABLE, editable=status == rules.WRITABLE, locked=status == rules.CORRECTABLE,
             allocation_level=level, items=item_views, totals=totals, entries=originals,
+            weight_loss=_weight_loss(items, as_rule, self._waste_by_order([order.id])[order.id], catalog.get(order.product_type), default_core)
+            | dict(default_core_weight_kg=default_core),
+            can_edit_core_weights=status == rules.WRITABLE and can(RESULT_ACTIONS["edit"]),
             close_check=dict(ready=readiness["has_entries"] and not readiness["missing_item_ids"], **readiness),
             actions=["create"] if status == rules.WRITABLE and can(RESULT_ACTIONS["create"]) else [],
         )

@@ -939,6 +939,45 @@
     }
   },
   "results": {
+    "entryMenu": "إجراءات البند {line}",
+    "weightLoss": {
+      "excessHint": "المادة المستخدمة فوق الوزن المخطط",
+      "planMarker": "المخطط {kg}",
+      "legend": "توزيع الوزن",
+
+      "excess": "الزيادة عن المخطط",
+      "grossRollWeight": "الوزن الإجمالي للفة",
+      "core": "الكور",
+      "netRollWeight": "الوزن الصافي للفة",
+      "defaultCore": "افتراضي",
+      "editCore": "تعديل وزن الكور",
+      "applyAll": "تطبيق نفس الوزن على كل البنود",
+      "resetCore": "إعادة إلى الافتراضي",
+      "coreUnit": "وحدة وزن الكور لـ {item}",
+      "invalidCore": "أدخل وزن كور صالحًا أقل من الوزن الإجمالي للفة.",
+      "saveCoreError": "تعذّر حفظ أوزان الكور.",
+      "coreMissing": "الأوزان إجمالية تشمل الكور — حدّد وزن الكور الافتراضي في الإعدادات أو لكل بند.",
+      "title": "الفاقد والهدر",
+      "plannedWeight": "الوزن المخطط",
+      "scrapWeight": "وزن التالف",
+      "wasteWeight": "وزن الهدر",
+      "wastePct": "نسبة الهدر",
+      "totalLossPct": "الفاقد الكلي",
+      "bar": "الوزن المخطط {planned}، الوزن المستخدم {used}، الزيادة عن المخطط {excess}",
+      "good": "الإنتاج السليم",
+      "scrap": "التالف والعينات المحتسبة فاقدًا",
+      "waste": "الهدر التشغيلي",
+      "remaining": "المتبقي",
+      "unavailable": "يتطلب عرض هذا الرقم وزنًا مخططًا صالحًا وكميات نتائج قابلة للتحويل.",
+
+      "missingItem": "البند {line} بلا وزن للفة.",
+      "unconvertedWaste": "سجلات الهدر المستبعدة لأن وحدتها ليست وحدة وزن: {count}.",
+      "items": "الوزن حسب البند",
+      "item": "البند",
+      "itemNumber": "البند {line}",
+      "plannedQuantity": "الكمية المخططة",
+      "unitWeight": "وزن اللفة"
+    },
     "title": "النتيجة النهائية للإنتاج",
     "pendingHint": "تُسجَّل النتيجة بعد إكمال الأمر.",
     "editableHint": "سجّل ما آلت إليه الكمية المنتجة. يمكن تعديل القيود حتى إغلاق الأمر.",
@@ -965,6 +1004,7 @@
       "rework": "ليست جيدة نهائيًا لكن يمكن استردادها، ولا تُحتسب هالكًا."
     },
     "columns": {
+      "reasonNotes": "السبب / الملاحظات",
       "disposition": "التصنيف",
       "item": "البند",
       "quantity": "الكمية",
@@ -1087,6 +1127,8 @@
         "rework": "إعادة التشغيل",
         "fulfillment": "نسبة الإنجاز",
         "lossPct": "نسبة الهالك",
+        "wastePct": "نسبة الهدر",
+        "totalLossPct": "الفاقد الكلي",
         "entries": "القيود"
       }
     }
@@ -1202,6 +1244,7 @@
     "order": "أمر الإنتاج",
     "event": "تحديث السجل",
     "fields": {
+      "core_weight_kg": "وزن الكور (كجم)",
       "line_no": "رقم الصنف",
       "product_type": "المنتج",
       "target_spec_json": "المواصفات",
@@ -1287,6 +1330,7 @@
       "production_order_updated": "تعديل أمر الإنتاج",
       "production_order_status_changed": "تغيير حالة الأمر",
       "production_order_rescheduled": "تعديل التخطيط",
+      "production_order_core_weight_changed": "تغيّر وزن كور البند",
       "production_order_lines_changed": "تغيير أسطر الأمر",
       "production_allocation_created": "تخصيص صنف لأمر",
       "production_allocation_quantity_changed": "تعديل كمية التخصيص",

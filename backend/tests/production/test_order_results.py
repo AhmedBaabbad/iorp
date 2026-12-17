@@ -103,6 +103,94 @@ def test_paged_results_filter_before_totals_and_keep_legacy_arrays(env):
     assert_paged_contract(env.client, f"{ROOT}/production-results", search="film", ctx=env.ctx)
 
 
+def test_weight_loss_detail_overview_and_batched_tenant_scope(env):
+    from sqlalchemy import event
+    from app.masterdata.infrastructure.models import MasterDataSettings, Product, ProductProperty
+    from app.production.infrastructure.models import WasteRecord
+
+    po = env.bare("roll", "roll", "roll")
+    for line, quantity, gross in zip(po["lines"], [300, 200, 150], ["10000", "8500", "9500"]):
+        item = env.db.get(ProductionOrderItem, UUID(line["id"]))
+        item.planned_quantity = Decimal(quantity)
+        item.target_spec_json = {"gross": gross}
+    env.db.get(ProductionOrder, UUID(po["id"])).planned_quantity = Decimal(650)
+    env.db.add(MasterDataSettings(organization_id=env.org.id, default_core_weight_kg=Decimal("0.6")))
+    env.db.add(Product(
+        organization_id=env.org.id, code="PRD-WEIGHT", key="film", name_ar="Film", name_en="Film",
+        created_by_user_id=env.user.id, properties=[
+            ProductProperty(line_no=1, key="gross", name_ar="Gross", name_en="Gross", kind="number", unit="g", is_unit_weight=True),
+        ],
+    ))
+    foreign = other_org_demand(env.db)
+    foreign.order.status = "completed"
+
+    def waste(organization_id, order_id, unit, quantity):
+        return WasteRecord(organization_id=organization_id, production_order_id=order_id,
+                           work_center_id=env.center.id, created_by_user_id=env.user.id, waste_date=date(2026, 10, 1),
+                           unit=unit, quantity_wasted=Decimal(quantity))
+
+    env.db.add_all([waste(env.org.id, UUID(po["id"]), "ton", "0.35"),
+                    waste(env.org.id, UUID(po["id"]), "roll", "2"),
+                    waste(foreign.org.id, foreign.order.id, "kg", "400")])
+    env.db.commit()
+    env.added(po, "scrap", "10")
+    view = env.result(po)
+    weight = view["weight_loss"]
+    assert Decimal(weight["planned_weight_kg"]) == 5735
+    assert Decimal(weight["scrap_weight_kg"]) == 94
+    assert weight["waste_pct"] == "6.10"
+    assert weight["total_loss_pct"] == "7.74"
+    assert weight["waste_unconverted_count"] == 1
+    assert view["totals"][0]["loss_pct"] == "100.00"
+    assert env.client.get(f"{ROOT}/production-orders/{foreign.order.id}/result").status_code == 404
+
+    for _ in range(4):
+        env.bare("roll")
+    engine = env.db.get_bind()
+    statements = []
+
+    def count(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith("SELECT"):
+            statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        def overview(size):
+            statements.clear()
+            response = env.client.get(f"{ROOT}/production-results", params={"page": 1, "page_size": size})
+            assert response.status_code == 200, response.text
+            return response.json()["items"], len(statements)
+
+        _, small = overview(1)
+        rows, large = overview(10)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert 0 < small == large
+    assert len(rows) == 5 and all(row["id"] != str(foreign.order.id) for row in rows)
+    row = next(row for row in rows if row["id"] == po["id"])
+    assert (row["waste_pct"], row["total_loss_pct"], row["weight_loss_missing"]) == ("6.10", "7.74", True)
+
+    def update(value, order_id=po["id"]):
+        return env.client.put(f"{ROOT}/production-orders/{order_id}/result/core-weights",
+                              json={"items": [{"item_id": po["lines"][1]["id"], "core_weight_kg": value}]})
+
+    assert update("8.5").status_code == 422
+    assert update("0.5", foreign.order.id).status_code == 404
+    saved = update("0.5")
+    assert saved.status_code == 200, saved.text
+    changed = saved.json()["weight_loss"]["items"][1]
+    assert (changed["core_source"], Decimal(changed["net_unit_weight_kg"])) == ("item", Decimal(8))
+    history = env.client.get(f"/api/v1/record-history/production_order/{po['id']}")
+    assert history.status_code == 200, history.text
+    event = next(row for row in history.json()["items"] if row["action"] == "production_order.core_weight_changed")
+    assert event["details"]["changes"][0] == {"field": "core_weight_kg", "old": None, "new": "0.5"}
+    reset = update(None)
+    assert reset.json()["weight_loss"]["items"][1]["core_source"] == "default"
+    env.db.get(ProductionOrder, UUID(po["id"])).status = "closed"
+    env.db.commit()
+    assert update("0.5").status_code == 409
+
+
 def entry_url(po, entry_id, suffix=""):
     return f"{ROOT}/production-orders/{po['id']}/result/entries/{entry_id}{suffix}"
 

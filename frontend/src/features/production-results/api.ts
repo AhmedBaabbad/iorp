@@ -31,3 +31,7 @@ export function correctResultEntry(orderId: string, entryId: string, body: Resul
 export function getResultsOverview(status:"completed"|"closed"|undefined,filters:PageQuery):Promise<Page<ResultOverviewRow>>;
 export function getResultsOverview(status?:"completed"|"closed"):Promise<ResultOverviewRow[]>;
 export function getResultsOverview(status?:"completed"|"closed",filters?:PageQuery){return apiClient<ResultOverviewRow[]|Page<ResultOverviewRow>>(`/production/production-results${queryString({...filters,status})}`);}
+
+export function updateCoreWeights(orderId: string, items: { item_id: string; core_weight_kg: string | null }[]) {
+  return apiClient<OrderResult>(`/production/production-orders/${orderId}/result/core-weights`, { method: "PUT", body: { items }, notify: false });
+}

@@ -48,6 +48,7 @@ class ProductInfo:
 class BusinessSettings:
     vat_rate: Decimal = Decimal("15")
     default_currency: str = "SAR"
+    default_core_weight_kg: Decimal | None = None
 
 
 class ProductCatalog(Protocol):

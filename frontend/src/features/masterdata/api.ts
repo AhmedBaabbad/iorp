@@ -15,7 +15,7 @@ export const getLegacyValues = () => apiClient<LegacyValue[]>(`${ROOT}/products/
 export const mapLegacyValue = (value: string, product_id: string) =>
   apiClient<{ value: string; key: string; changed: Record<string, number> }>(`${ROOT}/products/legacy/map`, { method: "POST", body: { value, product_id } });
 export const getBusinessSettings = () => apiClient<BusinessSettings>(`${ROOT}/settings`);
-export const updateBusinessSettings = (body: Partial<Pick<BusinessSettings, "vat_rate" | "default_currency">>) =>
+export const updateBusinessSettings = (body: Partial<Pick<BusinessSettings, "vat_rate" | "default_currency" | "default_core_weight_kg">>) =>
   apiClient<BusinessSettings>(`${ROOT}/settings`, { method: "PATCH", body });
 
 // Reference lists (MD-002).

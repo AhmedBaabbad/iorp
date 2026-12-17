@@ -257,6 +257,7 @@ class ProductionOrderItem(Base):
     # product_type lives on the ProductionOrder header; items only carry line-specific variation.
     # target_spec_json holds flexible item variation fields such as size, color, grade, or dimension.
     __tablename__ = "production_order_items"
+    core_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(10, 4), nullable=True)
     __table_args__ = (
         UniqueConstraint(
             "production_order_id",

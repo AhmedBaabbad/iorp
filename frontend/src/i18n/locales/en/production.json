@@ -939,6 +939,45 @@
     }
   },
   "results": {
+    "entryMenu": "Actions for item {line}",
+    "weightLoss": {
+      "excessHint": "Material used above the planned weight",
+      "planMarker": "Plan {kg}",
+      "legend": "Weight breakdown",
+
+      "excess": "Over plan",
+      "grossRollWeight": "Gross roll weight",
+      "core": "Core",
+      "netRollWeight": "Net roll weight",
+      "defaultCore": "Default",
+      "editCore": "Edit core weight",
+      "applyAll": "Apply the same weight to all items",
+      "resetCore": "Reset to default",
+      "coreUnit": "Core weight unit for {item}",
+      "invalidCore": "Enter a valid core weight smaller than the gross roll weight.",
+      "saveCoreError": "Could not save core weights.",
+      "coreMissing": "Gross weights include the core. Set the default core weight in Settings or enter a weight for each item.",
+      "title": "Loss and waste",
+      "plannedWeight": "Planned weight",
+      "scrapWeight": "Scrap weight",
+      "wasteWeight": "Waste weight",
+      "wastePct": "Waste %",
+      "totalLossPct": "Total loss %",
+      "bar": "Planned weight {planned}, used weight {used}, over plan {excess}",
+      "good": "Good output",
+      "scrap": "Scrap and samples counted as loss",
+      "waste": "Operational waste",
+      "remaining": "Remaining",
+      "unavailable": "This figure requires a usable planned weight and convertible result quantities.",
+
+      "missingItem": "Item {line} has no roll weight.",
+      "unconvertedWaste": "Waste records excluded because their unit is not a weight unit: {count}.",
+      "items": "Weight by item",
+      "item": "Item",
+      "itemNumber": "Item {line}",
+      "plannedQuantity": "Planned quantity",
+      "unitWeight": "Roll weight"
+    },
     "title": "Final production result",
     "pendingHint": "The result is recorded after the order is completed.",
     "editableHint": "Record what happened to the produced quantity. Entries can change until the order is closed.",
@@ -965,6 +1004,7 @@
       "rework": "Not final-good, but possibly recoverable. Not counted as loss."
     },
     "columns": {
+      "reasonNotes": "Reason / notes",
       "disposition": "Disposition",
       "item": "Item",
       "quantity": "Quantity",
@@ -1087,6 +1127,8 @@
         "rework": "Rework",
         "fulfillment": "Fulfillment",
         "lossPct": "Loss rate",
+        "wastePct": "Waste %",
+        "totalLossPct": "Total loss %",
         "entries": "Entries"
       }
     }
@@ -1202,6 +1244,7 @@
     "order": "Production order",
     "event": "Record updated",
     "fields": {
+      "core_weight_kg": "Core weight (kg)",
       "line_no": "Item number",
       "product_type": "Product",
       "target_spec_json": "Specifications",
@@ -1287,6 +1330,7 @@
       "production_order_updated": "Production order updated",
       "production_order_status_changed": "Order status changed",
       "production_order_rescheduled": "Planning dates changed",
+      "production_order_core_weight_changed": "Item core weight changed",
       "production_order_lines_changed": "Order lines changed",
       "production_allocation_created": "Item allocated to order",
       "production_allocation_quantity_changed": "Allocated quantity changed",

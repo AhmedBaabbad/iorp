@@ -25,6 +25,23 @@ export type ResultItem = {
   allocated_quantity: string | null; summary: ResultSummary;
 };
 
+export type WeightLoss = {
+  planned_weight_kg: string | null; scrap_weight_kg: string | null; waste_weight_kg: string;
+  total_loss_kg: string | null; good_weight_kg: string | null;
+  excess_weight_kg?: string | null; excess_pct?: string | null;
+  default_core_weight_kg?: string | null; core_missing?: boolean;
+  remaining_weight_kg: string | null; exceeds_planned_weight: boolean;
+  waste_pct: string | null; total_loss_pct: string | null;
+  missing_items: { id: string; line_no: number }[];
+  waste_unconverted_count: number;
+  items: {
+    id: string; line_no: number; planned_quantity: string; unit: string;
+    gross_unit_weight_kg?: string | null; core_weight_kg?: string | null;
+    core_source?: "item" | "default" | null; net_unit_weight_kg?: string | null;
+    unit_weight_kg: string | null; planned_weight_kg: string | null; scrap_weight_kg: string | null;
+  }[];
+};
+
 export type OrderResult = {
   order: { id: string; number: string; status: string; product_type: string; unit: string };
   available: boolean; editable: boolean; locked: boolean;
@@ -36,6 +53,8 @@ export type OrderResult = {
   entries: ResultOriginal[];
   close_check: { ready: boolean; has_entries: boolean; missing_item_ids: string[] };
   actions: "create"[];
+  can_edit_core_weights?: boolean;
+  weight_loss?: WeightLoss;
 };
 
 export type ResultEntryInput = {
@@ -55,4 +74,7 @@ export type ResultOverviewRow = {
   id: string; number: string; status: "completed" | "closed"; product_type: string;
   entry_count: number; correction_count: number; ready_to_close: boolean;
   totals: (ResultSummary & { unit: string })[];
+  waste_pct?: string | null;
+  total_loss_pct?: string | null;
+  weight_loss_missing?: boolean;
 };

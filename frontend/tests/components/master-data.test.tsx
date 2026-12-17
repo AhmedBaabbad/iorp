@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMessages } from "@/i18n/messages";
 import type { ListItem, Product } from "@/features/masterdata/types";
+import settingsAr from "@/i18n/locales/ar/masterdata.json";
+import settingsEn from "@/i18n/locales/en/masterdata.json";
 
 const api = vi.hoisted(() => ({ apiClient: vi.fn() }));
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
@@ -137,6 +139,15 @@ describe("choosing a product on other screens", () => {
 });
 
 describe("general settings", () => {
+  it.each(["ar", "en"] as const)("stores a default core weight entered in grams in %s", async locale => {
+    const t = (locale === "ar" ? settingsAr : settingsEn).settings;
+    api.apiClient.mockResolvedValue({ vat_rate: "15.00", default_currency: "SAR", currencies: ["SAR"], default_core_weight_kg: null });
+    ui(<GeneralSettings />, locale);
+    changeControl(await screen.findByLabelText(t.defaultCoreWeight), { target: { value: "600.1" } });
+    changeControl(screen.getByLabelText(t.coreWeightUnit), { target: { value: "g" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: t.save })); });
+    expect(sent("/masterdata/settings", "PATCH")).toMatchObject({ default_core_weight_kg: "0.6001" });
+  });
   it("sets the VAT rate and the default currency", async () => {
     api.apiClient.mockImplementation((_path: string, o?: { method?: string; body?: object }) => Promise.resolve(
       o?.method === "PATCH" ? { vat_rate: "5.00", default_currency: "USD", currencies: ["SAR", "USD"] }

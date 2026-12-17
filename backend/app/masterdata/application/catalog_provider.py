@@ -64,7 +64,8 @@ class MasterDataCatalog:
 
     def settings(self, db, organization_id) -> BusinessSettings:
         row = db.get(MasterDataSettings, organization_id)
-        return BusinessSettings(row.vat_rate if row else rules.DEFAULT_VAT_RATE, row.default_currency if row else rules.DEFAULT_CURRENCY)
+        return BusinessSettings(row.vat_rate if row else rules.DEFAULT_VAT_RATE, row.default_currency if row else rules.DEFAULT_CURRENCY,
+                                row.default_core_weight_kg if row else None)
 
 
 class MasterDataLists:

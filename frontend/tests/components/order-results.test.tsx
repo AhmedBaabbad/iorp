@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMessages } from "@/i18n/messages";
 import type { OrderResult, ResultOriginal, ResultSummary } from "@/features/production-results/types";
+import productionAr from "@/i18n/locales/ar/production.json";
+import productionEn from "@/i18n/locales/en/production.json";
 
 const api = vi.hoisted(() => ({ apiClient: vi.fn() }));
 const perms = vi.hoisted(() => ({ granted: new Set<string>() }));
@@ -19,6 +21,7 @@ vi.mock("@/features/work-centers", () => ({ getWorkCenters: () => Promise.resolv
 import { OrderResultSection } from "@/features/production-results/components/OrderResultSection";
 import { CloseResultDialog } from "@/features/production-results/components/CloseResultDialog";
 import { ResultsList } from "@/features/production-results/components/ResultsList";
+import { CoreWeightDialog } from "@/features/production-results/components/CoreWeightDialog";
 
 let en: Record<string, unknown>;
 let ar: Record<string, unknown>;
@@ -58,6 +61,29 @@ const respond = (handler: (path: string, options?: { method?: string; body?: unk
   api.apiClient.mockImplementation((path: string, options?: { method?: string; body?: unknown }) => Promise.resolve(handler(path, options)));
 const posted = (suffix: string) => api.apiClient.mock.calls.find(([p, o]) => String(p).endsWith(suffix) && o?.method === "POST")?.[1]?.body;
 
+it.each(["ar", "en"] as const)("applies one core weight to all items in %s", async locale => {
+  const labels = (locale === "ar" ? productionAr : productionEn).results.weightLoss;
+  respond(() => view());
+  const saved = vi.fn();
+  ui(<CoreWeightDialog orderId="po1" defaultCore="0.6" onClose={() => {}} onSaved={saved}
+    items={[1, 2].map(line => ({
+      id: `i${line}`, line_no: line, unit: "roll", planned_quantity: "100", unit_weight_kg: "10",
+      gross_unit_weight_kg: "10", core_weight_kg: "0.6", core_source: "default",
+      planned_weight_kg: "940", scrap_weight_kg: "0",
+    }))} />, locale);
+  const dialog = within(await screen.findByRole("dialog", { name: labels.editCore }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: labels.applyAll }));
+  const first = labels.itemNumber.replace("{line}", "1");
+  fireEvent.change(dialog.getByLabelText(first, { exact: true }), { target: { value: "500" } });
+  changeControl(dialog.getByLabelText(labels.coreUnit.replace("{item}", first)), { target: { value: "g" } });
+  expect((dialog.getByLabelText(labels.itemNumber.replace("{line}", "2"), { exact: true }) as HTMLInputElement).value).toBe("500");
+  fireEvent.submit(dialog.getByRole("button", { name: locale === "ar" ? "حفظ" : "Save" }).closest("form")!);
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(api.apiClient).toHaveBeenCalledWith("/production/production-orders/po1/result/core-weights", expect.objectContaining({
+    method: "PUT", body: { items: [{ item_id: "i1", core_weight_kg: "0.5" }, { item_id: "i2", core_weight_kg: "0.5" }] },
+  }));
+});
+
 describe("availability by order status", () => {
   it("shows only a hint before completion and nothing for a cancelled order", () => {
     const { rerender } = ui(<OrderResultSection order={{ id: "po1", status: "in_progress" }} />, "ar");
@@ -75,6 +101,57 @@ describe("availability by order status", () => {
 });
 
 describe("completed order", () => {
+  it.each(["ar", "en"] as const)("shows weight metrics, item weights and excluded waste in %s", async locale => {
+    const labels = (locale === "ar" ? productionAr : productionEn).results.weightLoss;
+    respond(() => view({ weight_loss: {
+      planned_weight_kg: "6125", scrap_weight_kg: "100", waste_weight_kg: "350",
+      good_weight_kg: "5000", total_loss_kg: "450", remaining_weight_kg: "675", exceeds_planned_weight: false,
+      waste_pct: "5.71", total_loss_pct: "7.35", missing_items: [], waste_unconverted_count: 1,
+      items: [{ id: "i1", line_no: 1, planned_quantity: "300", unit: "roll", unit_weight_kg: "10", planned_weight_kg: "3000", scrap_weight_kg: "100" }],
+    } }));
+    ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />, locale);
+    const panel = within(await screen.findByRole("region", { name: labels.title }));
+    expect(panel.getByRole("img", { name: labels.bar.replace("{planned}", "6125 kg").replace("{used}", "5450 kg").replace("{excess}", "0 kg") })).toBeTruthy();
+    expect(panel.getByText(labels.planMarker.replace("{kg}", "6125 kg"))).toBeTruthy();
+    const legend = within(panel.getByRole("list", { name: labels.legend }));
+    expect(legend.getByText(labels.remaining)).toBeTruthy();
+    expect(legend.queryByText(labels.excess)).toBeNull();
+    expect(panel.getByText(labels.totalLossPct).closest("dt")?.nextElementSibling?.textContent).toBe("7.35%");
+    expect(within(panel.getByRole("table", { name: labels.items })).getByText("10 kg")).toBeTruthy();
+    expect(panel.getByText(labels.unconvertedWaste.replace("{count}", "1"))).toBeTruthy();
+  });
+
+  it.each(["ar", "en"] as const)("shows an over-plan card and marker without an exceeded notice in %s", async locale => {
+    const labels = (locale === "ar" ? productionAr : productionEn).results.weightLoss;
+    respond(() => view({ weight_loss: {
+      planned_weight_kg: "100", scrap_weight_kg: "1", waste_weight_kg: "4",
+      good_weight_kg: "105", total_loss_kg: "5", remaining_weight_kg: "0", exceeds_planned_weight: true,
+      excess_weight_kg: "10", excess_pct: "10.00", waste_pct: "4.00", total_loss_pct: "5.00",
+      missing_items: [], waste_unconverted_count: 0, items: [],
+    } }));
+    ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />, locale);
+    const panel = within(await screen.findByRole("region", { name: labels.title }));
+    expect(panel.getByText(labels.planMarker.replace("{kg}", "100 kg"))).toBeTruthy();
+    expect(panel.getByRole("img", { name: labels.bar.replace("{planned}", "100 kg").replace("{used}", "110 kg").replace("{excess}", "10 kg") })).toBeTruthy();
+    const legend = within(panel.getByRole("list", { name: labels.legend }));
+    expect(legend.getByText(labels.excess)).toBeTruthy();
+    expect(legend.getByText(labels.excessHint)).toBeTruthy();
+    expect(legend.getByText("10.00%")).toBeTruthy();
+    expect(legend.queryByText(labels.remaining)).toBeNull();
+    expect(panel.queryByRole("status")).toBeNull();
+  });
+
+  it("explains which item is missing its roll weight", async () => {
+    respond(() => view({ weight_loss: {
+      planned_weight_kg: null, scrap_weight_kg: null, waste_weight_kg: "0",
+      good_weight_kg: null, total_loss_kg: null, remaining_weight_kg: null, exceeds_planned_weight: false,
+      waste_pct: null, total_loss_pct: null, missing_items: [{ id: "i2", line_no: 2 }], waste_unconverted_count: 0, items: [],
+    } }));
+    ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />);
+    expect(await screen.findByText("Item 2 has no roll weight.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Loss and waste" })).queryByRole("img")).toBeNull();
+  });
+
   it("shows the summary cards and the entries with Arabic labels", async () => {
     respond(() => view());
     ui(<OrderResultSection order={{ id: "po1", status: "completed" }} />, "ar");
@@ -86,7 +163,11 @@ describe("completed order", () => {
     const table = screen.getByRole("table", { name: "قيود النتيجة" });
     expect(within(table).getByText("التصنيف")).toBeTruthy();
     expect(within(table).getByText("Sara")).toBeTruthy();
-    expect(within(table).getByRole("button", { name: "تعديل" })).toBeTruthy();
+    const menu = within(table).getByRole("button", { name: "إجراءات البند 1" });
+    fireEvent.click(menu);
+    expect(screen.getByRole("menuitem", { name: "تعديل" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "تعديل" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("requires the sample loss choice and sends it", async () => {
@@ -144,7 +225,8 @@ describe("closed order", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.getByText("Returned roll")).toBeTruthy();
     expect(screen.getByText("Effective quantity after corrections: 290 kg")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for item 1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Correct" }));
     const dialog = screen.getByRole("dialog");
     changeControl(within(dialog).getByLabelText("Change (kg)"), { target: { value: "-300" } });
     expect(within(dialog).getByRole("status").textContent).toContain("negative");
@@ -191,6 +273,22 @@ describe("close confirmation", () => {
 });
 
 describe("results screen", () => {
+  it.each(["ar", "en"] as const)("places weight percentages after the existing loss percentage in %s", async locale => {
+    const labels = (locale === "ar" ? productionAr : productionEn).results;
+    respond(() => [
+      { id: "po1", number: "PO-1", status: "completed", product_type: "film", totals: [{ unit: "kg", ...summary() }], waste_pct: "5.71", total_loss_pct: "7.35" },
+      { id: "po2", number: "PO-2", status: "closed", product_type: "film", totals: [{ unit: "kg", ...summary() }], waste_pct: null, total_loss_pct: null },
+    ]);
+    ui(<ResultsList />, locale);
+    const table = within(await screen.findByRole("table", { name: labels.list.title }));
+    const headings = table.getAllByRole("columnheader").map(header => header.textContent);
+    expect(headings.slice(headings.indexOf(labels.list.columns.lossPct), headings.indexOf(labels.list.columns.lossPct) + 3))
+      .toEqual([labels.list.columns.lossPct, labels.list.columns.wastePct, labels.list.columns.totalLossPct]);
+    expect(table.getByText("5.71%")).toBeTruthy();
+    expect(table.getByText("7.35%")).toBeTruthy();
+    expect(table.getAllByTitle(labels.weightLoss.unavailable)).toHaveLength(2);
+  });
+
   it("lists completed and closed orders with their totals, in Arabic, linking to each order's result", async () => {
     respond(() => [
       { id: "po1", number: "PO-1", status: "completed", product_type: "film", entry_count: 2, correction_count: 0, ready_to_close: true, totals: [{ unit: "kg", ...summary() }] },
