@@ -10,7 +10,7 @@
 
 | المعرّف | البند | الدليل | الشدة | عائق AI | الخطوة أو الشرط التالي |
 |---|---|---|---|---|---|
-| R-ARCH-01 | مخالفات حدود الوحدات: استيرادات نماذج عابرة للوحدات | `dashboard/api/routes_dashboard.py:5-17` (نماذج 5 وحدات)؛ `production/application/execution_service.py:9,16` (نماذج workforce وfoundation). **السبب فجوة تغطية:** `tests/test_module_boundaries.py` (b01–b12) يغطي علاقات محددة فقط (foundation⇄platform، الوحدات التشغيلية⇄platform، masterdata وnotifications عبر core). لا يحوي قاعدة عامة، ولا قاعدة لـ `app/ai` | متوسطة | **لا أثر على AI** إذا قرأ AI عبر `core/interfaces` لا عبر `routes_dashboard` | المطلوب: اختبار حدود خاص بـ `app/ai` ضمن AI-001. إصلاح dashboard وexecution_service مهمة منفصلة |
+| R-ARCH-01 | مخالفات حدود الوحدات: استيرادات نماذج عابرة للوحدات | `dashboard/api/routes_dashboard.py:5-17` (نماذج 5 وحدات)؛ `production/application/execution_service.py:9,16` (نماذج workforce وfoundation). **السبب فجوة تغطية:** `tests/test_module_boundaries.py` (b01–b12) يغطي علاقات محددة فقط (foundation⇄platform، الوحدات التشغيلية⇄platform، masterdata وnotifications عبر core). لا يحوي قاعدة عامة، ولا قاعدة لـ `app/ai` | متوسطة | **لا أثر على AI** إذا قرأ AI عبر `core/interfaces` لا عبر `routes_dashboard` | المطلوب: اختبار حدود خاص بـ `app/ai` ضمن AI-001 (أول قدرة AI؛ انظر [docs/ai/TASKS](../ai/TASKS.md)). إصلاح dashboard وexecution_service مهمة منفصلة |
 | R-ARCH-02 | ADR-001..004 مُشار إليها ولم تُحفظ في git | لا ملف في أي فرع (`git log --all -- 'docs/adr/*'`)؛ أُعيد بناؤها في [ADR-001](../adr/ADR-001-tenant-context.md) … [ADR-004](../adr/ADR-004-module-boundaries.md) بحالة Reconstructed | منخفضة | ليس الآن | اعتماد النص المعاد بناؤه أو تعديله |
 | R-SEC-07 | مسح العزل الشامل مع الاختبار الحارس يغطي 8 وحدات فقط؛ commercial وproduction وquality وadmin تعتمد اختبارات أقدم بلا حارس | `tests/security/test_cross_tenant_sweep.py:19` (`SWEPT`)؛ شرط N-3 في `foundation-hardening/BATCH1_5_INDEPENDENT_ACCEPTANCE.md` | متوسطة | **فعلي للحالة المرشحة:** يجب إثبات عزل مسارات production التي ستقرأها AI قبل التجربة | توسيع المسح أو إضافة اختبار عزل مخصص لعقد AI |
 | R-SEC-05 | لا Content-Security-Policy على صفحات الواجهة (جزء F-05) | `frontend/next.config.mjs:28-34` | منخفضة | ليس الآن. يصبح مهمًا إن عرضت الواجهة نصًا مولدًا من نموذج كـ HTML أو Markdown | CSP بوضع Report-Only أولًا |
@@ -63,7 +63,7 @@
 
 **المجموع:** 8 مغلقة + 2 مغلقة جزئيًا + 5 مفتوحة + 7 مقبولة (F-15…F-19، F-21، F-22) = **22**.
 
-**الحكم المحدَّث:** بوابة P0 في التقييم (F-01…F-09) مغلقة بالأدلة، وF-07 جزئيًا. لم يُشغَّل اختبار اختراق خارجي.
+**الحكم المحدَّث:** بوابة P0 في التقييم (F-01…F-09): **7 مغلقة + 2 مغلقة جزئيًا (F-05، F-07)**. لذلك **اعتماد مستأجر ثانٍ مستقل غير مثبت بعد.** لم يُشغَّل اختبار اختراق خارجي.
 
 ## 3. تقييم 2026-10-08 (AUD-01…AUD-20)
 

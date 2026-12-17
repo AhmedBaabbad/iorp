@@ -4,6 +4,8 @@
 
 Last updated: 2026-12-18 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 
+Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
+
 ---
 
 ## Current state
@@ -11,7 +13,7 @@ Last updated: 2026-12-18 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 | Item | State | Evidence |
 |------|-------|----------|
 | Production | Live since 2026-11-15. Releases go staging first, then production, as GHCR images, with a database backup before every migration | `docs/operations/`, `deploy/`, `.github/workflows/ci.yml` |
-| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are merged; their deployment is not recorded here, so the owner confirms it | Owner-reported. The repository does not record deployments |
+| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are Merged; their deployment is not recorded here, so the owner confirms it | Owner-reported. The repository does not record deployments |
 | CI gates | Tests, route authorization, tenant isolation, MFA and sessions, backup safety, PostgreSQL migrations, dependency and secret scans, image build | `.github/workflows/ci.yml` |
 | Architecture baseline | [docs/architecture/ARCHITECTURE_BASELINE.md](../architecture/ARCHITECTURE_BASELINE.md) | — |
 | Risks and technical debt | [docs/architecture/RISK_REGISTER.md](../architecture/RISK_REGISTER.md) | — |
@@ -20,18 +22,20 @@ Last updated: 2026-12-18 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 
 | Track | Branch / task | State |
 |-------|---------------|-------|
-| AI readiness | ARCH-AI-002, branch `arch-ai/002-baseline-refresh` | Documentation. Awaiting the owner's review |
+| AI readiness | ARCH-AI-002, branch `arch-ai/002-baseline-refresh`, PR #54 (documentation only) | **Implemented.** Codex review: changes requested, corrections pushed. Not yet Reviewed, Approved or Merged |
 
 ## Next (awaiting decision)
 
-1. AI data and provider policy (PDPL). This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
-2. ARCH-AI-003 (proposed): AI core contract design and the boundary and isolation tests for `app/ai`.
+1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
+2. ARCH-AI-003 (proposed): AI core contract design (AI-PREP-03). The `app/ai` boundary and isolation tests ship with AI-001, the first AI capability. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
 3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
 4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 
 ## History
 
 ### After v0.1 (2026-10 → 2026-12)
+
+Every row is **Merged** into `main`. Deployment is tracked under Current state.
 
 | Period | Delivered | Evidence |
 |--------|-----------|----------|

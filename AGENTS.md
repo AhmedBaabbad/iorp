@@ -9,6 +9,15 @@ The team: Ahmed (decides and merges), ChatGPT (reviews direction), Claude Code (
 - Stop and report when the task needs a wider scope; do not widen it yourself.
 - Report in Arabic: first what was done and the results (verified / assumption / recommendation kept apart), then the next steps.
 
+## Work states
+Every task moves through **Implemented → Reviewed → Approved → Merged**. No state implies the next one.
+- **Implemented:** the executing agent finished the work and pushed it to its branch.
+- **Reviewed:** the named reviewers finished their reviews and every requested change is resolved.
+- **Approved:** the owner approved it.
+- **Merged:** the owner merged it into `main`. Deployment is recorded separately in [sprint-status.md](docs/roadmap/sprint-status.md).
+
+Status documents use these words, not "done", until the task is Merged.
+
 ## Architecture (see [ARCHITECTURE_BASELINE](docs/architecture/ARCHITECTURE_BASELINE.md))
 - A module never imports another module's models or services. Cross-module reads go through `backend/app/core/interfaces/*` (Protocol + `register_*` in `main.py`), with a boundary test.
 - The organization always comes from `TenantContext` on the server, never from the request. Every new tenant route gets an authorization test and an isolation test with two organizations.
