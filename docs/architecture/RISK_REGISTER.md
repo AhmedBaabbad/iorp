@@ -10,7 +10,7 @@
 
 | المعرّف | البند | الدليل | الشدة | عائق AI | الخطوة أو الشرط التالي |
 |---|---|---|---|---|---|
-| R-ARCH-01 | استيرادات نماذج عابرة للوحدات لا يلتقطها اختبار الحدود | `dashboard/api/routes_dashboard.py:5-17`؛ `production/application/execution_service.py:9,16`؛ `tests/test_module_boundaries.py` لا يحتوي قاعدة عامة | متوسطة | **فعلي جزئيًا:** يجب ألا تنسخ وحدة AI نمط dashboard. يكفي عقد core جديد واختبار حدود لـ `app/ai` | توصية: اختبار حدود يمنع `app.ai` من استيراد `*.infrastructure` لأي وحدة. إصلاح dashboard وexecution_service مهمة منفصلة |
+| R-ARCH-01 | مخالفات حدود الوحدات: استيرادات نماذج عابرة للوحدات | `dashboard/api/routes_dashboard.py:5-17` (نماذج 5 وحدات)؛ `production/application/execution_service.py:9,16` (نماذج workforce وfoundation). **السبب فجوة تغطية:** `tests/test_module_boundaries.py` (b01–b12) يغطي علاقات محددة فقط (foundation⇄platform، الوحدات التشغيلية⇄platform، masterdata وnotifications عبر core). لا يحوي قاعدة عامة، ولا قاعدة لـ `app/ai` | متوسطة | **لا أثر على AI** إذا قرأ AI عبر `core/interfaces` لا عبر `routes_dashboard` | المطلوب: اختبار حدود خاص بـ `app/ai` ضمن AI-001. إصلاح dashboard وexecution_service مهمة منفصلة |
 | R-ARCH-02 | ADR-001..004 مُشار إليها ولم تُحفظ في git | لا ملف في أي فرع (`git log --all -- 'docs/adr/*'`)؛ أُعيد بناؤها في [ADR-001](../adr/ADR-001-tenant-context.md) … [ADR-004](../adr/ADR-004-module-boundaries.md) بحالة Reconstructed | منخفضة | ليس الآن | اعتماد النص المعاد بناؤه أو تعديله |
 | R-SEC-07 | مسح العزل الشامل مع الاختبار الحارس يغطي 8 وحدات فقط؛ commercial وproduction وquality وadmin تعتمد اختبارات أقدم بلا حارس | `tests/security/test_cross_tenant_sweep.py:19` (`SWEPT`)؛ شرط N-3 في `foundation-hardening/BATCH1_5_INDEPENDENT_ACCEPTANCE.md` | متوسطة | **فعلي للحالة المرشحة:** يجب إثبات عزل مسارات production التي ستقرأها AI قبل التجربة | توسيع المسح أو إضافة اختبار عزل مخصص لعقد AI |
 | R-SEC-05 | لا Content-Security-Policy على صفحات الواجهة (جزء F-05) | `frontend/next.config.mjs:28-34` | منخفضة | ليس الآن. يصبح مهمًا إن عرضت الواجهة نصًا مولدًا من نموذج كـ HTML أو Markdown | CSP بوضع Report-Only أولًا |
@@ -30,6 +30,7 @@
 | R-DOC-02 | `docs/ai/` و`docs/architecture-assessment/` غير متتبعة في git، والثانية ملفات فارغة | `git status` | منخفضة | ليس الآن | قرار مطلوب: انظر وصف الـ PR |
 | R-DOC-03 | `IORP_PRODUCTION_DEPLOYMENT_PLAN.md` ما زال في الجذر | الجذر | منخفضة | ليس الآن | نقله إلى `docs/operations/` بقرار مستقل |
 | R-DATA-01 | لا سياسة مكتوبة لحماية البيانات الشخصية (PDPL) ولا لمشاركة البيانات مع مزود خارجي | لا وثيقة في `docs/` | عالية لـ AI | **فعلي** قبل إرسال أي بيانات إلى مزود خارجي | قرار المالك (انظر [AI_READINESS](../ai/AI_READINESS.md)) |
+| R-SEC-AUD | إعادة التحقق من بنود تقييم 2026-10-08 (AUD-xx) التي لم يُعَد التحقق منها، ومن بندي النسخة المؤرشفة لتقييم 2026-10-14 (F08: سبب إلزامي لانتقالات حالة المنظمة؛ F11: توكن المنصة في localStorage) | §3 أدناه؛ `docs/audits/2026-10-14-multitenant/README.md` | غير مقدّرة حتى التحقق | ليس الآن | **مسار الأمن والعمليات**، مستقل عن مسار AI. مهمة تحقق بأدلة، تُحدَّث نتيجتها في هذا السجل |
 
 ## 2. حالة نتائج MULTITENANT_SECURITY_ASSESSMENT (F-01…F-22)
 
@@ -60,8 +61,10 @@
 | F-21 حالة `provisioning` غير مستخدمة | مقبول، توثيق فقط | — |
 | F-22 تخزين محلي | مقبول الآن | R-OPS-22 |
 
+**المجموع:** 8 مغلقة + 2 مغلقة جزئيًا + 5 مفتوحة + 7 مقبولة (F-15…F-19، F-21، F-22) = **22**.
+
 **الحكم المحدَّث:** بوابة P0 في التقييم (F-01…F-09) مغلقة بالأدلة، وF-07 جزئيًا. لم يُشغَّل اختبار اختراق خارجي.
 
 ## 3. تقييم 2026-10-08 (AUD-01…AUD-20)
 
-[docs/audits/2026-10-08/ASSESSMENT.md](../audits/2026-10-08/ASSESSMENT.md). البنود المتداخلة: AUD-05 = F-08 (مغلق)، AUD-06 = F-09 (مغلق)، AUD-07 = F-06 (مغلق)، AUD-13 = F-17 (مقبول)، AUD-14 (أصبح لـ SMTP timeout: `core/email/service.py:30-32`؛ التسليم الموثوق غير متحقق). **باقي البنود لم يُعَد التحقق منها في هذه الجولة.** مقترح ضمن ARCH-AI-003.
+[docs/audits/2026-10-08/ASSESSMENT.md](../audits/2026-10-08/ASSESSMENT.md). البنود المتداخلة: AUD-05 = F-08 (مغلق)، AUD-06 = F-09 (مغلق)، AUD-07 = F-06 (مغلق)، AUD-13 = F-17 (مقبول)، AUD-14 (أصبح لـ SMTP timeout: `core/email/service.py:30-32`؛ التسليم الموثوق غير متحقق). **باقي البنود لم يُعَد التحقق منها في هذه الجولة.** مسجلة بندًا في مسار الأمن والعمليات: R-SEC-AUD.

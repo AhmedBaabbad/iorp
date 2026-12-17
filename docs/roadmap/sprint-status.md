@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-17 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
+Last updated: 2026-12-18 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 
 ---
 
@@ -27,6 +27,7 @@ Last updated: 2026-12-17 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 1. AI data and provider policy (PDPL). This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
 2. ARCH-AI-003 (proposed): AI core contract design and the boundary and isolation tests for `app/ai`.
 3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
+4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 
 ## History
 

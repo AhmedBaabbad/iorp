@@ -10,7 +10,7 @@
 
 ## 1. حدود الوحدات وعقود التكامل
 - **متحقق:** الوصول بين الوحدات عبر `app/core/interfaces/*` (Protocol مع `register_*` في `main.py`). `app/ai/` فارغ (`providers/` و`services/`).
-- **متحقق:** اختبار الحدود لا يمنع عمومًا استيراد النماذج بين الوحدات، و`dashboard` يستورد نماذج 5 وحدات (R-ARCH-01).
+- **متحقق:** اختبار الحدود (b01–b12) يغطي علاقات محددة فقط، و`dashboard` يستورد نماذج 5 وحدات (R-ARCH-01). لا أثر على AI إذا قرأ عبر `core/interfaces` لا عبر `routes_dashboard`.
 - **توصية:** `app/ai` لا تستورد `*.infrastructure` ولا `*.application` لأي وحدة. تقرأ فقط عبر عقد core جديد تسجله الوحدة المالكة، مثل `core/interfaces/production_insights.py`. يضاف اختبار حدود لـ `app/ai` في PR التنفيذ نفسه.
 - **توصية:** المزود الخارجي خلف محوّل في `app/ai/providers/`، فلا يرى القاعدة ولا الأسرار.
 
