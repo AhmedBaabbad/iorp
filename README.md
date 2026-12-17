@@ -4,39 +4,28 @@ v0.1 monorepo. FastAPI backend + Next.js 15 frontend. Modular monolith, layered 
 
 ## Status
 
-**Sprint 7 — Complete** (2026-07-07)
+**In production since 2026-11-15.** Development continues through one pull request per task, with CI gates, staging first, then production.
 
-Sprint 7 delivered the CAPA frontend UI baseline: Corrective Actions, Action Follow-ups, and Closure/Verification. The flow is nested, navigable, and validated through REV7-001 to REV7-006.
+**Single source of truth for status and roadmap:** [docs/roadmap/sprint-status.md](docs/roadmap/sprint-status.md). This README does not restate the status.
 
-| UI Area | Features | Status |
-|---------|---------|--------|
-| Commercial | Customers, Samples, Sample Evaluations, Quotes, Commercial Orders | Complete |
-| Production | Work Centers, Shifts, Production Orders, Order Items, Shift Reports, Outputs, Downtime Events, Waste Records | Complete |
-| Quality/NCR | Quality Checks, Defects, Rejections, NCR Reports, NCR Items | Complete |
-| CAPA | Corrective Actions, Action Follow-ups, Closure and Verification | Complete |
-
-**Sprint 6 — Complete** (2026-07-07) — Quality/NCR frontend UI: Quality Checks, Quality Defects, Quality Rejections, NCR Reports, and NCR Items. Validated through REV6-001 to REV6-005.
-
-**Sprint 5 — Complete** (2026-07-06) — Frontend UI expansion: 12 feature modules covering Commercial and Production domains. Validated through REV5-001 to REV5-005.
-
-**Sprint 4 — Complete** (2026-07-03) — Quality/NCR backend baseline: 5 entities, auto-generated codes, quantity constraints, NCR closed-report item guard. 127+ tests pass.
-
-**Sprint 3 — Complete** (2026-07-02) — Production module: 8 entities (work centers through waste records).
-
-**Sprint 2 — Complete** (2026-06-10) — Commercial Slice 2: samples, evaluations, quotes, confirmed orders.
-
-**Sprint 1 — Complete** (2026-06-08) — Foundation: JWT auth, customers, interactions, follow-ups.
-
-Next: dashboard and cross-module summary work, or the next approved frontend roadmap step.
+| Source of truth | File |
+|-----------------|------|
+| Status, deployments, next steps | [docs/roadmap/sprint-status.md](docs/roadmap/sprint-status.md) |
+| Current architecture | [docs/architecture/ARCHITECTURE_BASELINE.md](docs/architecture/ARCHITECTURE_BASELINE.md) |
+| Risks and technical debt | [docs/architecture/RISK_REGISTER.md](docs/architecture/RISK_REGISTER.md) |
+| Architecture decisions | [docs/adr/](docs/adr/) |
+| AI readiness | [docs/ai/AI_READINESS.md](docs/ai/AI_READINESS.md) |
+| Rules for every agent and contributor | [AGENTS.md](AGENTS.md) |
 
 ## Stack
 
 | Layer    | Technology |
 |----------|-----------|
-| Backend  | Python 3.11, FastAPI, SQLAlchemy 2.0, Pydantic v2 |
+| Backend  | Python ≥ 3.11, FastAPI, SQLAlchemy 2.0, Pydantic v2 |
 | Database | PostgreSQL 16, Alembic migrations |
 | Frontend | Next.js 15, React 19, TypeScript |
-| Auth     | JWT HS256, bcrypt |
+| Auth     | JWT HS256, bcrypt; TOTP MFA and step-up for platform accounts |
+| Delivery | GitHub Actions CI, GHCR images, Docker Compose behind Traefik |
 
 ## Quick start
 
@@ -71,21 +60,15 @@ cd backend
 # All tests
 pytest
 
-# Sprint 4 Quality/NCR baseline (8 focused tests)
-pytest tests/quality/test_sprint4_baseline.py -v
-
-# All Quality/NCR tests (54 tests)
-pytest tests/quality/ -v
-
-# Full suite
-pytest tests/ -v
+# Security gates run in CI (see .github/workflows/ci.yml)
+pytest tests/test_module_boundaries.py tests/test_all_route_authorization.py
+pytest tests/test_tenant_isolation.py tests/security
 ```
 
 Frontend (from repo root):
 
 ```bash
-cd frontend && npm run dev
-# → http://localhost:3000
+cd frontend && npx tsc --noEmit -p . && npm run lint && npm test
 ```
 
 ## Re-seeding from scratch
@@ -116,10 +99,19 @@ The seed covers:
 iorp/
   backend/
     app/
-      foundation/     # auth, organizations, users, roles, permissions
-      commercial/     # customers, interactions, follow-ups, samples, quotes, orders
-      production/     # work centers, shifts, orders, outputs, downtime, waste
-      quality/        # quality checks, defects, rejections + NCR reports, items  ← Sprint 4
+      core/           # shared kernel: tenancy, security, interfaces/ (cross-module contracts), reporting
+      foundation/     # organizations, users, roles, permissions, approvals, delegations
+      platform/       # platform accounts, MFA, organization lifecycle (separate identity)
+      commercial/     # customers, samples, quotes, sales orders, complaints
+      production/     # planning, orders, execution, results, downtime, waste, dashboard
+      quality/        # checks, rejections, NCR, CAPA, certificates
+      procurement/    # suppliers, materials, purchase orders, receipts
+      shipping/       # shipments, trips, returns, transport directory
+      masterdata/     # products and their properties, reference lists
+      workforce/      # employees and drivers
+      notifications/  # in-app notifications and announcements
+      dashboard/      # cross-module home dashboard
+      ai/             # placeholder, empty (see docs/ai/AI_READINESS.md)
     tests/
     alembic/
   frontend/
@@ -142,6 +134,15 @@ iorp/
 | [docs/frontend/patterns.md](docs/frontend/patterns.md) | Sprint 5–7 frontend patterns — feature structure, UX states, Quality/NCR and CAPA references |
 | [docs/frontend/next-steps.md](docs/frontend/next-steps.md) | Post-Sprint 7 frontend notes and next recommended direction |
 
+### Architecture, security and operations
+
+| Document | Content |
+|----------|---------|
+| [docs/architecture/](docs/architecture/) | Baseline, risk register, record history, i18n, UI patterns |
+| [docs/architecture/foundation-hardening/](docs/architecture/foundation-hardening/) | 2026-10-14 reference assessment (historical) |
+| [docs/audits/](docs/audits/) | Dated audits, archived as evidence |
+| [docs/operations/](docs/operations/) | Backups, GHCR images, privileged platform security, server inventory |
+
 ### Roadmap
 
 | Document | Content |
@@ -151,7 +152,7 @@ iorp/
 | [docs/roadmap/sprint-3.md](docs/roadmap/sprint-3.md) | Sprint 3 scope and status |
 | [docs/roadmap/sprint-4.md](docs/roadmap/sprint-4.md) | Sprint 4 scope and status — Quality/NCR backend |
 | [docs/roadmap/sprint-5.md](docs/roadmap/sprint-5.md) | Sprint 5 scope and status — Frontend UI expansion |
-| [docs/roadmap/sprint-status.md](docs/roadmap/sprint-status.md) | Cumulative sprint status — Sprint 1 through Sprint 7 |
+| [docs/roadmap/sprint-status.md](docs/roadmap/sprint-status.md) | **Single source of truth** for status and roadmap |
 
 ### Backend
 
@@ -170,7 +171,10 @@ iorp/
 | [docs/erd/sprint-2.md](docs/erd/sprint-2.md) | Sprint 2 tables |
 | [docs/erd/sprint-3.md](docs/erd/sprint-3.md) | Sprint 3 tables |
 | [docs/erd/sprint-4.md](docs/erd/sprint-4.md) | Sprint 4 tables — Quality/NCR |
-# First-run initialization
+
+Module, API and ERD documents above date from v0.1 and lag the code (R-DOC-01 in the risk register).
+
+## First-run initialization
 
 Set a strong one-time `IORP_BOOTSTRAP_TOKEN`, migrate an empty database, then open
 `/setup`. The bootstrap request atomically creates the Platform Root, first

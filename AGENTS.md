@@ -1,0 +1,31 @@
+# AGENTS.md — rules for every agent and contributor
+
+The team: Ahmed (decides and merges), ChatGPT (reviews direction), Claude Code (implements), Codex (independent PR review). Each task names its executing agent.
+
+## Workflow
+- **One branch per task**, created from `main` and named after the task (e.g. `arch-ai/002-baseline-refresh`).
+- **One executing agent per branch.** Others review; they do not push to it.
+- **No commit, push, PR or merge before the owner approves** the presented results. Only the owner merges.
+- Stop and report when the task needs a wider scope; do not widen it yourself.
+- Report in Arabic: first what was done and the results (verified / assumption / recommendation kept apart), then the next steps.
+
+## Architecture (see [ARCHITECTURE_BASELINE](docs/architecture/ARCHITECTURE_BASELINE.md))
+- A module never imports another module's models or services. Cross-module reads go through `backend/app/core/interfaces/*` (Protocol + `register_*` in `main.py`), with a boundary test.
+- The organization always comes from `TenantContext` on the server, never from the request. Every new tenant route gets an authorization test and an isolation test with two organizations.
+- User-facing text is bilingual AR/EN through the locale files.
+- Substantial decisions get an ADR in `docs/adr/`.
+
+## Documentation
+- **Do not add report files to the repository root.** A task report goes in the PR description. Lasting evidence goes under `docs/` (dated folders in `docs/audits/` or `docs/verification/`).
+- Update the existing living document before creating a new one. Archive by moving, with a pointer. Never delete evidence.
+- Never commit secrets, real customer data or server details. The repository is public.
+
+## Sources of truth
+| Topic | File |
+|-------|------|
+| Status, deployments, roadmap | [docs/roadmap/sprint-status.md](docs/roadmap/sprint-status.md) |
+| Current architecture | [docs/architecture/ARCHITECTURE_BASELINE.md](docs/architecture/ARCHITECTURE_BASELINE.md) |
+| Risks and technical debt | [docs/architecture/RISK_REGISTER.md](docs/architecture/RISK_REGISTER.md) |
+| Decisions | [docs/adr/](docs/adr/) |
+| AI work | [docs/ai/README.md](docs/ai/README.md), [AI_READINESS](docs/ai/AI_READINESS.md) |
+| Operations | [docs/operations/](docs/operations/) |

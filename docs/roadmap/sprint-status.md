@@ -1,49 +1,81 @@
-# Sprint Status — IORP v0.1
+# Status & Roadmap — IORP
 
-Cumulative sprint status. Updated after each sprint completes.
+**The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
+
+Last updated: 2026-12-17 (ARCH-AI-002) · `main` at `63ffed3` (PR #53).
 
 ---
+
+## Current state
+
+| Item | State | Evidence |
+|------|-------|----------|
+| Production | Live since 2026-11-15. Releases go staging first, then production, as GHCR images, with a database backup before every migration | `docs/operations/`, `deploy/`, `.github/workflows/ci.yml` |
+| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are merged; their deployment is not recorded here, so the owner confirms it | Owner-reported. The repository does not record deployments |
+| CI gates | Tests, route authorization, tenant isolation, MFA and sessions, backup safety, PostgreSQL migrations, dependency and secret scans, image build | `.github/workflows/ci.yml` |
+| Architecture baseline | [docs/architecture/ARCHITECTURE_BASELINE.md](../architecture/ARCHITECTURE_BASELINE.md) | — |
+| Risks and technical debt | [docs/architecture/RISK_REGISTER.md](../architecture/RISK_REGISTER.md) | — |
+
+## In progress
+
+| Track | Branch / task | State |
+|-------|---------------|-------|
+| AI readiness | ARCH-AI-002, branch `arch-ai/002-baseline-refresh` | Documentation. Awaiting the owner's review |
+
+## Next (awaiting decision)
+
+1. AI data and provider policy (PDPL). This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
+2. ARCH-AI-003 (proposed): AI core contract design and the boundary and isolation tests for `app/ai`.
+3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
+
+## History
+
+### After v0.1 (2026-10 → 2026-12)
+
+| Period | Delivered | Evidence |
+|--------|-----------|----------|
+| 2026-10-14 → 10-15 | Foundation hardening Batches 1–4: committed baseline, platform sessions and atomic audit, platform MFA and step-up, security headers, CI | `e697270`, `38bbec7`, `176af21`, `23095a4`, `c60a451` |
+| 2026-10-16 → 11-07 | GHCR publishing, encrypted offsite backups, daily restore verification, dependency patches | #1–#5 |
+| 2026-11-09 → 11-15 | UI dialogs and mobile layout, HR drivers, forms, customers, users UX and offboarding, production backups | #6–#17 |
+| 2026-11-18 → 11-26 | Specification ranges, i18n shared enums, decimals, directory integrity, pickers, reschedule, pagination | #18–#32 |
+| 2026-11-27 → 12-03 | Unified record history, demand rework, bilingual user names, samples restructure | #33–#39 |
+| 2026-12-04 → 12-17 | Shipping restructure (destinations, batches, trips, unified UI), translation leaks, complaint closure, sales order VAT, platform dialog, production waste and total loss % by net weight | #40–#53 |
+
+### v0.1 sprints (2026-06 → 2026-07)
 
 | Sprint | Focus | Status | Completed |
 |--------|-------|--------|-----------|
 | Sprint 1 | Foundation + Commercial baseline | Done | 2026-06-08 |
-| Sprint 1 Review | Foundation stabilization | Done | 2026-06-08 |
 | Sprint 2 | Commercial flow expansion | Done | 2026-06-10 |
-| Sprint 2 Review | Commercial stabilization | Done | 2026-06-10 |
 | Sprint 3 | Production baseline | Done | 2026-07-02 |
-| Sprint 3 Review | Production stabilization | Done | 2026-07-02 |
 | Sprint 4 | Quality & NCR backend baseline | Done | 2026-07-03 |
-| Sprint 4 Review | Quality/NCR backend stabilization | Done | 2026-07-03 |
 | Sprint 5 | Commercial + Production UI | Done | 2026-07-06 |
-| Sprint 5 Review | Frontend stabilization | Done | 2026-07-06 |
 | Sprint 6 | Quality + NCR UI | Done | 2026-07-07 |
-| Sprint 6 Review | Quality/NCR UI stabilization | Done | 2026-07-07 |
 | Sprint 7 | CAPA UI Expansion | Done | 2026-07-07 |
-| Sprint 7 Review | CAPA UI stabilization | Done | 2026-07-07 |
 
----
+Each sprint had a review sprint, completed on the same date. More detail in `sprint-1.md` … `sprint-5.md`.
 
-## Sprint 1 — Foundation + Commercial baseline
+#### Sprint 1 — Foundation + Commercial baseline
 
 Delivered: JWT auth, organizations, users, roles, permissions. Customers, interactions, follow-ups. 3 customers, 1 interaction, 1 follow-up in seed data.
 
-## Sprint 2 — Commercial flow expansion
+#### Sprint 2 — Commercial flow expansion
 
 Delivered: Samples, sample evaluations, quotes, confirmed orders. Full commercial pipeline from lead to confirmed order.
 
-## Sprint 3 — Production baseline
+#### Sprint 3 — Production baseline
 
 Delivered: Work centers, shifts, production orders, production order items, shift reports, production outputs, downtime events, waste records. 8 backend entities.
 
-## Sprint 4 — Quality & NCR backend baseline
+#### Sprint 4 — Quality & NCR backend baseline
 
 Delivered: QualityCheck (auto-generated inspection_code QI-YYYY-NNNN), QualityDefect (nested, no status), QualityRejection (disposition + disposition_status), NonConformanceReport (auto-generated report_number NCR-YYYY-NNNN), NonConformanceItem (line_no auto-assigned). 127+ tests pass. Closed-report item guard on backend. Quantity constraint (accepted + rejected = inspected) on backend.
 
-## Sprint 5 — Commercial + Production UI
+#### Sprint 5 — Commercial + Production UI
 
 Delivered: 12 frontend feature modules. Commercial UI (samples, evaluations, quotes, orders) and Production UI (work centers, shifts, orders, items, shift reports, outputs, downtime events, waste records). All pages thin (5–10 lines). Feature-oriented structure per ADR-002. Patterns documented in `docs/frontend/patterns.md`. Validated through REV5-001 to REV5-005.
 
-## Sprint 6 — Quality + NCR UI
+#### Sprint 6 — Quality + NCR UI
 
 Delivered: 5 frontend feature modules. Quality UI (quality-checks, quality-defects, quality-rejections) and NCR UI (ncr-reports, ncr-items).
 
@@ -57,7 +89,7 @@ Delivered: 5 frontend feature modules. Quality UI (quality-checks, quality-defec
 
 Validated through REV6-001 to REV6-005. All 14 critical behaviors (B1–B14) confirmed. Quality/NCR design decisions documented in `docs/frontend/patterns.md` Section F (FE6-D1 to FE6-D15).
 
-## Sprint 7 — CAPA UI Expansion
+#### Sprint 7 — CAPA UI Expansion
 
 Delivered: 3 frontend feature areas. CAPA UI now covers corrective actions, action follow-ups, and closure verification.
 
