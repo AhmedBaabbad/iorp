@@ -15,7 +15,7 @@ export type Product = Required<Omit<ProductInput, "key">> & { id: string; code: 
 
 // A product type other modules stored as free text before the product list, where it is used and how often.
 export type LegacyValue = { value: string; uses: Record<string, number>; total: number; suggested_key: string };
-export type BusinessSettings = { vat_rate: string; default_currency: "SAR" | "USD"; currencies: string[] };
+export type BusinessSettings = { vat_rate: string; default_core_weight_kg?: string | null; default_currency: "SAR" | "USD"; currencies: string[] };
 
 // Reference lists (MD-002): sectors, opportunity sources, countries and cities; a city belongs to a country.
 export type ListName = "sector" | "opportunity_source" | "country" | "city" | "downtime_reason" | "waste_reason" | "workforce_skill" | "test_method" | "supplier_category" | "material_category" | "defect_category" | "rejection_reason" | "complaint_category" | "interaction_type" | "vehicle_type";

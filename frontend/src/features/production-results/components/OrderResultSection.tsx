@@ -1,21 +1,22 @@
 "use client";
-import {RecordHistoryButton} from "@/components/RecordHistoryButton";
+import { EntriesTable } from "./EntriesTable";
 import { Dialog } from "@/components/ui/Dialog";
 
 import {useUnitLabel} from "@/components/UnitLabel";
-import { UnitLabel } from "@/components/UnitLabel";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { usePermission } from "@/features/auth/permission-hooks";
 import s from "@/features/production-demands/demands.module.css";
 import { useFormatter } from "@/hooks/useFormatter";
 import { correctResultEntry, createResultEntry, deleteResultEntry, getOrderResult, updateResultEntry } from "../api";
 import { RESULT_PENDING_STATUSES } from "../result-rules";
-import type { OrderResult, ResultEntry, ResultOriginal, ResultSummary } from "../types";
+import type { OrderResult, ResultOriginal, ResultSummary } from "../types";
 import { CorrectionDialog } from "./CorrectionDialog";
 import { ResultEntryDialog } from "./ResultEntryDialog";
 import { resultErrorMessage } from "./result-errors";
 import { P } from "@/lib/production-permissions";
+import { WeightLossPanel } from "./WeightLossPanel";
+import css from "./order-result.module.css";
 
 type Dialog = { kind: "add" } | { kind: "edit" | "delete" | "correct"; entry: ResultOriginal } | null;
 const pct = (value: string | null) => (value === null ? "—" : `${value}%`);
@@ -60,22 +61,23 @@ export function OrderResultSection({ order, revision = 0, onChanged }: {
   if (!canRead || order.status === "cancelled") return null;
   if (!available) {
     return RESULT_PENDING_STATUSES.includes(order.status)
-      ? <section className={s.panel} aria-label={t("title")}><h2 style={{ marginTop: 0 }}>{t("title")}</h2><p className={s.muted} style={{ margin: 0 }}>{t("pendingHint")}</p></section>
+      ? <section className={s.panel} aria-label={t("title")}><h2 className={css.pendingTitle}>{t("title")}</h2><p className={`${s.muted} ${css.flush}`}>{t("pendingHint")}</p></section>
       : null;
   }
 
   return <section id="result" className={s.panel} aria-label={t("title")}>
-    <div className={s.actions} style={{ justifyContent: "space-between" }}>
-      <h2 style={{ margin: 0 }}>{t("title")}</h2>
-      {view?.actions.includes("create") && <button type="button" className={`${s.button} ${s.primary}`} disabled={busy} onClick={() => setDialog({ kind: "add" })}>{t("actions.add")}</button>}
+    <div className={`${s.actions} ${css.heading}`}>
+      <h2 className={css.flush}>{t("title")}</h2>
     </div>
     <p className={s.muted}>{view?.locked ? t("lockedHint") : t("editableHint")}</p>
     {loadError && <p role="alert" className={s.error}>{loadError}</p>}
     {error && !dialog && <p role="alert" className={s.error}>{error}</p>}
     {view && <>
       {view.totals.map(total => <SummaryCards key={total.unit} summary={total} unit={total.unit} showUnit={view.totals.length > 1} />)}
+      {view.weight_loss && <WeightLossPanel loss={view.weight_loss} orderId={order.id} editable={view.can_edit_core_weights} onSaved={next => { setView(next); onChanged?.(); }} />}
       {view.allocation_level === "none" && <p className={s.muted}>{t("noAllocationHint")}</p>}
-      <EntriesTable view={view} busy={busy} onAction={(kind, entry) => setDialog({ kind, entry })} />
+      <EntriesTable entries={view.entries} busy={busy} onAction={(kind, entry) => setDialog({ kind, entry })}
+        action={view.actions.includes("create") && <button type="button" className={`${s.button} ${s.primary}`} disabled={busy} onClick={() => setDialog({ kind: "add" })}>{t("actions.add")}</button>} />
     </>}
     {view && dialog?.kind === "add" && <ResultEntryDialog view={view} entry={null} busy={busy} error={error} onClose={close}
       onSave={body => run(() => createResultEntry(order.id, body))} />}
@@ -93,7 +95,6 @@ export function OrderResultSection({ order, revision = 0, onChanged }: {
 }
 
 export function SummaryCards({ summary, unit, showUnit }: { summary: ResultSummary; unit: string; showUnit?: boolean }) {
-  const unitText = useUnitLabel();
   const t = useTranslations("production.results");
   const fmt = useFormatter();
   const q = (value: string) => <bdi>{fmt.quantity(value, unit)}</bdi>;
@@ -102,11 +103,11 @@ export function SummaryCards({ summary, unit, showUnit }: { summary: ResultSumma
     ["samples", q(summary.samples_total)], ["scrap", q(summary.scrap_total)], ["rework", q(summary.rework_total)],
     ["fulfillment", pct(summary.fulfillment_pct)], ["lossPct", pct(summary.loss_pct)],
   ];
-  return <div style={{ marginBottom: 16 }}>
-    {showUnit && <h3 style={{ margin: "0 0 8px" }}>{t("summary.unitGroup", { unit })}</h3>}
-    <dl className={s.grid} style={{ margin: 0 }} aria-label={t("summary.label", { unit })}>
-      {cards.map(([key, value]) => <div key={key} className={s.panel} style={{ margin: 0, padding: 14 }}>
-        <dt className={s.muted}>{t(`summary.${key}`)}</dt><dd style={{ margin: "6px 0 0", fontSize: 20, fontWeight: 700 }}>{value}</dd>
+  return <div className={css.summary}>
+    {showUnit && <h3 className={css.summaryHeading}>{t("summary.unitGroup", { unit })}</h3>}
+    <dl className={`${s.grid} ${css.flush}`} aria-label={t("summary.label", { unit })}>
+      {cards.map(([key, value]) => <div key={key} className={`${s.panel} ${css.card}`}>
+        <dt className={s.muted}>{t(`summary.${key}`)}</dt><dd className={css.value}>{value}</dd>
       </div>)}
     </dl>
     <p className={s.muted}>
@@ -115,39 +116,4 @@ export function SummaryCards({ summary, unit, showUnit }: { summary: ResultSumma
       {summary.secondary_totals.map(sec => <span key={sec.unit}>{" · "}{t("summary.secondary")}: <bdi>{fmt.quantity(sec.quantity, sec.unit)}</bdi></span>)}
     </p>
   </div>;
-}
-
-function EntriesTable({ view, busy, onAction }: { view: OrderResult; busy: boolean; onAction: (kind: "edit" | "delete" | "correct", entry: ResultOriginal) => void }) {
-  const unitText = useUnitLabel();
-  const t = useTranslations("production.results");
-  const fmt = useFormatter();
-  if (!view.entries.length) return <p className={s.muted}>{t("empty")}</p>;
-  const row = (e: ResultEntry, correction: boolean) => <>
-    <td>{correction ? <span className={s.muted}>↳ </span> : null}{t(`dispositions.${e.disposition}`)}</td>
-    <td>{e.line_no ?? "—"}</td>
-    <td><bdi>{correction && Number(e.quantity) > 0 ? "+" : ""}{fmt.number(e.quantity)}</bdi></td>
-    <td><UnitLabel value={e.unit}/></td>
-    <td>{e.secondary_quantity !== null ? <bdi>{fmt.quantity(e.secondary_quantity, e.secondary_unit)}</bdi> : "—"}</td>
-    <td>{e.counts_as_loss ? t("yes") : t("no")}</td>
-    <td>{correction ? e.correction_reason : (e.reason_code ?? "—")}</td>
-    <td>{e.notes ?? "—"}</td>
-    <td><span className={`${s.badge} ${correction ? s.high : ""}`}>{t(`entryTypes.${e.entry_type}`)}</span></td>
-    <td>{e.created_by_name ?? "—"}</td>
-    <td>{fmt.dateTime(e.created_at)}</td>
-  </>;
-  return <div className={s.tableWrap}><table className={s.table} aria-label={t("entriesLabel")}>
-    <thead><tr>
-      {["disposition", "item", "quantity", "unit", "secondary", "countsAsLoss", "reason", "notes", "type", "by", "date"].map(c => <th key={c}>{t(`columns.${c}`)}</th>)}
-      <th>{t("columns.actions")}</th>
-    </tr></thead>
-    <tbody>{view.entries.map(e => <Fragment key={e.id}>
-      <tr>{row(e, false)}<td className={s.actions}><RecordHistoryButton entityType="production_result" entityId={e.id} namespace="production.recordHistory"/>
-        {e.actions.includes("edit") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("edit", e)}>{t("actions.edit")}</button>}
-        {e.actions.includes("delete") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("delete", e)}>{t("actions.delete")}</button>}
-        {e.actions.includes("correct") && <button type="button" className={s.button} disabled={busy} onClick={() => onAction("correct", e)}>{t("actions.correct")}</button>}
-      </td></tr>
-      {e.corrections.map(c => <tr key={c.id} className={s.muted}>{row(c, true)}<td /></tr>)}
-      {e.corrections.length > 0 && <tr><td /><td colSpan={11} className={s.muted}>{t("effective", { value: e.effective_quantity, unit: unitText(e.unit) })}</td></tr>}
-    </Fragment>)}</tbody>
-  </table></div>;
 }

@@ -122,6 +122,16 @@ def test_vat_rate_and_default_currency(md):
     s = md.client.patch(f"{ROOT}/settings", json=dict(vat_rate="5", default_currency="USD")).json()
     assert (s["vat_rate"], s["default_currency"]) == ("5.00", "USD")
     assert md.client.patch(f"{ROOT}/settings", json=dict(default_currency="EUR")).status_code == 422
+
+
+def test_default_core_weight_settings(md):
+    url = f"{ROOT}/settings"
+    assert md.client.get(url).json()["default_core_weight_kg"] is None
+    assert md.client.patch(url, json={"default_core_weight_kg": "-1"}).status_code == 422
+    response = md.client.patch(url, json={"default_core_weight_kg": "0.6001"})
+    assert response.json()["default_core_weight_kg"] == "0.6001"
+    assert md.client.patch(url, json={"vat_rate": "5"}).json()["default_core_weight_kg"] == "0.6001"
+    assert md.client.patch(url, json={"default_core_weight_kg": None}).json()["default_core_weight_kg"] is None
     r = md.client.post(f"{QUOTES}/customers/{md.customer.id}/quotes", json=dict(
         issue_date="2026-10-05T00:00:00Z", valid_until="2026-10-12T00:00:00Z", currency="SAR", tax_rate="15",
         items=[dict(line_no=1, product_type="strap", quantity="10", unit="roll", unit_price="5")]))

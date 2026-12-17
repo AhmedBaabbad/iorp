@@ -11,7 +11,7 @@ from app.core.tenancy import TenantContext
 from app.dependencies import get_current_tenant, get_db, require_permission
 from app.production.domain import permissions as P
 from app.production.api.order_views import permission_check
-from app.production.api.result_schemas import OrderResultRead, ResultCorrectionCreate, ResultEntryCreate, ResultEntryUpdate, ResultOverviewRow
+from app.production.api.result_schemas import CoreWeightsInput, OrderResultRead, ResultCorrectionCreate, ResultEntryCreate, ResultEntryUpdate, ResultOverviewRow
 from app.production.application.result_service import OrderResultService
 from app.production.domain.result_rules import ResultError
 
@@ -27,6 +27,17 @@ CORRECT = Depends(require_permission(P.RESULTS_CORRECT))
 
 def _error(exc):
     return HTTPException(status_code=exc.status, detail={"code": exc.code, **exc.detail})
+
+
+@router.put("/{production_order_id}/result/core-weights", response_model=OrderResultRead, dependencies=[UPDATE])
+def update_core_weights(production_order_id: UUID, payload: CoreWeightsInput, tenant: TenantContext = Depends(get_current_tenant),
+                        db: Session = Depends(get_db), can=Depends(permission_check)):
+    service = OrderResultService(db, tenant)
+    try:
+        service.set_core_weights(production_order_id, {item.item_id: item.core_weight_kg for item in payload.items})
+        return service.result(production_order_id, can)
+    except ResultError as exc:
+        raise _error(exc) from exc
 
 
 @router.get("/{production_order_id}/result", response_model=OrderResultRead, dependencies=[READ])

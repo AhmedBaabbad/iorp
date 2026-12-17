@@ -132,7 +132,7 @@ class SettingsService:
         row = self.db.get(MasterDataSettings, self.org)
         rate = row.vat_rate if row else rules.DEFAULT_VAT_RATE
         return dict(vat_rate=Decimal(rate).quantize(Decimal("0.01")), default_currency=row.default_currency if row else rules.DEFAULT_CURRENCY,
-                    currencies=list(rules.CURRENCIES))
+                    currencies=list(rules.CURRENCIES), default_core_weight_kg=row.default_core_weight_kg if row else None)
 
     def update(self, data) -> dict:
         rules.assert_settings(data.vat_rate, data.default_currency)
@@ -144,6 +144,8 @@ class SettingsService:
             row.vat_rate = data.vat_rate
         if data.default_currency is not None:
             row.default_currency = data.default_currency
+        if "default_core_weight_kg" in data.model_fields_set:
+            row.default_core_weight_kg = data.default_core_weight_kg
         row.updated_by_user_id = self.tenant.user_id
         self.db.commit()
         return self.read()

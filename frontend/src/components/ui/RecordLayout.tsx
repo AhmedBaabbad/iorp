@@ -37,12 +37,12 @@ export function ActionButton({ action, kind = "secondary" }: { action: RecordAct
 }
 
 /** A button that opens a short list of choices (e.g. print in Arabic or in English); closes on choice, outside click or Escape. */
-export function MenuButton({ label, items, disabled }: { label: string; items: RecordAction[]; disabled?: boolean }) {
+export function MenuButton({ label, items, disabled, iconOnly }: { label: string; items: RecordAction[]; disabled?: boolean; iconOnly?: boolean }) {
   const pathname = usePathname();
-  return <PathMenuButton key={pathname} label={label} items={items} disabled={disabled} />;
+  return <PathMenuButton key={pathname} label={label} items={items} disabled={disabled} iconOnly={iconOnly} />;
 }
 
-function PathMenuButton({ label, items, disabled }: { label: string; items: RecordAction[]; disabled?: boolean }) {
+function PathMenuButton({ label, items, disabled, iconOnly }: { label: string; items: RecordAction[]; disabled?: boolean; iconOnly?: boolean }) {
   const [opening, setOpening] = useState<"first" | "last" | null>(null);
   const open = opening !== null;
   const trigger = useRef<HTMLButtonElement>(null);
@@ -66,7 +66,7 @@ function PathMenuButton({ label, items, disabled }: { label: string; items: Reco
     return () => document.removeEventListener("pointerdown", outside);
   }, [opening, open]);
   return <div className={css.menu}>
-    <button ref={trigger} type="button" className={css.button} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
+    <button ref={trigger} type="button" className={css.button} aria-label={iconOnly ? label : undefined} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
       onClick={() => open ? close() : setOpening("first")}
       onKeyDown={event => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -74,7 +74,7 @@ function PathMenuButton({ label, items, disabled }: { label: string; items: Reco
           setOpening(event.key === "ArrowUp" ? "last" : "first");
         } else if (event.key === "Escape" && open) close(true);
       }}>
-      {label} <span aria-hidden="true">▾</span></button>
+      {iconOnly ? <span aria-hidden="true">⋯</span> : <>{label} <span aria-hidden="true">▾</span></>}</button>
     {open && createPortal(<ul ref={menu} id={id} role="menu" aria-label={label} className={css.menuList}
       onKeyDown={event => {
         if (event.key === "Escape" || event.key === "Tab") {

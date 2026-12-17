@@ -141,12 +141,14 @@ class LegacyMapResult(BaseModel):
 class SettingsInput(_Input):
     vat_rate: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     default_currency: Currency | None = None
+    default_core_weight_kg: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=4)
 
 
 class SettingsRead(BaseModel):
     vat_rate: Decimal
     default_currency: str
     currencies: list[str]
+    default_core_weight_kg: Decimal | None
 
 
 
