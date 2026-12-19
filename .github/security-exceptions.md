@@ -1,35 +1,36 @@
-# Accepted dependency advisories (reviewed 2026-10-15)
+# Dependency advisory review (2026-12-19, SEC-DEP-001)
 
-CI ignores only these IDs. Each needs a fix or re-review before its review date; a new advisory fails the build.
+## Python
 
-| ID | Package | Why it is accepted now | Exit |
+| ID | Package | Decision and evidence | Exit / review |
 |---|---|---|---|
-| PYSEC-2026-249 | starlette 0.52.1 | `request.form()` limits not fully enforced (resource use on multipart uploads). Mitigation: body-size limit at the reverse proxy; uploads read with `files.read_limit`. | Upgrade to Starlette ≥ 1.3.1 (needs a FastAPI release supporting it). Review by 2026-11-15 |
-| PYSEC-2026-161, PYSEC-2026-248 | starlette 0.52.1 | `request.url` rebuilt from the Host header. IORP builds links from `FRONTEND_URL`, not `request.url`; Traefik routes by Host. | Same upgrade |
-| PYSEC-2026-2280, PYSEC-2026-2281 | starlette 0.52.1 | `HTTPEndpoint` / `StaticFiles` on Windows — neither is used. | Same upgrade |
-| CVE-2026-85394 | python-jose 3.5.0 | HMAC key confusion; IORP pins `HS256` with a server secret, no client-supplied keys. No fixed release. | Replace with PyJWT. Review by 2026-12-31 |
+| [CVE-2026-85394](https://github.com/advisories/GHSA-3qf3-8w2g-rqmx) | python-jose 3.5.0 | Renewed early (previous review due 2026-12-31). [PyPI](https://pypi.org/pypi/python-jose/3.5.0/json) lists no fixed release. In backend/app/core/security.py both signing and verification use the configured server secret and pin HS256. No caller supplies a verification key or selects an algorithm. | Review by **2027-01-18** or immediately on a fix or key-handling change. A PyJWT migration needs a separate code review. |
 | PYSEC-2026-1325 | ecdsa 0.19.2 | Timing attack on P-256 signing; not used by IORP (transitive of python-jose). | Goes with python-jose |
 
-## JavaScript (reviewed 2026-11-17)
+**Resolved on 2026-12-19** (previous review due 2026-11-15). Both locks move
+Starlette from 0.52.1 to [1.11.1](https://pypi.org/pypi/starlette/1.11.1/json)
+for PYSEC-2026-249 (multipart), PYSEC-2026-161 and PYSEC-2026-248 (Host),
+and PYSEC-2026-2280 and PYSEC-2026-2281 (Windows). The project cap was
+raised because [FastAPI 0.143.1](https://pypi.org/pypi/fastapi/0.143.1/json)
+already permits Starlette >=0.46.0. CI still ignores these five historical
+IDs alongside the two active exceptions above. Remove the obsolete ignores
+in a separate CI change. No new IDs were added.
 
-CI runs `npm audit --omit=dev --json` through `.github/scripts/npm_audit_gate.py`.
-All high/critical findings block unless every advisory contributing to the finding
-is explicitly exempt below. Critical findings are never exempt. Invalid reports,
-unresolved dependency findings and audit execution failures also block.
+## JavaScript
 
-| ID | Exact accepted production path | Rationale | Exit / review |
-|---|---|---|---|
-| [GHSA-fc5q-39xc-vjpf / CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) | `next-intl 4.13.1 → @parcel/watcher 2.5.6 → picomatch 4.0.5` at `node_modules/@parcel/watcher/node_modules/picomatch` | No patched picomatch release is published. In IORP, watcher is used only by next-intl's extractor `SourceFileWatcher` during development/build, with repository-controlled ignore globs. It does not process user input or execute on production request paths, so the vulnerable attacker-controlled repeated-extglob path is not reachable. | Remove immediately when a fixed picomatch or a next-intl update removes this dependency. Review **before 2026-12-17**. |
+**Closed on 2026-12-19** (previous review due before 2026-12-17).
+GitHub [withdrew GHSA-fc5q-39xc-vjpf / CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+on 2026-11-18 because it was not a security issue. The production npm audit
+reported zero findings. No version change or renewed risk acceptance is needed.
 
-The gate checks the production lockfile path and consumers, not only the GHSA:
-another production consumer/path to picomatch, a changed installed version, another
-advisory (including mixed `via` findings), or a critical finding fails closed.
-`@parcel/watcher` is exempt only when its entire `via` chain is this exception.
-Development-only nodes are outside the shipped audit, as before. There is no
-package-wide picomatch exclusion and no change to package versions or lockfiles.
+The existing gate still recognizes the former exception only for
+`next-intl 4.13.1 → @parcel/watcher 2.5.6 → picomatch 4.0.5` at
+`node_modules/@parcel/watcher/node_modules/picomatch`. Its original scope
+was the development/build extractor with repository-controlled ignore globs.
+Retire that rule and its tests in a separate CI change. Until then,
+`.github/scripts/npm_audit_gate.py` blocks other high and all critical
+findings, invalid reports, unresolved dependencies and audit failures.
 
 The previously recorded Next/postcss/sharp/source-map-js findings were fixed on
 2026-11-04; see `docs/verification/SECURITY_DEPENDENCY_UPDATE_2026-11-04.md`.
 The older architecture review is historical, not an exemption for those packages.
-
-Python: the 2026-11-04 update fixes pypdf, pyasn1, Pillow, certifi and dnspython. The seven IDs listed above remain the complete CI ignore list; no new ignore IDs were added.
