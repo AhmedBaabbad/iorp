@@ -51,6 +51,38 @@ def _weight_loss(items, entries, waste, product, default_core):
     return summarize_weight_loss(_planned_items(items, product), entries, waste, default_core)
 
 
+def weight_loss_missing(weight: dict) -> bool:
+    """An order's loss percentages are unknown, or leave waste out (a waste record that does not convert to kg)."""
+    return weight["waste_pct"] is None or weight["total_loss_pct"] is None or bool(weight["waste_unconverted_count"])
+
+
+def weight_losses(db, organization_id, order_ids) -> dict:
+    """Read-only: {order_id: (order number, weight summary)} for the given orders of the organization, batch-loaded.
+
+    The same summary as the results overview (corrections included), for the AI insights contract (AI-001)."""
+    ids = list(set(order_ids))
+    if not ids:
+        return {}
+    orders = list(db.scalars(select(ProductionOrder).options(selectinload(ProductionOrder.items))
+                             .where(ProductionOrder.organization_id == organization_id, ProductionOrder.id.in_(ids))))
+    entries = defaultdict(list)
+    for e in db.scalars(select(ProductionResultEntry).where(
+            ProductionResultEntry.organization_id == organization_id, ProductionResultEntry.production_order_id.in_(ids))):
+        entries[e.production_order_id].append(rules.Entry(e.production_order_item_id, e.disposition, e.quantity, e.unit, e.counts_as_loss,
+                                                          e.secondary_quantity, e.secondary_unit))
+    waste = defaultdict(list)
+    for order_id, unit, quantity, count in db.execute(
+            select(WasteRecord.production_order_id, WasteRecord.unit, func.sum(WasteRecord.quantity_wasted), func.count())
+            .where(WasteRecord.organization_id == organization_id, WasteRecord.production_order_id.in_(ids))
+            .group_by(WasteRecord.production_order_id, WasteRecord.unit)):
+        waste[order_id].append((quantity, unit, count))
+    catalog = products(db, organization_id, (order.product_type for order in orders)) if orders else {}
+    default_core = business_settings(db, organization_id).default_core_weight_kg if orders else None
+    return {order.id: (order.production_order_number,
+                       _weight_loss(order.items, entries[order.id], waste[order.id], catalog.get(order.product_type), default_core))
+            for order in orders}
+
+
 def close_readiness(db, organization_id, order):
     """What the close guard needs: whether entries exist, and which items still have none."""
     counted = dict(db.execute(select(ProductionResultEntry.production_order_item_id, func.count()).where(
@@ -362,7 +394,7 @@ class OrderResultService:
                 entry_count=sum(1 for e in own if e.entry_type == T.ORIGINAL.value), correction_count=sum(1 for e in own if e.entry_type == T.CORRECTION.value),
                 ready_to_close=ready,
                 waste_pct=weight["waste_pct"], total_loss_pct=weight["total_loss_pct"],
-                weight_loss_missing=weight["waste_pct"] is None or weight["total_loss_pct"] is None or bool(weight["waste_unconverted_count"]),
+                weight_loss_missing=weight_loss_missing(weight),
                 totals=[dict(unit=u, **rules.summarize([e for e in as_rule if e.unit == u], planned.get(u, Decimal(0)), allocated[order.id].get(u))) for u in units],
             ))
         return (rows, total) if page is not None else rows

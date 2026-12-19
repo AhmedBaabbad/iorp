@@ -1,73 +1,11 @@
 import uuid
-from datetime import datetime, timezone
 
 import pytest
 
-from app.commercial.domain.enums import FollowUpPriority, FollowUpStatus
-from app.commercial.infrastructure.models import Customer, FollowUp
-from app.foundation.domain.permission_catalog import PERMISSIONS
-from app.foundation.domain.enums import OrganizationStatus, UserStatus
-from app.foundation.infrastructure.models import (
-    Organization,
-    Permission,
-    Role,
-    RolePermission,
-    User,
-    UserRole,
-)
-from app.core.security import hash_password
 from app.core.tenancy import validate_same_organization
 from fastapi import HTTPException
-from app.workforce.domain.enums import EmploymentType, WorkforceMemberStatus, WorkerType
-from app.workforce.infrastructure.models import WorkforceMember
-from app.production.domain.enums import WorkCenterType, WorkCenterStatus
-from app.production.infrastructure.models import WorkCenter
-from app.quality.domain.enums import QualityCheckType
-from app.quality.infrastructure.models import QualityCheck
 
-
-@pytest.fixture
-def isolated_tenants(client, db):
-    org_a = Organization(name="Organization A", code="ORG-A", status=OrganizationStatus.ACTIVE, timezone="UTC")
-    org_b = Organization(name="Organization B", code="ORG-B", status=OrganizationStatus.ACTIVE, timezone="UTC")
-    db.add_all([org_a, org_b])
-    db.flush()
-    user_a = User(organization_id=org_a.id, full_name="User A", email="tenant-a@example.com", password_hash=hash_password("Test1234!"), status=UserStatus.ACTIVE)
-    user_b = User(organization_id=org_b.id, full_name="User B", email="tenant-b@example.com", password_hash=hash_password("Test1234!"), status=UserStatus.ACTIVE)
-    role_a = Role(organization_id=org_a.id, name="Admin A", code="admin")
-    role_b = Role(organization_id=org_b.id, name="Admin B", code="admin")
-    db.add_all([user_a, user_b, role_a, role_b])
-    db.flush()
-    for item in PERMISSIONS:
-        permission_a = Permission(organization_id=org_a.id, **item)
-        permission_b = Permission(organization_id=org_b.id, **item)
-        db.add_all([permission_a, permission_b])
-        db.flush()
-        db.add_all([RolePermission(role_id=role_a.id, permission_id=permission_a.id), RolePermission(role_id=role_b.id, permission_id=permission_b.id)])
-    db.add_all([UserRole(user_id=user_a.id, role_id=role_a.id), UserRole(user_id=user_b.id, role_id=role_b.id)])
-    customer_a = Customer(organization_id=org_a.id, customer_code="CUST-A", name="Customer A", created_by_user_id=user_a.id, sales_owner_user_id=user_a.id)
-    customer_b = Customer(organization_id=org_b.id, customer_code="CUST-B", name="Customer B", created_by_user_id=user_b.id, sales_owner_user_id=user_b.id)
-    db.add_all([customer_a, customer_b])
-    db.flush()
-    follow_a = FollowUp(customer_id=customer_a.id, assigned_user_id=user_a.id, created_by_user_id=user_a.id, due_date=datetime(2030, 1, 1, tzinfo=timezone.utc), priority=FollowUpPriority.MEDIUM, status=FollowUpStatus.PENDING, reason="A")
-    follow_b = FollowUp(customer_id=customer_b.id, assigned_user_id=user_b.id, created_by_user_id=user_b.id, due_date=datetime(2030, 1, 1, tzinfo=timezone.utc), priority=FollowUpPriority.MEDIUM, status=FollowUpStatus.PENDING, reason="B")
-    member_a = WorkforceMember(organization_id=org_a.id, employee_code="EMP-A", full_name="Worker A", worker_type=WorkerType.OPERATOR, employment_type=EmploymentType.EMPLOYEE, status=WorkforceMemberStatus.ACTIVE)
-    member_b = WorkforceMember(organization_id=org_b.id, employee_code="EMP-B", full_name="Worker B", worker_type=WorkerType.OPERATOR, employment_type=EmploymentType.EMPLOYEE, status=WorkforceMemberStatus.ACTIVE)
-    work_center_a = WorkCenter(organization_id=org_a.id, code="WC-A", name="Work Center A", center_type=WorkCenterType.EXTRUSION, status=WorkCenterStatus.ACTIVE)
-    work_center_b = WorkCenter(organization_id=org_b.id, code="WC-B", name="Work Center B", center_type=WorkCenterType.EXTRUSION, status=WorkCenterStatus.ACTIVE)
-    quality_check_a = QualityCheck(organization_id=org_a.id, inspection_code="QI-A-0001", check_datetime=datetime(2030, 1, 1, tzinfo=timezone.utc), check_type=QualityCheckType.IN_PROCESS_INSPECTION, qty_inspected=10, qty_accepted=10, qty_rejected=0, checked_by_user_id=user_a.id)
-    quality_check_b = QualityCheck(organization_id=org_b.id, inspection_code="QI-B-0001", check_datetime=datetime(2030, 1, 1, tzinfo=timezone.utc), check_type=QualityCheckType.IN_PROCESS_INSPECTION, qty_inspected=10, qty_accepted=10, qty_rejected=0, checked_by_user_id=user_b.id)
-    db.add_all([follow_a, follow_b, member_a, member_b, work_center_a, work_center_b, quality_check_a, quality_check_b])
-    db.commit()
-    login = client.post("/api/v1/auth/login", json={"email": user_a.email, "password": "Test1234!"})
-    return {
-        "org_a": org_a, "org_b": org_b, "user_a": user_a, "user_b": user_b,
-        "role_a": role_a, "role_b": role_b, "customer_a": customer_a, "customer_b": customer_b,
-        "follow_a": follow_a, "follow_b": follow_b, "member_a": member_a, "member_b": member_b,
-        "work_center_a": work_center_a, "work_center_b": work_center_b,
-        "quality_check_a": quality_check_a, "quality_check_b": quality_check_b,
-        "headers": {"Authorization": f"Bearer {login.json()['access_token']}"},
-    }
+# isolated_tenants lives in tests/conftest.py, shared with the other isolation tests (AI-001a, N-07).
 
 
 def test_t01_t02_user_read_isolation(client, isolated_tenants):

@@ -3,7 +3,6 @@ import uuid
 
 import pytest
 
-from tests.test_tenant_isolation import isolated_tenants
 from app.masterdata.infrastructure.models import Product
 from app.procurement.infrastructure.models import Supplier
 from app.shipping.infrastructure.directory_models import Carrier
