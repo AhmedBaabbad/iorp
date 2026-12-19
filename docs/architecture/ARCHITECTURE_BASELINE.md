@@ -16,7 +16,7 @@
 | المسارات | نحو 513 مزخرف مسار (عدّ ساكن) | 489 (عدّ وقت التشغيل) | الطريقتان مختلفتان، فلا تُقارنان مباشرة |
 | الجداول | 128 اسم `__tablename__` فريد (عدّ ساكن) | 100 في الـ metadata | — |
 | الترحيلات | 151 ملف Alembic | 130 ← 151 | `backend/alembic/versions/` |
-| ملفات اختبار الخلفية | 200 ملف `test_*.py` | — | `backend/tests/` |
+| ملفات اختبار الخلفية | 202 ملف `test_*.py` عند `63ffed3` | — | `backend/tests/`. طريقة العد: الملفات التي يبدأ اسمها بـ `test_` وتنتهي بـ `.py` تحت `backend/tests/` في `git ls-tree -r --name-only 63ffed3` |
 | CI | موجود: `.github/workflows/ci.yml` و`ghcr-retention.yml` | لم يكن موجودًا | `c60a451`، `7d9afd8` |
 | الإنتاج | يعمل منذ 2026-11-15؛ النشر staging ثم production بصور GHCR | لم يكن منشورًا | `docs/operations/`، `deploy/` |
 
@@ -47,7 +47,7 @@
 | القدرة | الحالة | الدليل |
 |---|---|---|
 | قاعدة مشتركة مع `organization_id` في طبقة التطبيق؛ المنظمة من الخادم لا من العميل | متحقق | `app/dependencies.py:get_current_user`؛ `core/tenancy.py`؛ `test_tenant_create_update_schemas_do_not_accept_organization_scope` |
-| صلاحية لكل مسار مع اختبار 403 | متحقق | `tests/test_all_route_authorization.py` و`test_route_inventory.py` (بوابة CI) |
+| صلاحية لكل مسار، واختبار 403 حسب فئة المسار | متحقق | `tests/test_all_route_authorization.py:54-90` و`test_route_inventory.py` (بوابة CI): كل مسار يعلن سياسة صلاحية، أو صلاحية منصة، أو يكون في `PUBLIC_OR_SELF` (`:54-57`). اختبار 403 بلا صلاحيات يشمل **المسارات التشغيلية ذات السياسة الثابتة** فقط (`STATIC`، `:26` و`:80-90`)، ومسارات التقارير باختبار خاص (`:60-71`). مسارات `PUBLIC_OR_SELF` والمنصة لا تمر بهذا الاختبار |
 | مسح عزل بمنظمتين | متحقق لـ 8 وحدات، مع `test_tenant_isolation.py` و`test_batch1_isolation.py` | انظر R-SEC-07 لما بقي |
 | RLS في PostgreSQL | غير مفعّل (قرار F-16) | — |
 

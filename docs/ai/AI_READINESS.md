@@ -15,7 +15,7 @@
 - **توصية:** المزود الخارجي خلف محوّل في `app/ai/providers/`، فلا يرى القاعدة ولا الأسرار.
 
 ## 2. عزل المنظمات والتفويض
-- **متحقق:** المنظمة من الخادم (`dependencies.py:get_current_user`)، وصلاحية لكل مسار مع بوابة CI (`test_all_route_authorization.py`).
+- **متحقق:** المنظمة من الخادم (`dependencies.py:get_current_user`)، وكل مسار يعلن صلاحيته مع بوابة CI (`test_all_route_authorization.py:54-90`). اختبار 403 بلا صلاحيات يشمل المسارات التشغيلية ذات السياسة الثابتة فقط (`STATIC`)؛ أما `PUBLIC_OR_SELF` ومسارات المنصة فلا تمر به.
 - **متحقق:** `ProductionDashboard` يقيّد بالمنظمة ويبني كل قسم حسب صلاحية المستخدم (`production/application/dashboard_service.py:52-60`، `self.can(...)`).
 - **عائق فعلي:** مسح العزل الشامل لا يغطي production (R-SEC-07). **توصية:** اختبار عزل بمنظمتين لعقد AI نفسه وأي مسار AI. يضاف إلى خطوة «tenant isolation» في CI.
 - **توصية:** مسار AI يتطلب صلاحية خاصة (مثل `ai:production_summary:read`) بالإضافة إلى صلاحيات القراءة الأصلية، لا بدلًا منها.
