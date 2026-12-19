@@ -22,7 +22,7 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI readiness | ARCH-AI-003 (documentation only): executable spec for AI-001 "AI Production Insights", [ADR-011](../adr/ADR-011-ai-integration-boundaries.md) (AI integration boundaries), evaluation plan. The first round (with N-01…N-05 from PR #54) was merged as PR #56 (`af43d8b`) before Codex's review was resolved. The fixes for that review (B-01…B-04, constrained claims, hard cost cap, ledger states, log canary) are on branch `arch-ai/003-ai-001-spec` in a new PR | Claude Code | **Implemented.** The review fixes are not yet Reviewed, Approved or Merged |
+| AI readiness | ARCH-AI-003 (documentation only): executable spec for AI-001 "AI Production Insights", [ADR-011](../adr/ADR-011-ai-integration-boundaries.md) (AI integration boundaries), evaluation plan. The first round (with N-01…N-05 from PR #54) was merged as PR #56 (`af43d8b`) before Codex's review was resolved. The fixes for that review (B-01…B-04, constrained claims, hard cost cap, ledger states, log canary) are PR #57 on branch `arch-ai/003-ai-001-spec`. Codex requested changes on #57; a second fix commit addresses B-02…B-04 and N-11. N-06…N-10 are open because their text has not reached the executing agent | Claude Code | **Implemented.** Not yet Reviewed, Approved or Merged |
 
 ## Next (awaiting decision)
 
