@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-19 (ARCH-AI-003) · `main` at `e81a0ed`.
+Last updated: 2026-12-19 (ARCH-AI-003 review fixes) · `main` at `7d3a85b`.
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -13,7 +13,7 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 | Item | State | Evidence |
 |------|-------|----------|
 | Production | Live since 2026-11-15. Releases go staging first, then production, as GHCR images, with a database backup before every migration | `docs/operations/`, `deploy/`, `.github/workflows/ci.yml` |
-| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are Merged; their deployment is not recorded here, so the owner confirms it. PR #54 is documentation only and needs no deployment | Owner-reported. The repository does not record deployments |
+| Deployed to production | PR #51 (`866553b`) according to the owner's release log. PRs #52 and #53 are Merged; their deployment is not recorded here, so the owner confirms it. PRs #54 and #56 are documentation only and need no deployment. PR #55 (SEC-DEP-001) changes backend dependencies and is not yet deployed | Owner-reported. The repository does not record deployments |
 | CI gates | Tests, route authorization, tenant isolation, MFA and sessions, backup safety, PostgreSQL migrations, dependency and secret scans, image build | `.github/workflows/ci.yml` |
 | Architecture baseline | [docs/architecture/ARCHITECTURE_BASELINE.md](../architecture/ARCHITECTURE_BASELINE.md) | — |
 | Risks and technical debt | [docs/architecture/RISK_REGISTER.md](../architecture/RISK_REGISTER.md) | — |
@@ -22,14 +22,13 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI readiness | ARCH-AI-003, branch `arch-ai/003-ai-001-spec` (documentation only): executable spec for AI-001 "AI Production Insights", [ADR-011](../adr/ADR-011-ai-integration-boundaries.md) (AI integration boundaries), evaluation plan. Codex's deferred notes N-01…N-05 from PR #54 are still pending: their text has not reached the executing agent | Claude Code | **Implemented.** Not yet Reviewed, Approved or Merged |
-| Security | SEC-DEP-001 | Codex | In parallel with ARCH-AI-003. State recorded by its own PR |
+| AI readiness | ARCH-AI-003 (documentation only): executable spec for AI-001 "AI Production Insights", [ADR-011](../adr/ADR-011-ai-integration-boundaries.md) (AI integration boundaries), evaluation plan. The first round (with N-01…N-05 from PR #54) was merged as PR #56 (`af43d8b`) before Codex's review was resolved. The fixes for that review (B-01…B-04, constrained claims, hard cost cap, ledger states, log canary) are PR #57 on branch `arch-ai/003-ai-001-spec`. Codex requested changes on #57; a second fix commit addresses B-02…B-04 and N-11. N-06…N-10 are open because their text has not reached the executing agent | Claude Code | **Implemented.** Not yet Reviewed, Approved or Merged |
 
 ## Next (awaiting decision)
 
 1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
 2. AI-001, the first AI capability, after ARCH-AI-003 is Merged. Built with the `fake` provider and synthetic data; acceptance criteria AC-01…AC-13 in [the spec](../ai/architecture/AI-001-production-insights-spec.md). A real provider needs the policy decision (item 1) first. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
-3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
+3. Open security items: R-SEC-13c (python-jose exception, review by 2027-01-18), R-SEC-11 (platform permission granularity), and a separate CI change that removes the obsolete starlette ignores and the picomatch rule (follow-up of SEC-DEP-001).
 4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 
 ## History
@@ -45,6 +44,8 @@ Every row is **Merged** into `main`. Deployment is tracked under Current state.
 | 2026-11-09 → 11-15 | UI dialogs and mobile layout, HR drivers, forms, customers, users UX and offboarding, production backups | #6–#17 |
 | 2026-11-18 → 11-26 | Specification ranges, i18n shared enums, decimals, directory integrity, pickers, reschedule, pagination | #18–#32 |
 | 2026-11-27 → 12-03 | Unified record history, demand rework, bilingual user names, samples restructure | #33–#39 |
+| 2026-12-19 | SEC-DEP-001: Starlette 0.52.1 → 1.11.1, picomatch exception closed (advisory withdrawn), python-jose exception renewed to 2027-01-18. Codex executed, Claude Code reviewed (Approve, full CI 9/9), Ahmed approved | #55 (`7d3a85b`) |
+| 2026-12-19 | ARCH-AI-003 first round: AI-001 executable spec, ADR-011, evaluation plan, N-01…N-05 from PR #54 (documentation only). Codex review fixes follow in a separate PR | #56 (`af43d8b`) |
 | 2026-12-18 | ARCH-AI-002: architecture baseline, risk register, AI readiness, reconstructed ADR-001…004, AGENTS.md, single sources of truth (documentation only). Approved by Ahmed after Codex approval | #54 (`0d57043`) |
 | 2026-12-04 → 12-17 | Shipping restructure (destinations, batches, trips, unified UI), translation leaks, complaint closure, sales order VAT, platform dialog, production waste and total loss % by net weight | #40–#53 |
 

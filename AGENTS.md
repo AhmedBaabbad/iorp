@@ -18,6 +18,13 @@ Every task moves through **Implemented → Reviewed → Approved → Merged**. N
 
 Status documents use these words, not "done", until the task is Merged.
 
+## Review Closure Criteria
+- Every review note (blocking or not) is listed in the PR description with its state:
+  - **Addressed**, with the commit and the file and line; or
+  - **Deferred**, with the written reason.
+- A note that is missing from that list counts as open.
+- When no blocking note is left open, the reviewer approves without a new review round. Deferred non-blocking notes do not block approval.
+
 ## Architecture (see [ARCHITECTURE_BASELINE](docs/architecture/ARCHITECTURE_BASELINE.md))
 - A module never imports another module's models or services. Cross-module reads go through `backend/app/core/interfaces/*` (Protocol + `register_*` in `main.py`), with a boundary test.
 - The organization always comes from `TenantContext` on the server, never from the request. Every new tenant route gets an authorization test and an isolation test with two organizations.
