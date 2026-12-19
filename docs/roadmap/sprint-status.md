@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-18 (ARCH-AI-002 Merged) · `main` at `0d57043` (PR #54).
+Last updated: 2026-12-19 (ARCH-AI-003) · `main` at `e81a0ed`.
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -22,13 +22,13 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI readiness | ARCH-AI-003: AI core contract design (AI-PREP-03), design only. Its first commit carries Codex's deferred non-blocking notes N-01…N-05 from PR #54 | Claude Code | Next, in parallel with SEC-DEP-001. Not started |
-| Security | SEC-DEP-001 | Codex | Next, in parallel with ARCH-AI-003. Not started |
+| AI readiness | ARCH-AI-003, branch `arch-ai/003-ai-001-spec` (documentation only): executable spec for AI-001 "AI Production Insights", [ADR-011](../adr/ADR-011-ai-integration-boundaries.md) (AI integration boundaries), evaluation plan. Codex's deferred notes N-01…N-05 from PR #54 are still pending: their text has not reached the executing agent | Claude Code | **Implemented.** Not yet Reviewed, Approved or Merged |
+| Security | SEC-DEP-001 | Codex | In parallel with ARCH-AI-003. State recorded by its own PR |
 
 ## Next (awaiting decision)
 
 1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
-2. AI-001, the first AI capability, after ARCH-AI-003 and the policy decision. The `app/ai` boundary and isolation tests ship with it. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
+2. AI-001, the first AI capability, after ARCH-AI-003 is Merged. Built with the `fake` provider and synthetic data; acceptance criteria AC-01…AC-13 in [the spec](../ai/architecture/AI-001-production-insights-spec.md). A real provider needs the policy decision (item 1) first. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
 3. Open security items: R-SEC-13a/b (overdue dependency exception reviews: starlette, picomatch) and R-SEC-11 (platform permission granularity).
 4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 

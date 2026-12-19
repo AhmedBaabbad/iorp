@@ -2,7 +2,7 @@
 
 Status: **Reconstructed** (ARCH-AI-002، 2026-12-17). القرار الأصلي لم يُحفظ في git؛ أُعيد بناؤه من الكود والإشارات في الوثائق. لا يتضمن مبررات تاريخية، فالسياق الأصلي ومن قرّر ومتى غير معروف. يحتاج اعتماد المالك.
 
-**القرار كما يظهر في الكود:** كل ميزة في `frontend/src/features/{name}/` ولها `api/` و`types/` و`components/` و`index.ts`. الصفحات في `app/` رفيعة وتعرض مكوّن ميزة واحد.
+**القرار كما يظهر في الكود:** كل ميزة في `frontend/src/features/{name}/`. **نمط معتمد مع استثناءات:** `api/` و`types/` و`components/` و`index.ts`، والملف `index.ts` موجود في 33 من 45 مجلد ميزة عند `63ffed3`. الصفحات في `app/` رفيعة وتعرض مكوّن ميزة واحد.
 
 **الأدلة:** `docs/roadmap/sprint-5.md:9`؛ `docs/frontend/patterns.md` §A؛ 45 مجلد ميزة في `frontend/src/features/`.
 
