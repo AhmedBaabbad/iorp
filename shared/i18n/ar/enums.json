@@ -1367,5 +1367,27 @@
       "completed": "تم التسليم",
       "cancelled": "ملغاة"
     }
+  },
+  "ai": {
+    "rejectReason": {
+      "schema_invalid": "مخرج خارج المخطط",
+      "forbidden_section": "ادعاء على قسم بلا صلاحية",
+      "metric_swap": "قيمة مؤشر آخر",
+      "unit_mismatch": "وحدة خاطئة",
+      "period_swap": "قيمة فترة أخرى",
+      "ref_swap": "قيمة أمر أو فئة أخرى",
+      "value_mismatch": "قيمة غير موجودة في البيانات",
+      "direction_mismatch": "اتجاه تغيّر خاطئ",
+      "unsupported_inference": "استنتاج لا تسنده البيانات"
+    },
+    "insightType": {
+      "period_value": "رقم الفترة",
+      "trend": "الاتجاه",
+      "highest_loss_order": "الأمر الأعلى فقدًا",
+      "top_downtime_category": "فئة التوقف الأكبر",
+      "loss_summary": "ملخص الفقد",
+      "coverage_gap": "أوامر بلا أوزان",
+      "no_activity": "لا نشاط"
+    }
   }
 }

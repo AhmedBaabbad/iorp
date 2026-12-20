@@ -1367,5 +1367,27 @@
       "completed": "Delivered",
       "cancelled": "Cancelled"
     }
+  },
+  "ai": {
+    "rejectReason": {
+      "schema_invalid": "Output outside the schema",
+      "forbidden_section": "Claim on a section without permission",
+      "metric_swap": "Value of another metric",
+      "unit_mismatch": "Wrong unit",
+      "period_swap": "Value of another period",
+      "ref_swap": "Value of another order or category",
+      "value_mismatch": "Value not in the data",
+      "direction_mismatch": "Wrong direction of change",
+      "unsupported_inference": "Conclusion the data does not support"
+    },
+    "insightType": {
+      "period_value": "Period figure",
+      "trend": "Trend",
+      "highest_loss_order": "Highest-loss order",
+      "top_downtime_category": "Top downtime category",
+      "loss_summary": "Loss summary",
+      "coverage_gap": "Orders without weights",
+      "no_activity": "No activity"
+    }
   }
 }

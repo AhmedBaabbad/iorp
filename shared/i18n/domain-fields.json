@@ -76,5 +76,7 @@
   "shipping.STATUSES": "shipping.STATUSES",
   "workforce.EmploymentType": "workforce.workforceMemberEmploymentType",
   "workforce.WorkerType": "workforce.workforceMemberWorkerType",
-  "workforce.WorkforceMemberStatus": "workforce.workforceMemberStatus"
+  "workforce.WorkforceMemberStatus": "workforce.workforceMemberStatus",
+  "ai.REJECT_REASONS": "ai.rejectReason",
+  "ai.INSIGHT_TYPES": "ai.insightType"
 }

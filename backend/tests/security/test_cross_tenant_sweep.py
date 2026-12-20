@@ -21,7 +21,6 @@ from app.foundation.infrastructure.models import User
 from app.core.security import hash_password
 from app.main import app
 from tests.file_samples import png
-from tests.test_tenant_isolation import isolated_tenants  # noqa: F401 - the shared two-organization fixture
 
 API = "/api/v1"
 SWEPT = re.compile(r"^/api/v1/(procurement|shipping|masterdata|delegations|approvals|notifications|announcements|workforce-members)/")
@@ -40,7 +39,7 @@ def _login(client, email):
 
 
 @pytest.fixture
-def world(client, db, isolated_tenants, tmp_path, monkeypatch):  # noqa: F811
+def world(client, db, isolated_tenants, tmp_path, monkeypatch):
     monkeypatch.setattr(app_settings, "uploads_dir", str(tmp_path))
     d = isolated_tenants
     hb = _login(client, d["user_b"].email)

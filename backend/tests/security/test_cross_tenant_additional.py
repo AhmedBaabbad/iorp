@@ -4,7 +4,6 @@ from uuid import uuid4
 
 import pytest
 from tests.security.test_cross_tenant_sweep import world
-from tests.test_tenant_isolation import isolated_tenants
 
 
 @pytest.mark.parametrize('path,parameter,key', [

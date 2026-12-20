@@ -148,6 +148,9 @@ reporting_providers.branding_provider = lambda db, organization_id: BrandingServ
 from app.core.interfaces.activity_log import register_activity_logger
 from app.foundation.application.activity_log import TenantActivityLogger
 register_activity_logger(TenantActivityLogger())
+from app.core.interfaces.production_insights import register_production_insights  # noqa: E402
+from app.production.application.insights_source import ProductionInsights  # noqa: E402
+register_production_insights(ProductionInsights())  # AI-001: aggregates AI may read (ADR-011)
 from app.production.application.record_history import register as register_production_history
 register_production_history()
 from app.commercial.application.record_history import register as register_commercial_history
