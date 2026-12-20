@@ -162,3 +162,17 @@ def test_a_unit_outside_the_shared_list_drops_the_production_part(db, test_org, 
     db.commit()
     snapshot = _snapshot(db, test_org).snapshot
     assert (snapshot.unit, snapshot.cards.produced, snapshot.series) == (None, None, None)
+
+
+def test_weight_losses_return_only_the_organizations_orders_for_mixed_ids(db, isolated_tenants):
+    """N-12: ids of two organizations in one call; only the asking organization's orders come back."""
+    from app.production.application.result_service import weight_losses
+    d = isolated_tenants
+    floor_a = build_floor(db, d["org_a"], d["user_a"], open_stops=0)
+    floor_b = build_floor(db, d["org_b"], d["user_b"], open_stops=0)
+    mixed = [floor_a.heavy.id, floor_b.heavy.id, floor_a.light.id, floor_b.light.id]
+    found = weight_losses(db, d["org_a"].id, mixed)
+    assert set(found) == {floor_a.heavy.id, floor_a.light.id}
+    assert found[floor_a.heavy.id][1]["total_loss_pct"] == Decimal("8.00")
+    assert set(weight_losses(db, d["org_b"].id, mixed)) == {floor_b.heavy.id, floor_b.light.id}
+    assert weight_losses(db, d["org_a"].id, [floor_b.heavy.id]) == {}

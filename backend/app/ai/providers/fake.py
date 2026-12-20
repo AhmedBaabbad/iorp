@@ -18,8 +18,7 @@ ERROR = "error"
 MODES = frozenset({VALID, TIMEOUT, ERROR, *C.REJECT_REASONS})
 
 
-def _two(value) -> str:
-    return format(Decimal(str(value)).quantize(Decimal("0.01")), "f")
+_two = C.claim_value  # the checker's own rounding (ROUND_HALF_UP), so a value ending in 5 agrees
 
 
 def _claim(metric_key: str, value, unit: str, period: str = "current", ref: str | None = None) -> dict:

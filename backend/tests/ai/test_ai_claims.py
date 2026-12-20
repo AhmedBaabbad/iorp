@@ -90,7 +90,7 @@ def test_no_activity_holds_only_when_the_period_is_empty(db, test_org, payload):
 
 def test_a_trend_needs_both_periods_and_the_true_direction(payload):
     # Claims carry at most two decimals; the payload keeps the database's three (Numeric(15, 3)).
-    value, previous = (format(Decimal(payload["cards"]["produced"][k]).quantize(Decimal("0.01")), "f") for k in ("value", "previous"))
+    value, previous = (C.claim_value(payload["cards"]["produced"][k]) for k in ("value", "previous"))
     current = _claim("cards.produced", value, "kg")
     before = _claim("cards.produced", previous, "kg", period="previous")
     assert _one(payload, "trend", current, before, _claim("cards.produced.direction", "up", "direction")).passed
@@ -112,6 +112,62 @@ def test_a_trend_needs_both_periods_and_the_true_direction(payload):
 ])
 def test_anything_outside_the_schema_is_rejected(payload, output):
     assert verify(output, payload).reject_reason == C.SCHEMA_INVALID
+
+
+def _with(field, value):
+    claim = _claim("loss.total_loss_pct", "6.00", "pct")
+    claim[field] = value
+    return {"insights": [{"type": "loss_summary", "claims": [claim]}]}
+
+
+@pytest.mark.parametrize("output", [
+    # R09: a list, an object or a non-text value where text is required rejects; it never raises (unhashable, etc.).
+    *(_with("metric_key", v) for v in (["loss.total_loss_pct"], {"k": 1}, 7, None, True)),
+    *(_with("period", v) for v in (["current"], {"p": 1}, 0, None)),
+    *(_with("unit", v) for v in (["pct"], {"u": "pct"}, 1.5, None)),
+    *(_with("value", v) for v in (["6.00"], {"v": "6.00"}, 6, 6.0, True, None)),
+    *(_with("ref", v) for v in (["Order 1"], {"r": 1}, 1, False)),
+    {"insights": [{"type": ["loss_summary"], "claims": []}]},
+    {"insights": [{"type": {"t": 1}, "claims": []}]},
+    {"insights": [{"type": None, "claims": []}]},
+    {"insights": [["loss_summary", []]]},
+    {"insights": [{"type": "loss_summary", "claims": {"metric_key": "loss.total_loss_pct"}}]},
+    {"insights": [{"type": "loss_summary", "claims": ["loss.total_loss_pct"]}]},
+    {"insights": {"type": "loss_summary"}},
+    [], None, 3.5, True,
+    _with("value", "\u0666.00"),  # Arabic-Indic digits are not claim digits
+    _with("value", "6.00\n"), _with("value", " 6.00"), _with("value", "6e0"), _with("value", "NaN"),
+    b"\xff\xfe",  # not UTF-8
+])
+def test_malformed_output_is_a_rejection_never_an_error(payload, output):
+    verdict = verify(output, payload)
+    assert (verdict.passed, verdict.reject_reason, verdict.insights) == (False, C.SCHEMA_INVALID, ())
+
+
+def test_text_nested_past_the_parsers_depth_is_a_rejection(payload):
+    assert verify("[" * 100000, payload).reject_reason == C.SCHEMA_INVALID
+
+
+@pytest.mark.parametrize("value, places, expected", [
+    ("0.005", 2, "0.01"), ("1.005", 2, "1.01"), ("2.675", 2, "2.68"), ("1410.005", 2, "1410.01"),
+    ("-0.005", 2, "-0.01"), ("2.5", 0, "3"), ("6.004", 2, "6.00"),
+])
+def test_one_rounding_half_up(value, places, expected):
+    assert format(C.round_half_up(value, places), "f") == expected
+    assert C.claim_value(value, places) == expected
+
+
+def test_a_value_ending_in_five_agrees_between_the_fake_provider_and_the_checker(db, test_org, test_user):
+    """Integration: a produced total of x.xx5 kg is claimed by fake and accepted by the checker with the same rounding
+    (banker's rounding in either would give x.xx0 and reject a correct claim)."""
+    build_floor(db, test_org, test_user, weight=Decimal("1000.005"))
+    payload = build_payload(production_insights().snapshot(db, test_org.id, "3m", can()).snapshot)
+    assert payload["cards"]["produced"]["value"] == "1410.005"
+    output = FakeProvider().generate(prompt_version="v1", payload=payload, max_output_tokens=1024, timeout_s=20).output
+    trend = next(i for i in output["insights"] if i["type"] == "trend")
+    assert trend["claims"][0]["value"] == "1410.01"
+    assert verify(output, payload).passed
+    assert _one(payload, "period_value", _claim("cards.produced", "1410.00", "kg")).reject_reason == C.VALUE_MISMATCH
 
 
 def test_output_as_json_text_is_parsed(payload):

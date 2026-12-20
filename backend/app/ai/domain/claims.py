@@ -21,7 +21,8 @@ CLAIM_FIELDS = frozenset({"metric_key", "period", "ref", "value", "unit"})
 INSIGHT_FIELDS = frozenset({"type", "claims"})
 PERIODS = frozenset({"current", "previous"})
 DIRECTIONS = frozenset({"up", "down", "flat"})
-_NUMBER = re.compile(r"^-?\d{1,15}(\.\d{1,2})?$")
+_NUMBER = re.compile(r"-?[0-9]{1,15}(\.[0-9]{1,2})?")  # ASCII digits only, used with fullmatch
+CLAIM_PLACES = 2
 _MAX_REF = 40
 
 SCHEMA_INVALID = "schema_invalid"
@@ -116,9 +117,19 @@ def index(payload: dict) -> dict[tuple[str, str, str | None], tuple[Decimal, str
     return found
 
 
+def round_half_up(value, places: int) -> Decimal:
+    """The one rounding of AI-001: half away from zero (ROUND_HALF_UP), to `places` decimals. The checker rounds the
+    payload's value with it, and the fake provider writes its claims with it, so a value ending in 5 agrees."""
+    return Decimal(str(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def claim_value(value, places: int = CLAIM_PLACES) -> str:
+    """A payload value written as a claim's value: rounded half up, as plain digits (never an exponent)."""
+    return format(round_half_up(value, places), "f")
+
+
 def _matches(claimed: Decimal, actual: Decimal) -> bool:
-    places = max(0, -claimed.as_tuple().exponent)
-    return actual.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == claimed
+    return round_half_up(actual, max(0, -claimed.as_tuple().exponent)) == claimed
 
 
 def _schema_ok(output) -> bool:
@@ -127,19 +138,24 @@ def _schema_ok(output) -> bool:
     if len(output["insights"]) > MAX_INSIGHTS:
         return False
     for insight in output["insights"]:
-        if not isinstance(insight, dict) or set(insight) != INSIGHT_FIELDS or insight["type"] not in INSIGHT_TYPES:
+        if not isinstance(insight, dict) or set(insight) != INSIGHT_FIELDS:
+            return False
+        if not isinstance(insight["type"], str) or insight["type"] not in INSIGHT_TYPES:
             return False
         if not isinstance(insight["claims"], list) or len(insight["claims"]) > MAX_CLAIMS:
             return False
         for claim in insight["claims"]:
             if not isinstance(claim, dict) or set(claim) != CLAIM_FIELDS:
                 return False
-            key, value, ref = claim["metric_key"], claim["value"], claim["ref"]
-            if key not in METRIC_KEYS or claim["period"] not in PERIODS or claim["unit"] not in UNITS_ALLOWED:
+            key, period, unit, value, ref = (claim[f] for f in ("metric_key", "period", "unit", "value", "ref"))
+            # Type first, then membership: a list or an object is unhashable and must reject, not raise.
+            if not all(isinstance(field, str) for field in (key, period, unit, value)):
+                return False
+            if key not in METRIC_KEYS or period not in PERIODS or unit not in UNITS_ALLOWED:
                 return False
             if ref is not None and (not isinstance(ref, str) or len(ref) > _MAX_REF):
                 return False
-            if not isinstance(value, str) or (value not in DIRECTIONS if key in DIRECTION_KEYS else not _NUMBER.match(value)):
+            if value not in DIRECTIONS if key in DIRECTION_KEYS else not _NUMBER.fullmatch(value):
                 return False
     return True
 
@@ -192,13 +208,14 @@ def _parse(output):
     if isinstance(output, (str, bytes)):
         try:
             return json.loads(output)
-        except ValueError:
+        except (ValueError, RecursionError):  # not JSON, not UTF-8, or nested past the parser's depth
             return None
     return output
 
 
 def verify(output, payload: dict) -> Verdict:
-    """Accept the provider's output only if every claim is backed by the payload and every insight by its rule."""
+    """Accept the provider's output only if every claim is backed by the payload and every insight by its rule.
+    Whatever the provider returned, this answers with a verdict: a malformed output is a rejection, never an error."""
     output = _parse(output)
     if not _schema_ok(output):
         return Verdict(False, SCHEMA_INVALID)

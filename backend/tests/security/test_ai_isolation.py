@@ -7,13 +7,14 @@ AI-001a covers the contract and the provider (items 1, 2 and the route guard, it
 import json
 from decimal import Decimal
 
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, FastAPI
 
 from app.ai.application.payload import build_payload
 from app.ai.providers.fake import FakeProvider
 from app.core.interfaces.production_insights import production_insights
 from app.main import app
 from tests.insights_world import build_floor, can
+from tests.route_inventory import discover_routes
 
 # Every /api/v1/ai/ route with a path parameter must be listed here with its two-organization case (like SWEPT in
 # test_cross_tenant_sweep.py). None exists yet.
@@ -45,7 +46,28 @@ def test_a_payload_and_refs_carry_nothing_of_another_organization(db, isolated_t
     assert not b_orders & {ref.number for ref in result.refs.values()}
 
 
+def uncovered_ai_routes(routes, covered=COVERED_AI_ROUTES_WITH_IDS) -> list[str]:
+    """/api/v1/ai/ routes with a path parameter that have no two-organization case listed."""
+    return sorted({r.path for r in routes if r.path.startswith("/api/v1/ai/") and "{" in r.path and r.path not in covered})
+
+
 def test_every_ai_route_with_an_id_has_a_two_organization_case():
-    routes = [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/v1/ai/")]
-    uncovered = sorted(r.path for r in routes if "{" in r.path and r.path not in COVERED_AI_ROUTES_WITH_IDS)
-    assert not uncovered, uncovered
+    # The fail-closed inventory of the security tests (it expands FastAPI's lazily included routers), not app.routes.
+    assert uncovered_ai_routes(discover_routes(app)) == []
+
+
+def test_the_guard_fails_when_an_ai_route_with_an_id_has_no_case():
+    router = APIRouter(prefix="/api/v1/ai")
+
+    @router.get("/insights/{insight_id}")
+    def read_insight(insight_id: str):
+        return {}
+
+    @router.get("/settings")
+    def read_settings():
+        return {}
+    probe = FastAPI()
+    probe.include_router(router)
+    routes = discover_routes(probe, minimum=2)
+    assert uncovered_ai_routes(routes) == ["/api/v1/ai/insights/{insight_id}"]
+    assert uncovered_ai_routes(routes, covered={"/api/v1/ai/insights/{insight_id}"}) == []
