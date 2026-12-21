@@ -10,10 +10,15 @@ from app.core.config import settings
 _attempts: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
 
-class LoginRateLimitError(RuntimeError):
-    def __init__(self, retry_after_seconds: int) -> None:
+class RateLimitExceeded(RuntimeError):
+    def __init__(self, retry_after_seconds: int, message: str = "Too many requests.") -> None:
         self.retry_after_seconds = retry_after_seconds
-        super().__init__("Too many login attempts.")
+        super().__init__(message)
+
+
+class LoginRateLimitError(RateLimitExceeded):
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(retry_after_seconds, "Too many login attempts.")
 
 
 def _trusted_networks() -> list:
@@ -55,14 +60,27 @@ def get_client_ip(request: Request) -> str:
     return hops[0] if hops else direct_host
 
 
-def check_rate_limit(request: Request, scope: str, *, limit: int = 5, window_seconds: float = 60) -> None:
-    client_host = get_client_ip(request)
-    key = (scope, client_host)
+def _count(key: tuple[str, str], limit: int, window_seconds: float) -> int | None:
+    """Count one attempt under `key` in the window; the seconds to wait if the limit is already reached, else None."""
     now = monotonic()
     attempts = _attempts[key]
     while attempts and attempts[0] <= now - window_seconds:
         attempts.popleft()
     if len(attempts) >= limit:
-        retry_after = max(1, int(window_seconds - (now - attempts[0]) + 0.999))
-        raise LoginRateLimitError(retry_after)
+        return max(1, int(window_seconds - (now - attempts[0]) + 0.999))
     attempts.append(now)
+    return None
+
+
+def check_rate_limit(request: Request, scope: str, *, limit: int = 5, window_seconds: float = 60) -> None:
+    retry_after = _count((scope, get_client_ip(request)), limit, window_seconds)
+    if retry_after is not None:
+        raise LoginRateLimitError(retry_after)
+
+
+def check_rate_limit_for(scope: str, key: str, *, limit: int, window_seconds: float) -> None:
+    """The same limiter and window keyed explicitly, e.g. by user (AI-001 spec §7.2): users behind one NAT share an
+    address, and one user may change address, so a per-user limit must not key on the client address."""
+    retry_after = _count((scope, key), limit, window_seconds)
+    if retry_after is not None:
+        raise RateLimitExceeded(retry_after)

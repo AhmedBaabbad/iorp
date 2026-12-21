@@ -216,10 +216,8 @@ def test_b13_ai_reads_only_through_core():
     except main (registration) and foundation, which may read only app.ai.domain.permissions; its tables carry ai_."""
     assert {name for name in _imports(APP_ROOT / "ai") if _within(name, ("app",))}, "app/ai imports nothing of IORP"
     assert _ai_violations(APP_ROOT) == []
-    # The usage ledger and the organization settings arrive with AI-001b; from then on their tables must exist here.
-    if (APP_ROOT / "ai" / "infrastructure" / "models.py").exists():
-        tables = _model_tables(importlib.import_module("app.ai.infrastructure.models"))
-        assert tables and all(table.startswith("ai_") for table in tables)
+    tables = _model_tables(importlib.import_module("app.ai.infrastructure.models"))
+    assert sorted(tables) == ["ai_organization_settings", "ai_usage_events"]
 
 
 def _tree(tmp_path: Path, files: dict[str, str]) -> Path:

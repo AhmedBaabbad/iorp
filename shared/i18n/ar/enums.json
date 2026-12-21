@@ -413,7 +413,10 @@
       "shipping:trips:read": "عرض الرحلات",
       "shipping:trips:manage": "إدارة الرحلات",
       "shipping:trips:dispatch": "إرسال الرحلات",
-      "shipping:trips:complete": "إكمال الرحلات"
+      "shipping:trips:complete": "إكمال الرحلات",
+      "ai:production_insights:generate": "توليد ملخص الإنتاج",
+      "ai:settings:manage": "إدارة إعدادات الذكاء الاصطناعي",
+      "ai:usage:view": "عرض استخدام الذكاء الاصطناعي"
     },
     "permissionDescription": {
       "foundation:organization:read": "يعرض ملف المنظمة وبياناتها الأساسية.",
@@ -665,7 +668,10 @@
       "shipping:trips:read": "يعرض الرحلات ومحطات التسليم وبيانات التحميل.",
       "shipping:trips:manage": "ينشئ الرحلات ويعدّل المحطات والإشعارات ويلغي الرحلات.",
       "shipping:trips:dispatch": "يسجّل مغادرة الرحلة وإرسال إشعاراتها.",
-      "shipping:trips:complete": "يكمل الرحلة بعد تسجيل نتائج التسليم."
+      "shipping:trips:complete": "يكمل الرحلة بعد تسجيل نتائج التسليم.",
+      "ai:production_insights:generate": "يولّد مسودة ملخص لفترة إنتاج، ويبقى كل قسم مشروطًا بصلاحية القراءة الخاصة به في الإنتاج.",
+      "ai:settings:manage": "يفعّل الذكاء الاصطناعي للمنظمة أو يعطّله، ويضبط سقف تكلفته الشهري، بسبب إلزامي.",
+      "ai:usage:view": "يعرض سجل استخدام الذكاء الاصطناعي في المنظمة: كل محاولة ونتيجتها وتكلفتها."
     },
     "UsersStatus": {
       "active": "نشط",
@@ -1388,6 +1394,18 @@
       "loss_summary": "ملخص الفقد",
       "coverage_gap": "أوامر بلا أوزان",
       "no_activity": "لا نشاط"
+    },
+    "usageStatus": {
+      "succeeded": "نجح",
+      "disabled": "معطّل",
+      "forbidden": "بلا صلاحية",
+      "rate_limited": "طلبات كثيرة",
+      "cost_cap_reached": "بلغ السقف الشهري للتكلفة",
+      "provider_timeout": "انتهت مهلة المزوّد",
+      "provider_error": "خطأ من المزوّد",
+      "output_rejected": "رُفض المخرج",
+      "pending": "قيد التنفيذ",
+      "reservation_expired": "انتهى الحجز"
     }
   }
 }

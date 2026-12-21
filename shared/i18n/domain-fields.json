@@ -78,5 +78,6 @@
   "workforce.WorkerType": "workforce.workforceMemberWorkerType",
   "workforce.WorkforceMemberStatus": "workforce.workforceMemberStatus",
   "ai.REJECT_REASONS": "ai.rejectReason",
-  "ai.INSIGHT_TYPES": "ai.insightType"
+  "ai.INSIGHT_TYPES": "ai.insightType",
+  "ai.USAGE_STATUSES": "ai.usageStatus"
 }

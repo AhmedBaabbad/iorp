@@ -7,12 +7,13 @@ from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 
 
-def test_core_weight_migration_is_the_head_and_preserves_existing_rows():
+def test_core_weight_migration_is_on_the_single_head_line_and_preserves_existing_rows():
     root = Path(__file__).parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == ["f6a1b2q8"]
+    heads = scripts.get_heads()
+    assert len(heads) == 1 and "f6a1b2q8" in {r.revision for r in scripts.walk_revisions(base="base", head=heads[0])}
     revision = scripts.get_revision("f6a1b2q8")
     assert revision.down_revision == "f6a1b2q7"
     engine = sa.create_engine("sqlite://")

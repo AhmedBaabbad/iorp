@@ -71,3 +71,48 @@ def test_the_guard_fails_when_an_ai_route_with_an_id_has_no_case():
     routes = discover_routes(probe, minimum=2)
     assert uncovered_ai_routes(routes) == ["/api/v1/ai/insights/{insight_id}"]
     assert uncovered_ai_routes(routes, covered={"/api/v1/ai/insights/{insight_id}"}) == []
+
+
+# -- AI-001b: the usage ledger and the settings (spec §9.3 items 3 and 4); the routes' share comes with AI-001c ------
+
+def _tenant(org, user, *codes):
+    from app.core.tenancy import TenantContext
+    from tests.insights_world import ALL_READS
+    return TenantContext(user_id=user.id, organization_id=org.id, permissions=frozenset({*ALL_READS, *codes}))
+
+
+def test_the_usage_row_belongs_to_the_requesting_organization_only(db, isolated_tenants, monkeypatch):
+    from app.ai.application import insights, settings as ai_settings
+    from app.ai.domain import permissions as AP
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    d = isolated_tenants
+    build_floor(db, d["org_a"], d["user_a"])
+    build_floor(db, d["org_b"], d["user_b"], weight=Decimal("777.77"))
+    for org, user in ((d["org_a"], d["user_a"]), (d["org_b"], d["user_b"])):
+        ai_settings.update(db, _tenant(org, user), enabled=True, monthly_cost_cap=Decimal(0), change_reason="isolation test")
+    b_event = insights.generate(db, _tenant(d["org_b"], d["user_b"], AP.GENERATE), "3m", "en", provider=FakeProvider()).event_id
+    a_event = insights.generate(db, _tenant(d["org_a"], d["user_a"], AP.GENERATE), "3m", "ar", provider=FakeProvider()).event_id
+
+    a_rows = insights.usage(db, d["org_a"].id)
+    assert [row.id for row in a_rows] == [a_event]
+    assert {(row.organization_id, row.user_id) for row in a_rows} == {(d["org_a"].id, d["user_a"].id)}
+    assert [row.id for row in insights.usage(db, d["org_b"].id)] == [b_event]
+
+
+def test_switching_one_organization_never_switches_the_other(db, isolated_tenants):
+    from app.ai.application import settings as ai_settings
+    from app.ai.infrastructure.models import AiOrganizationSettings
+    d = isolated_tenants
+    ai_settings.update(db, _tenant(d["org_b"], d["user_b"]), enabled=True, monthly_cost_cap=Decimal(5), change_reason="B on")
+    assert ai_settings.read(db, d["org_a"].id).enabled is False
+    b_row = db.query(AiOrganizationSettings).filter_by(organization_id=d["org_b"].id).one()
+    b_before = (b_row.enabled, b_row.monthly_cost_cap, b_row.changed_by, b_row.change_reason)
+
+    ai_settings.update(db, _tenant(d["org_a"], d["user_a"]), enabled=True, monthly_cost_cap=Decimal(9), change_reason="A on")
+    ai_settings.update(db, _tenant(d["org_a"], d["user_a"]), enabled=False, monthly_cost_cap=Decimal(1), change_reason="A off")
+    db.expire_all()
+    b_row = db.query(AiOrganizationSettings).filter_by(organization_id=d["org_b"].id).one()
+    assert (b_row.enabled, b_row.monthly_cost_cap, b_row.changed_by, b_row.change_reason) == b_before
+    assert ai_settings.read(db, d["org_b"].id).enabled is True and ai_settings.read(db, d["org_a"].id).enabled is False
+    assert db.query(AiOrganizationSettings).count() == 2

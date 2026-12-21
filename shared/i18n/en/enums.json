@@ -413,7 +413,10 @@
       "shipping:trips:read": "Read trips",
       "shipping:trips:manage": "Manage trips",
       "shipping:trips:dispatch": "Dispatch trips",
-      "shipping:trips:complete": "Complete trips"
+      "shipping:trips:complete": "Complete trips",
+      "ai:production_insights:generate": "Generate production insights",
+      "ai:settings:manage": "Manage AI settings",
+      "ai:usage:view": "View AI usage"
     },
     "permissionDescription": {
       "foundation:organization:read": "Shows the organization's profile and basic details.",
@@ -665,7 +668,10 @@
       "shipping:trips:read": "Views trips, delivery stops and manifests.",
       "shipping:trips:manage": "Creates trips, edits stops and notes, and cancels trips.",
       "shipping:trips:dispatch": "Records trip departure and dispatches its notes.",
-      "shipping:trips:complete": "Completes a trip after delivery outcomes are recorded."
+      "shipping:trips:complete": "Completes a trip after delivery outcomes are recorded.",
+      "ai:production_insights:generate": "Generates a draft summary of a production period; each section still needs its own production read permission.",
+      "ai:settings:manage": "Switches AI on or off for the organization and sets its monthly cost cap, with a required reason.",
+      "ai:usage:view": "Reads the organization's AI usage log: each attempt, its outcome and its cost."
     },
     "UsersStatus": {
       "active": "Active",
@@ -1388,6 +1394,18 @@
       "loss_summary": "Loss summary",
       "coverage_gap": "Orders without weights",
       "no_activity": "No activity"
+    },
+    "usageStatus": {
+      "succeeded": "Succeeded",
+      "disabled": "Disabled",
+      "forbidden": "No permission",
+      "rate_limited": "Too many requests",
+      "cost_cap_reached": "Monthly cost cap reached",
+      "provider_timeout": "Provider timed out",
+      "provider_error": "Provider error",
+      "output_rejected": "Output rejected",
+      "pending": "In progress",
+      "reservation_expired": "Reservation expired"
     }
   }
 }

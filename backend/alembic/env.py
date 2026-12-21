@@ -22,6 +22,7 @@ import app.core.security_models  # noqa: F401
 import app.workforce.infrastructure.models  # noqa: F401
 import app.masterdata.infrastructure.models  # noqa: F401
 import app.notifications.infrastructure.models  # noqa: F401
+import app.ai.infrastructure.models  # noqa: F401
 
 config = context.config
 
