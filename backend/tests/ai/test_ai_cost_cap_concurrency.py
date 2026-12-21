@@ -290,3 +290,49 @@ def test_a_correction_counts_in_its_original_month(pg):
         assert budget.correct(db, org.id, old.event_id, M / 2, now=NOW) is True
     assert _invariant(pg, org.id, Decimal(10) * M, NOW) == (0, 0)
     assert _invariant(pg, org.id, Decimal(10) * M, november) == (0, M / 2)
+
+
+# B-01 (Codex, PR #59): lowering the cap takes the same lock, so it never slips under a reservation ---------------------
+
+@pytest.mark.parametrize("lower_first", [True, False], ids=["lower-first", "reserve-first"])
+def test_lowering_the_cap_and_a_reservation_overlapping_keep_the_invariant(pg, lower_first):
+    from app.ai.application import settings as ai_settings
+    org, user = _organization(pg, 2 * M)
+    with pg() as db:
+        assert budget.reserve(db, _row(org, user), M, timeout_seconds=20, now=NOW).status == U.PENDING
+    results = {}
+
+    def lower():
+        with pg() as db:
+            try:
+                results["cap"] = ai_settings.update(db, tenant(org, user), enabled=True, monthly_cost_cap=M,
+                                                    change_reason="lower", now=NOW).monthly_cost_cap
+            except ai_settings.CapBelowCommitments as refused:
+                results["cap"] = refused
+
+    def reserve_b():
+        with pg() as db:
+            results["b"] = budget.reserve(db, _row(org, user), M, timeout_seconds=20, now=NOW).status
+
+    holder = pg()
+    threads, errors, more, more_errors = [], [], [], []
+    try:
+        budget.lock(holder, org.id)
+        first, second = (lower, reserve_b) if lower_first else (reserve_b, lower)
+        threads, errors = _run(first)
+        _waiting_on_lock(1)
+        more, more_errors = _run(second)
+        _waiting_on_lock(2)
+    finally:
+        holder.rollback()
+        holder.close()
+    _join(threads + more, errors + more_errors)
+
+    with pg() as db:
+        cap = db.query(AiOrganizationSettings).filter_by(organization_id=org.id).one().monthly_cost_cap
+    reserved, spent = _invariant(pg, org.id, cap, NOW)
+    if lower_first:  # the cap fell to A's reservation, so B no longer fits
+        assert (results["cap"], results["b"], cap, reserved) == (M, U.COST_CAP_REACHED, M, M)
+    else:  # B was admitted under the old cap, so lowering it below A + B is refused
+        assert isinstance(results["cap"], ai_settings.CapBelowCommitments) and results["cap"].committed == 2 * M
+        assert (results["b"], cap, reserved) == (U.PENDING, 2 * M, 2 * M)

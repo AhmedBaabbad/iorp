@@ -198,3 +198,25 @@ def test_each_rejected_output_is_settled_as_output_rejected_with_its_reason(db, 
     [row] = events(db, test_org)
     assert (row.status, row.claims_check, row.reject_reason) == (U.OUTPUT_REJECTED, U.CLAIMS_FAILED, reason)
     assert row.cost_actual is not None and row.cost_provisional is None and row.model == "fake-1"
+
+
+def test_a_provider_error_after_its_reservation_expired_answers_timeout_and_changes_nothing(db, test_org, test_user, floor, ai_on):
+    """B-02 (Codex, PR #59): the provider fails after a later reservation settled this one as stale. The settlement
+    touches nothing (the row is no longer pending), so the request answers ai_provider_timeout, and the row keeps
+    reservation_expired with its provisional cost and its stale settlement time."""
+    from datetime import timedelta
+    from app.core.utils import utc_now
+    switch_on(db, test_org, test_user, cap=Decimal(100))
+    other = dict(organization_id=test_org.id, user_id=test_user.id, feature=U.FEATURE, period_key="1w", language="en",
+                 prompt_version="production_insights_v1", contract_version="1")
+
+    def a_later_reservation_expires_this_one():
+        budget.reserve(db, other, Decimal(0), timeout_seconds=20, now=utc_now() + timedelta(minutes=5))
+    provider = FakeProvider(ERROR, price=PRICED, on_call=a_later_reservation_expires_this_one)
+    outcome = insights.generate(db, tenant(test_org, test_user), "3m", "ar", provider=provider)
+
+    assert (outcome.status, outcome.http_status, outcome.code) == (U.PROVIDER_TIMEOUT, 504, "ai_provider_timeout")
+    assert provider.calls == 1 and (outcome.output, outcome.payload, outcome.refs) == (None, None, None)
+    mine = next(r for r in events(db, test_org) if r.id == outcome.event_id)
+    assert (mine.status, mine.cost_provisional, mine.cost_actual) == (U.RESERVATION_EXPIRED, mine.reserved_cost, None)
+    assert mine.reserved_cost > 0 and mine.latency_ms is None and mine.cost_corrected_at is None  # the stale settlement stands

@@ -122,10 +122,15 @@ def generate(db: Session, tenant: TenantContext, period: Period, language: str, 
     except Exception:  # noqa: BLE001 - any adapter failure is a provider failure; its details never leave this block
         failed = U.PROVIDER_ERROR
     latency = _since(started)
+    # N-03 (Codex, PR #59), deferred to the first real adapter: spec §6.1 charges a provider_error its actual cost when
+    # the provider still reported tokens. `fake` reports none with an error, so a failure is always charged
+    # provisionally here; that adapter's error type will carry the tokens and settle them as cost_actual.
     if failed is not None:  # outside the except block: nothing below can attach the exception to a log record
         logger.warning("ai provider call failed: status=%s event=%s", failed, event_id)
-        budget.settle(db, tenant.organization_id, event_id, failed, cost=None, latency_ms=latency)
-        return _outcome(failed, event_id)
+        settled = budget.settle(db, tenant.organization_id, event_id, failed, cost=None, latency_ms=latency)
+        # Already settled as a stale reservation: the row stays reservation_expired at its provisional cost, and the
+        # request answers as a timeout, exactly like a late success (spec §6.3).
+        return _outcome(failed if settled else U.PROVIDER_TIMEOUT, event_id)
 
     verdict = claims.verify(answer.output, payload)
     status = U.SUCCEEDED if verdict.passed else U.OUTPUT_REJECTED
