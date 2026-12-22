@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
@@ -84,9 +85,21 @@ class Settings(BaseSettings):
     account_invitation_expiry_hours: int = Field(default=24, ge=1, le=72, alias="ACCOUNT_INVITATION_EXPIRY_HOURS")
     frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
     platform_frontend_url: str = Field(default="http://localhost:3000", alias="PLATFORM_FRONTEND_URL")
+    # AI-001 (spec §7.2, §10): generation is off everywhere until switched on, and runs only on the `fake` adapter until
+    # Ahmed approves the data and provider policy. A cap of 0 allows no call that costs anything.
+    ai_enabled: bool = Field(default=False, alias="IORP_AI_ENABLED")
+    ai_provider: str = Field(default="fake", min_length=1, alias="IORP_AI_PROVIDER")
+    ai_external_data_approved: bool = Field(default=False, alias="IORP_AI_EXTERNAL_DATA_APPROVED")
+    ai_timeout_seconds: float = Field(default=20, gt=0, le=120, alias="IORP_AI_TIMEOUT_SECONDS")
+    ai_default_monthly_cap: Decimal = Field(default=Decimal(0), ge=0, max_digits=12, decimal_places=6, alias="IORP_AI_DEFAULT_MONTHLY_CAP")
+    ai_cost_currency: str = Field(default="", max_length=3, alias="IORP_AI_COST_CURRENCY")  # open decision (spec §13)
+    ai_max_output_tokens: int = Field(default=1024, ge=1, le=8192, alias="IORP_AI_MAX_OUTPUT_TOKENS")
 
     @model_validator(mode="after")
     def validate_security_configuration(self):
+        if self.ai_provider != "fake" and not self.ai_external_data_approved:
+            raise ValueError("IORP_AI_PROVIDER other than fake requires IORP_AI_EXTERNAL_DATA_APPROVED=true "
+                             "(the data and provider policy must be approved first, AI-001 spec §10)")
         if self.platform_mfa_required and not self.platform_mfa_keys.strip():
             raise ValueError('Mandatory Platform MFA requires configured encryption keys')
         if self.platform_mfa_keys:

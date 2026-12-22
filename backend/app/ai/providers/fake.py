@@ -3,8 +3,11 @@
 In "valid" mode it derives correct claims from the payload by a fixed rule, so they always pass claims.verify. Each
 reject mode returns that same output with one deliberate fault, one per reject reason of spec §8.3; "timeout" and
 "error" raise. It sends nothing anywhere and keeps the last payload it received, so an isolation test can inspect it.
+`on_call`, if given, runs at the start of each call: the concurrency tests hold calls there on a barrier (spec §9.7).
 """
 import json
+import threading
+from collections.abc import Callable
 from decimal import Decimal
 
 from app.ai.domain import claims as C
@@ -119,23 +122,29 @@ def faulty_output(payload: dict, reason: str, *, extra_text: str = "") -> dict:
 
 class FakeProvider:
     name = "fake"
+    input_margin = 64
 
-    def __init__(self, mode: str = VALID, *, price: Price | None = None, message: str = "fake provider failure", extra_text: str = ""):
+    def __init__(self, mode: str = VALID, *, price: Price | None = None, message: str = "fake provider failure", extra_text: str = "",
+                 on_call: Callable[[], None] | None = None):
         if mode not in MODES:
             raise ValueError(f"unknown fake mode {mode}")
-        self.mode, self.price, self.message, self.extra_text = mode, price or Price(), message, extra_text
+        self.mode, self.price, self.message, self.extra_text, self.on_call = mode, price or Price(), message, extra_text, on_call
         self.calls = 0
         self.last_payload: dict | None = None
+        self._lock = threading.Lock()
 
     def generate(self, *, prompt_version: str, payload: dict, max_output_tokens: int, timeout_s: float) -> ProviderResult:
-        self.calls += 1
-        self.last_payload = payload
+        with self._lock:
+            self.calls += 1
+            self.last_payload = payload
+        if self.on_call is not None:
+            self.on_call()
         if self.mode == TIMEOUT:
             raise ProviderTimeout(self.message)
         if self.mode == ERROR:
             raise ProviderError(self.message)
         output = valid_output(payload) if self.mode == VALID else faulty_output(payload, self.mode, extra_text=self.extra_text)
-        sent = json.dumps(payload, sort_keys=True).encode("utf-8")
-        returned = json.dumps(output, sort_keys=True).encode("utf-8")
+        sent = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        returned = json.dumps(output, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         return ProviderResult(output=output, model="fake-1", input_tokens=len(sent),
                               output_tokens=min(len(returned), max_output_tokens))

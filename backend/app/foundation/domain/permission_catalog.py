@@ -14,6 +14,7 @@ from app.shipping.domain import permissions as shipping_permissions
 from app.procurement.domain import permissions as procurement_permissions
 from app.masterdata.domain import permissions as masterdata_permissions
 from app.notifications.domain import permissions as notification_permissions
+from app.ai.domain import permissions as ai_permissions
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ MODULE_NAMES = {
     "masterdata": {"en": "Master data", "ar": "البيانات الأساسية"},
     "workforce": {"en": "Human resources", "ar": "الموارد البشرية"},
     "notifications": {"en": "Notifications", "ar": "الإشعارات"},
+    "ai": {"en": "Artificial intelligence", "ar": "الذكاء الاصطناعي"},
 }
 
 RESOURCE_NAMES = {
@@ -77,6 +79,7 @@ RESOURCE_NAMES = {
     "receipts": ("Goods Receipts", "استلام المواد"), "purchase_orders": ("Purchase Orders", "أوامر الشراء"),
     "shipments": ("Shipments", "الشحنات"), "returns": ("Returns", "المرتجعات"), "settings": ("Settings", "الإعدادات"),
     "trips": ("Trips", "الرحلات"),
+    "production_insights": ("Production Insights", "ملخص الإنتاج"), "usage": ("AI Usage", "استخدام الذكاء الاصطناعي"),
     "policies": ("Policies", "السياسات"), "fulfilment": ("Fulfilment", "التنفيذ"),
     "members": ("Employees", "الموظفون"),
     "products": ("Products", "المنتجات"), "lists": ("Reference Lists", "القوائم المرجعية"),
@@ -84,6 +87,7 @@ RESOURCE_NAMES = {
 
 ACTION_NAMES = {
     "manage": ("Manage", "إدارة"),
+    "generate": ("Generate", "توليد"), "view": ("View", "عرض"),
     "override": ("Override", "تجاوز"),
     "resolve": ("Resolve", "معالجة"),
     "report": ("Report", "تقارير"),
@@ -228,6 +232,10 @@ MASTERDATA_PERMISSIONS = [_labelled(p, masterdata_permissions.LABELS)
 NOTIFICATION_PERMISSIONS = [_labelled(p, notification_permissions.LABELS)
                             for p in _resource_permissions(notification_permissions.MODULE, notification_permissions.RESOURCES)]
 
+# AI-001: generate, settings and usage, from ai/domain/permissions.py (none ends in :read, so no role gets them by itself).
+AI_PERMISSIONS = [_labelled(p, ai_permissions.LABELS)
+                  for p in _resource_permissions(ai_permissions.MODULE, ai_permissions.RESOURCES)]
+
 WORKFORCE_PERMISSIONS = _resource_permissions("workforce", {
     "members": ("read", "create", "update", "delete", "link_user"),
 })
@@ -261,7 +269,7 @@ def _named(permission: PermissionDefinition) -> PermissionDefinition:
 
 ALL_TENANT_PERMISSIONS = [_named(p) for p in (
     FOUNDATION_PERMISSIONS + COMMERCIAL_PERMISSIONS + PRODUCTION_PERMISSIONS
-    + QUALITY_PERMISSIONS + SHIPPING_PERMISSIONS + PROCUREMENT_PERMISSIONS + MASTERDATA_PERMISSIONS + WORKFORCE_PERMISSIONS + NOTIFICATION_PERMISSIONS
+    + QUALITY_PERMISSIONS + SHIPPING_PERMISSIONS + PROCUREMENT_PERMISSIONS + MASTERDATA_PERMISSIONS + WORKFORCE_PERMISSIONS + NOTIFICATION_PERMISSIONS + AI_PERMISSIONS
     + REPORTING_PERMISSIONS
 )]
 PERMISSION_BY_CODE = {permission.code: permission for permission in ALL_TENANT_PERMISSIONS}

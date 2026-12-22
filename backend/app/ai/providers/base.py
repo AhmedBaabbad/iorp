@@ -35,5 +35,6 @@ class ProviderTimeout(ProviderError):
 class ModelProvider(Protocol):
     name: str
     price: Price
+    input_margin: int  # tokens the adapter adds around the prompt and the payload (framing), for the reservation (§6.3)
 
     def generate(self, *, prompt_version: str, payload: dict, max_output_tokens: int, timeout_s: float) -> ProviderResult: ...
