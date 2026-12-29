@@ -23,8 +23,21 @@ def test_a_change_is_recorded_with_who_when_why_and_its_activity(db, test_org, t
     assert view.changed_at is not None
     logs = db.query(TenantActivityLog).filter_by(organization_id=test_org.id, action=ai_settings.ACTION).order_by(TenantActivityLog.created_at).all()
     assert len(logs) == 2 and {log.actor_id for log in logs} == {test_user.id} and logs[0].entity_type == "ai_settings"
-    assert logs[1].details["before"] == {"enabled": True, "monthly_cost_cap": "12.500000"}
-    assert logs[1].details["after"] == {"enabled": False, "monthly_cost_cap": "3.000000"} and logs[1].details["reason"] == "switched for the test"
+    assert logs[0].details["enabled"] == {"before": None, "after": True}
+    assert logs[1].details == {"enabled": {"before": True, "after": False},
+                               "monthly_cost_cap": {"before": "12.500000", "after": "3.000000"}, "reason": "switched for the test"}
+
+
+def test_the_change_reads_in_both_languages_on_the_activity_screens(db, test_org, test_user):
+    """N-02 (Codex, PR #59): ai_settings.updated has its own words, and its details read field by field."""
+    from app.foundation.domain import log_words as W
+    switch_on(db, test_org, test_user, cap=Decimal("12.5"))
+    switch_on(db, test_org, test_user, cap=Decimal(3), enabled=False)
+    log = db.query(TenantActivityLog).filter_by(organization_id=test_org.id, action=ai_settings.ACTION).order_by(TenantActivityLog.created_at).all()[-1]
+    assert W.describe(log.action, log.details, "en") == "AI settings changed"
+    assert W.describe(log.action, log.details, "ar") == "تعديل إعدادات الذكاء الاصطناعي"
+    assert W.detail_text(log.details, "en") == "Enabled: yes → no · Monthly cost cap: 12.500000 → 3.000000 · Reason: switched for the test"
+    assert W.detail_text(log.details, "ar") == "مفعّل: نعم → لا · السقف الشهري للتكلفة: 12.500000 → 3.000000 · السبب: switched for the test"
 
 
 @pytest.mark.parametrize("reason, cap, message", [("", Decimal(1), "reason"), ("   ", Decimal(1), "reason"), ("why", Decimal(-1), "negative"), ("why", Decimal("1000000"), "too large")])
