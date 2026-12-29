@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-23 (AI-001c) · `main` at `690488f`.
+Last updated: 2026-12-29 (AI-001c) · `main` at `690488f`.
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -22,7 +22,7 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI | AI-001c, branch `ai/001c-integration`: the generation, settings and usage routes, AR/EN rendering from local templates with refs re-linked inside IORP, the screens (generate on the production board, AI settings, AI usage), the `ai:*` permissions for existing organizations (N-01), the activity-log words for AI settings (N-02), and the evaluation plan with `fake`. Last of three PRs; `fake` provider only | Claude Code | **In progress** |
+| AI | AI-001c, branch `ai/001c-integration`: the generation, settings and usage routes; AR/EN rendering from local templates, with refs re-linked inside IORP; three AR/EN screens under a new «Artificial intelligence» sidebar section (production summary, AI settings, AI usage). Also: the `ai:*` permissions for existing organizations (N-01, migration `f6a1b2r0`, an exception Ahmed approved); the activity-log words for AI settings (N-02); and the evaluation E01–E12 × AR/EN with R01–R09 on `fake`. Last of three PRs; `fake` provider only. Status of AI-001: **Implemented** (awaiting Codex review; report [AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)) | Claude Code | **Implemented** |
 
 ## Next (awaiting decision)
 
