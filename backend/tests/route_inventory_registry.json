@@ -231,6 +231,14 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "GET /api/v1/ai/settings": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "tests/security/test_ai_isolation.py: each organization reads and changes only its own settings"
+  },
+  "GET /api/v1/ai/usage": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "tests/security/test_ai_isolation.py: the usage ledger of one organization never shows another's rows"
+  },
   "GET /api/v1/announcements": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -1263,6 +1271,10 @@
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
   },
+  "POST /api/v1/ai/production-insights": {
+    "category": "dynamic_resource_policy",
+    "isolation_coverage": "tests/security/test_ai_isolation.py: the organization comes from the session; organization_id in the body is refused"
+  },
   "POST /api/v1/announcements": {
     "category": "tenant_collection_or_operation",
     "isolation_coverage": "requires_route_specific_evidence"
@@ -2046,6 +2058,10 @@
   "POST /api/v1/workforce-members/{member_id}/link-user": {
     "category": "tenant_resource_operation",
     "isolation_coverage": "requires_route_specific_evidence"
+  },
+  "PUT /api/v1/ai/settings": {
+    "category": "tenant_collection_or_operation",
+    "isolation_coverage": "tests/security/test_ai_isolation.py: each organization reads and changes only its own settings"
   },
   "PUT /api/v1/commercial/complaints/{cid}/items": {
     "category": "tenant_resource_operation",
