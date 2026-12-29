@@ -1,0 +1,33 @@
+{
+  "metrics": {
+    "cards.produced": "الإنتاج",
+    "cards.downtime_hours": "التوقفات",
+    "cards.completed_orders": "الأوامر المكتملة",
+    "cards.on_time_pct": "الإكمال في الموعد",
+    "cards.active_orders": "الأوامر النشطة",
+    "cards.on_hold_orders": "الأوامر الموقوفة",
+    "cards.waiting_demands": "الطلبات المنتظرة للتخطيط"
+  },
+  "directions": {
+    "up": "أعلى من الفترة السابقة",
+    "down": "أقل من الفترة السابقة",
+    "flat": "دون تغيير عن الفترة السابقة"
+  },
+  "units": {
+    "pct": "{value}%",
+    "hours": "{value} ساعة",
+    "count": "{value}",
+    "quantity": "{value} {symbol}"
+  },
+  "templates": {
+    "period_value": "{metric} في الفترة: {value}.",
+    "trend": "{metric}: {current} في هذه الفترة مقابل {previous} في الفترة السابقة، {direction}.",
+    "highest_loss_order": "أعلى فقد في الأمر {order}، بفقد كلي {value} من وزنه المخطط.",
+    "top_downtime_category": "أكبر فئات التوقف {category}، بمجموع {value}.",
+    "loss_summary": "الفقد الكلي المرجّح {total} من الوزن المخطط.",
+    "loss_summary_waste": "الفقد الكلي المرجّح {total} من الوزن المخطط، منه هدر تشغيلي {waste}.",
+    "loss_coverage": "تغطي أرقام الفقد {with_weights} من {orders} من الأوامر المكتملة؛ ولم تدخلها الأوامر ناقصة الأوزان ({missing}).",
+    "coverage_gap": "أوامر مكتملة أوزانها ناقصة فلم تدخل أرقام الفقد: {value}.",
+    "no_activity": "لم يُسجَّل نشاط إنتاج في هذه الفترة."
+  }
+}

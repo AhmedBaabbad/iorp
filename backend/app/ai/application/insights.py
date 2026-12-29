@@ -11,7 +11,7 @@ cost under the organization lock, one provider call (no retry), the claims check
 
 Never stored or logged: the payload, the filled prompt, the provider's output, the refs table and the order numbers,
 or a provider exception's message or traceback. A provider failure is logged with its status and ledger id only.
-Rendering the text from local templates and the route arrive with AI-001c; `Outcome` carries what they need.
+The route (app/ai/api/routes.py) writes the text from local templates (render.py) with what `Outcome` carries.
 """
 import logging
 import time
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.ai.application import budget
@@ -42,8 +43,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, repr=False)
 class Outcome:
-    """What one request ended with. `output`, `payload` and `refs` are set only when it succeeded (for the local
-    templates of AI-001c, in memory only); a refusal or failure carries its status and code and nothing else."""
+    """What one request ended with. `output`, `payload`, `refs` and `sections` are set only when it succeeded (for
+    the local templates, in memory only); a refusal or failure carries its status and code and nothing else."""
     status: str
     http_status: int
     code: str | None
@@ -51,6 +52,7 @@ class Outcome:
     output: dict | None = None
     payload: dict | None = None
     refs: dict[str, OrderRef] | None = None
+    sections: tuple[str, ...] | None = None
 
     def __repr__(self) -> str:  # never the payload, the output or the refs, even by accident in a log line
         return f"Outcome(status={self.status!r}, event_id={self.event_id})"
@@ -133,6 +135,9 @@ def generate(db: Session, tenant: TenantContext, period: Period, language: str, 
         return _outcome(failed if settled else U.PROVIDER_TIMEOUT, event_id)
 
     verdict = claims.verify(answer.output, payload)
+    if verdict.passed and not _refs_known(verdict.insights, result.refs):
+        # Every "Order n" must map back to a real order (spec §5); one that does not drops the whole summary.
+        verdict = claims.Verdict(False, claims.REF_SWAP)
     status = U.SUCCEEDED if verdict.passed else U.OUTPUT_REJECTED
     actual = budget.actual_cost(provider.price, answer.input_tokens, answer.output_tokens)
     if actual is not None and actual > cost:
@@ -146,14 +151,26 @@ def generate(db: Session, tenant: TenantContext, period: Period, language: str, 
         return _outcome(U.PROVIDER_TIMEOUT, event_id)
     if not verdict.passed:
         return _outcome(U.OUTPUT_REJECTED, event_id)
-    return _outcome(U.SUCCEEDED, event_id, output={"insights": list(verdict.insights)}, payload=payload, refs=dict(result.refs))
+    return _outcome(U.SUCCEEDED, event_id, output={"insights": list(verdict.insights)}, payload=payload, refs=dict(result.refs),
+                    sections=tuple(sections))
+
+
+def _refs_known(insights, refs: dict[str, OrderRef]) -> bool:
+    """Whether every order reference the claims name is in the refs table (the payload's own orders always are)."""
+    named = {c["ref"] for i in insights for c in i["claims"] if c["metric_key"].startswith("orders_loss.")}
+    return named <= set(refs)
 
 
 def _since(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
 
+def usage_statement(organization_id: UUID) -> Select:
+    """The organization's ledger, newest first, ending with the id so a page never repeats a row (ARCH-PAGE-001)."""
+    return (select(AiUsageEvent).where(AiUsageEvent.organization_id == organization_id)
+            .order_by(AiUsageEvent.created_at.desc(), AiUsageEvent.id.desc()))
+
+
 def usage(db: Session, organization_id: UUID, *, limit: int = 50, offset: int = 0) -> list[AiUsageEvent]:
-    """The organization's ledger, newest first (the usage screen of AI-001c reads it page by page)."""
-    return (db.query(AiUsageEvent).filter(AiUsageEvent.organization_id == organization_id)
-            .order_by(AiUsageEvent.created_at.desc(), AiUsageEvent.id).limit(limit).offset(offset).all())
+    """One slice of the organization's ledger, newest first (the usage screen reads it through usage_statement)."""
+    return list(db.scalars(usage_statement(organization_id).limit(limit).offset(offset)))
