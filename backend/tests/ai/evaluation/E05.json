@@ -1,0 +1,42 @@
+{
+  "attention_counts": {
+    "open_downtime": 0,
+    "overdue_orders": null,
+    "waiting_demands": null
+  },
+  "cards": {
+    "active_orders": null,
+    "completed_orders": null,
+    "downtime_hours": {
+      "previous": "0.0",
+      "value": "19.0"
+    },
+    "on_hold_orders": null,
+    "on_time_pct": null,
+    "produced": null,
+    "waiting_demands": null
+  },
+  "contract_version": "1",
+  "downtime_by_category": [
+    {
+      "category": "breakdown",
+      "hours": "10.0"
+    },
+    {
+      "category": "material_shortage",
+      "hours": "6.0"
+    },
+    {
+      "category": "quality_issue",
+      "hours": "3.0"
+    }
+  ],
+  "loss": null,
+  "orders_by_status": null,
+  "orders_loss": null,
+  "period": {
+    "key": "3m"
+  },
+  "series": null,
+  "unit": null
+}
