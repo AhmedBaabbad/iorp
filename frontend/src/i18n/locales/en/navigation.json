@@ -29,7 +29,8 @@
     "administration": "Administration",
     "shipping": "Shipping",
     "procurement": "Procurement",
-    "masterData": "Master data"
+    "masterData": "Master data",
+    "ai": "Artificial intelligence"
   },
   "links": {
     "productionReports": "Report center",
@@ -79,6 +80,9 @@
     "purchaseOrders": "Purchase orders",
     "products": "Products",
     "generalSettings": "General settings",
+    "aiProductionInsights": "Production summary",
+    "aiSettings": "AI settings",
+    "aiUsage": "AI usage",
     "referenceLists": "Reference lists",
     "productionDashboard": "Production dashboard",
     "commercialDashboard": "Dashboard · Customers & sales",

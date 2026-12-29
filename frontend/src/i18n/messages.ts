@@ -95,8 +95,10 @@ export async function loadMessages(locale: Locale) {
   const masterdata = await readLocaleFile(locale, "masterdata.json");
   const notifications = await readLocaleFile(locale, "notifications.json");
   const logs = await readLocaleFile(locale, "logs.json");
+  const ai = await readLocaleFile(locale, "ai.json");
   const { shared, aliases } = await sharedMessages(locale);
   return attachEnumAliases({
+    ai,
     notifications,
     logs,
     reports,
