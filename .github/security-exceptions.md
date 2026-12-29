@@ -11,8 +11,12 @@
 **Pillow evidence, 2026-12-29 (SEC-DEP-003):**
 
 ```text
-git grep -n -i -E 'ImageMath|_imagingmath|lambda_eval|unsafe_eval' -- backend/app frontend/src scripts infra shared
-No matches (exit 1).
+git grep -n -i -E 'ImageMath|_imagingmath|lambda_eval|unsafe_eval' -- .
+5 matching lines, only in .github/security-exceptions.md and docs/architecture/RISK_REGISTER.md (exit 0).
+No source-code matches, including backend/scripts and tests.
+
+git grep -n -i -E 'ImageMath|_imagingmath|lambda_eval|unsafe_eval' -- '*.py'
+No matches in tracked Python files anywhere in the repository (exit 1).
 
 git grep -n -E 'from PIL|import PIL' -- backend/app
 backend/app/core/files.py:20:from PIL import Image, ImageOps, UnidentifiedImageError
@@ -30,7 +34,8 @@ passed **65 tests** (one existing Starlette deprecation warning). Tests used an
 isolated SQLite database and a workspace-local temporary directory.
 [Baseline main CI](https://github.com/AhmedBaabbad/iorp/actions/runs/51181758369)
 passed at `690488f3388fabe80b7da258261529a4a8d63c25`; this does not validate the
-SEC-DEP-003 documentation changes. Branch CI remains pending approval and publication.
+SEC-DEP-003 documentation changes. [Branch CI](https://github.com/AhmedBaabbad/iorp/actions/runs/52547242345)
+passed **9/9 jobs** on `ec1bafc7b058395985a22925207f1559122655b9` (PR #61).
 
 **Resolved on 2026-12-23** (SEC-DEP-002). Both locks move pypdf from 6.21.4
 to [7.2.0](https://pypi.org/project/pypdf/7.2.0/) for
