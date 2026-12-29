@@ -76,11 +76,11 @@ class ProductionDashboard:
          .join(WorkCenter, WorkCenter.id == ProductionOrder.work_center_id)
          .where(ProductionResultEntry.organization_id == self.org, ProductionResultEntry.created_at >= w.at(w.previous_start),
                 ProductionResultEntry.created_at < w.at(w.end))).all()
-        measured = []  # (day, unit, amount, loss, reason, product, center)
+        measured = []  # (day, unit, amount, loss, reason, product, center, reason_label)
         for created_at, quantity, unit, sq, su, is_loss, reason, disposition, product, center in rows:
             kg = _kg(quantity, unit, sq, su)
             measured.append((as_day(created_at), "kg" if kg is not None else unit, kg if kg is not None else Decimal(quantity), is_loss,
-                             reason or disposition, product, center))
+                             reason or disposition, product, center, reason))
         # Kilograms when the floor records weights; otherwise the unit it records the most (never two units added up).
         volume = defaultdict(lambda: ZERO)
         for _, u, amount, *_ in measured:
@@ -88,13 +88,16 @@ class ProductionDashboard:
         unit = "kg" if volume.get("kg") else max(volume, key=volume.get, default="kg")
         good, loss = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
         by_product, by_center, by_reason = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
-        for day, u, amount, is_loss, reason, product, center in measured:
+        reason_labels = {}
+        for day, u, amount, is_loss, reason, product, center, reason_label in measured:
             if u != unit:
                 continue
             (loss if is_loss else good)[day] += amount
             if w.start <= day < w.end:
                 if is_loss:
                     by_reason[reason or "other"] += amount
+                    if reason_label:
+                        reason_labels[reason] = reason_label  # User-entered data, not a WasteCategory enum.
                 else:
                     by_product[product] += amount
                     by_center[center] += amount
@@ -108,7 +111,7 @@ class ProductionDashboard:
         board.series.append(Series(key="scrap", unit=unit, points=points(w, loss)))
         # Work-center names are user-entered single-language data, not enum keys.
         board.breakdowns.append(breakdown("output_by_center", list(by_center.items()), unit=unit, labels={k: k for k in by_center}, limit=8))
-        board.breakdowns.append(breakdown("scrap_by_reason", list(by_reason.items()), unit=unit, limit=8))
+        board.breakdowns.append(breakdown("scrap_by_reason", list(by_reason.items()), unit=unit, labels=reason_labels, limit=8))
         top = sorted(by_product.items(), key=lambda kv: kv[1], reverse=True)[:6]
         board.rankings.append(Ranking(key="top_products", unit=unit, items=[RankItem(key=k, value=v) for k, v in top]))
 

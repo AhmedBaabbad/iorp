@@ -59,6 +59,7 @@ class ShippingDashboard:
         city_names = list_names(self.db, self.org, "city", (row.delivery_city for row in rows), current_lang())
         dispatched, weight, delivered, failed = defaultdict(int), defaultdict(lambda: ZERO), defaultdict(int), defaultdict(int)
         by_customer, by_city = defaultdict(lambda: ZERO), defaultdict(int)
+        customer_labels = {}
         settled_ok, settled_all = defaultdict(int), defaultdict(int)
         for dispatched_at, delivered_at, failed_at, status, gate, customer, customer_id, city in rows:
             if dispatched_at:
@@ -66,7 +67,10 @@ class ShippingDashboard:
                 dispatched[day] += 1
                 weight[day] += Decimal(gate or 0)
                 if w.start <= day < w.end:
-                    by_customer[(customer_names.get(customer_id, customer), customer_id)] += Decimal(gate or 0)
+                    # A renamed customer is still one customer; legacy notes without an id use their saved name.
+                    customer_key = (customer_id, None if customer_id else customer)
+                    by_customer[customer_key] += Decimal(gate or 0)
+                    customer_labels[customer_key] = customer_names.get(customer_id, customer)
                     by_city[city or "—"] += 1
             if delivered_at and status in RECEIVED:
                 delivered[as_day(delivered_at)] += 1
@@ -89,9 +93,11 @@ class ShippingDashboard:
         board.series.append(Series(key="dispatched", points=points(w, dispatched)))
         board.series.append(Series(key="delivered", points=points(w, delivered)))
         board.breakdowns.append(breakdown("deliveries_by_city", list(by_city.items()), labels=city_names, limit=8))
-        top = sorted(by_customer.items(), key=lambda kv: kv[1], reverse=True)[:6]
+        top = sorted(((key, value) for key, value in by_customer.items() if value > ZERO),
+                     key=lambda kv: (-kv[1], str(kv[0][0] or kv[0][1])))[:6]
         board.rankings.append(Ranking(key="top_customers", unit="kg", items=[
-            RankItem(label=name, value=v, href=f"/customers/{customer_id}" if customer_id else None) for (name, customer_id), v in top]))
+            RankItem(key=str(customer_id) if customer_id else name, label=customer_labels[(customer_id, name)], value=v,
+                     href=f"/customers/{customer_id}" if customer_id else None) for (customer_id, name), v in top]))
 
         statuses = dict(self.db.execute(select(Shipment.status, func.count(Shipment.id)).where(
             Shipment.organization_id == self.org, Shipment.status.in_((rules.DRAFT, rules.READY, rules.DISPATCHED, rules.NOT_DELIVERED)))
