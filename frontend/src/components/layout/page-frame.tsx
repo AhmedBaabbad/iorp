@@ -48,6 +48,7 @@ import { Q, QUALITY_REPORTS } from "@/lib/quality-permissions";
 import { S } from "@/lib/shipping-permissions";
 import { PR } from "@/lib/procurement-permissions";
 import { MD } from "@/lib/masterdata-permissions";
+import { AI } from "@/lib/ai-permissions";
 
 type PageFrameProps = {
   title: string;
@@ -220,6 +221,16 @@ const staticNavGroups: StaticNavGroup[] = [
       { href: "/master-data/lists", labelKey: "links.referenceLists", permission: MD.LISTS_READ },
       { href: "/shipping-directory", labelKey: "links.transportDirectory", permission: "shipping:directory:read" },
       { href: "/master-data/settings", labelKey: "links.generalSettings", permission: MD.SETTINGS_READ },
+    ],
+  },
+  {
+    // AI-001c: the production summary, and its settings and usage ledger, each behind its own ai:* permission.
+    labelKey: "sections.ai",
+    icon: IconLayers,
+    links: [
+      { href: "/ai/production-insights", labelKey: "links.aiProductionInsights", permission: AI.GENERATE },
+      { href: "/ai/settings", labelKey: "links.aiSettings", permission: AI.SETTINGS_MANAGE },
+      { href: "/ai/usage", labelKey: "links.aiUsage", permission: AI.USAGE_VIEW },
     ],
   },
   {
@@ -566,6 +577,7 @@ function formatSectionLabel(section: string | undefined, t: (key: string) => str
     CAPA: "sections.capa",
     Shipping: "sections.shipping",
     Administration: "sections.administration",
+    AI: "sections.ai",
   };
 
   return t(sectionKeys[section ?? "Commercial"] ?? "sections.commercial");

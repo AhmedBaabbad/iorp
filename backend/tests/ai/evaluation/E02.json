@@ -1,0 +1,49 @@
+{
+  "attention_counts": {
+    "open_downtime": 0,
+    "overdue_orders": 0,
+    "waiting_demands": 0
+  },
+  "cards": {
+    "active_orders": 0,
+    "completed_orders": {
+      "previous": "0",
+      "value": "0"
+    },
+    "downtime_hours": {
+      "previous": "0.0",
+      "value": "0.0"
+    },
+    "on_hold_orders": 0,
+    "on_time_pct": {
+      "previous": null,
+      "value": null
+    },
+    "produced": {
+      "previous": "0",
+      "value": "0"
+    },
+    "waiting_demands": 0
+  },
+  "contract_version": "1",
+  "downtime_by_category": [],
+  "loss": {
+    "orders_count": 0,
+    "orders_missing_weights": 0,
+    "orders_with_weights": 0,
+    "planned_kg": "0",
+    "total_loss_kg": "0",
+    "total_loss_pct": null,
+    "waste_kg": "0",
+    "waste_pct": null
+  },
+  "orders_by_status": [],
+  "orders_loss": [],
+  "period": {
+    "key": "1w"
+  },
+  "series": {
+    "produced": []
+  },
+  "unit": "kg"
+}

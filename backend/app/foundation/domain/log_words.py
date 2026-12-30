@@ -41,6 +41,7 @@ ENTITIES: dict[str, tuple[str, str]] = {
     'role_assignment': ('أدوار مستخدم', 'User roles'),
     'delegation': ('تفويض اعتماد', 'Approval delegation'),
     'announcement': ('إعلان', 'Announcement'),
+    'ai_settings': ('إعدادات الذكاء الاصطناعي', 'AI settings'),
     'complaint': ('شكوى عميل', 'Customer complaint'),
     'quote': ('عرض سعر', 'Quotation'),
     'sample': ('عينة', 'Sample'),
@@ -202,6 +203,8 @@ FIELDS: dict[str, tuple[str, str]] = {
     'month': ('الشهر', 'Month'),
     'rows': ('عدد الأسطر', 'Rows'),
     'automatic': ('تلقائيًا', 'Automatically'),
+    'enabled': ('مفعّل', 'Enabled'),
+    'monthly_cost_cap': ('السقف الشهري للتكلفة', 'Monthly cost cap'),
 }
 
 VALUES: dict[str, tuple[str, str]] = {
@@ -265,6 +268,7 @@ EXACT: dict[str, tuple[str, str]] = {
     "ncr_report.investigate": ("تسجيل السبب الجذري في تقرير عدم مطابقة", "Non-conformance root cause recorded"),
     "return.requested": ("تسجيل مرتجع عميل", "Customer return registered"),
     "production_order.allocation_added": ("إضافة كمية مخصصة إلى أمر إنتاج", "Quantity allocated to a production order"),
+    "ai_settings.updated": ("تعديل إعدادات الذكاء الاصطناعي", "AI settings changed"),
 }
 
 PRODUCTION_STATUS_CHANGED = "production_order.status_changed"

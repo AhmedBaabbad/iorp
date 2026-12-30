@@ -1,0 +1,33 @@
+{
+  "metrics": {
+    "cards.produced": "Production",
+    "cards.downtime_hours": "Downtime",
+    "cards.completed_orders": "Completed orders",
+    "cards.on_time_pct": "On-time completion",
+    "cards.active_orders": "Active orders",
+    "cards.on_hold_orders": "Orders on hold",
+    "cards.waiting_demands": "Demands waiting for planning"
+  },
+  "directions": {
+    "up": "higher than the previous period",
+    "down": "lower than the previous period",
+    "flat": "unchanged from the previous period"
+  },
+  "units": {
+    "pct": "{value}%",
+    "hours": "{value} hours",
+    "count": "{value}",
+    "quantity": "{value} {symbol}"
+  },
+  "templates": {
+    "period_value": "{metric} in the period: {value}.",
+    "trend": "{metric}: {current} in this period against {previous} in the previous period, {direction}.",
+    "highest_loss_order": "The highest loss is order {order}, with a total loss of {value} of its planned weight.",
+    "top_downtime_category": "The largest downtime category is {category}, with {value}.",
+    "loss_summary": "The weighted total loss is {total} of the planned weight.",
+    "loss_summary_waste": "The weighted total loss is {total} of the planned weight, of which operational waste is {waste}.",
+    "loss_coverage": "These loss figures cover {with_weights} of {orders} completed orders; orders with incomplete weights ({missing}) are left out.",
+    "coverage_gap": "Completed orders with incomplete weights, left out of the loss figures: {value}.",
+    "no_activity": "No production activity was recorded in this period."
+  }
+}

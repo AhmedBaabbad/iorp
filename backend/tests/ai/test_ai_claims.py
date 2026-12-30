@@ -31,7 +31,7 @@ def test_the_fake_providers_valid_claims_pass(payload):
     verdict = verify(result.output, payload)
     assert verdict.passed and verdict.reject_reason is None
     types = [i["type"] for i in verdict.insights]
-    assert types == ["trend", "loss_summary", "coverage_gap", "highest_loss_order", "top_downtime_category", "period_value"]
+    assert types == ["trend", "trend", "loss_summary", "coverage_gap", "highest_loss_order", "top_downtime_category", "period_value"]
     highest = next(i for i in verdict.insights if i["type"] == "highest_loss_order")["claims"][0]
     assert (highest["ref"], highest["value"]) == ("Order 1", "8.00")
 

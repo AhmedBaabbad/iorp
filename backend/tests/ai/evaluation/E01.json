@@ -1,0 +1,193 @@
+{
+  "attention_counts": {
+    "open_downtime": 0,
+    "overdue_orders": 0,
+    "waiting_demands": 1
+  },
+  "cards": {
+    "active_orders": 0,
+    "completed_orders": {
+      "previous": "0",
+      "value": "30"
+    },
+    "downtime_hours": {
+      "previous": "0.0",
+      "value": "19.0"
+    },
+    "on_hold_orders": 0,
+    "on_time_pct": {
+      "previous": null,
+      "value": "100.0"
+    },
+    "produced": {
+      "previous": "0",
+      "value": "29115.000"
+    },
+    "waiting_demands": 1
+  },
+  "contract_version": "1",
+  "downtime_by_category": [
+    {
+      "category": "breakdown",
+      "hours": "10.0"
+    },
+    {
+      "category": "material_shortage",
+      "hours": "6.0"
+    },
+    {
+      "category": "quality_issue",
+      "hours": "3.0"
+    }
+  ],
+  "loss": {
+    "orders_count": 30,
+    "orders_missing_weights": 0,
+    "orders_with_weights": 30,
+    "planned_kg": "30000.000",
+    "total_loss_kg": "885.000",
+    "total_loss_pct": "2.95",
+    "waste_kg": "150.000",
+    "waste_pct": "0.50"
+  },
+  "orders_by_status": [
+    {
+      "count": 30,
+      "status": "completed"
+    }
+  ],
+  "orders_loss": [
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 1",
+      "total_loss_pct": "4.40",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 2",
+      "total_loss_pct": "4.30",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 3",
+      "total_loss_pct": "4.20",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 4",
+      "total_loss_pct": "4.10",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 5",
+      "total_loss_pct": "4.00",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 6",
+      "total_loss_pct": "3.90",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 7",
+      "total_loss_pct": "3.80",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 8",
+      "total_loss_pct": "3.70",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 9",
+      "total_loss_pct": "3.60",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 10",
+      "total_loss_pct": "3.50",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 11",
+      "total_loss_pct": "3.40",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 12",
+      "total_loss_pct": "3.30",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 13",
+      "total_loss_pct": "3.20",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 14",
+      "total_loss_pct": "3.10",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 15",
+      "total_loss_pct": "3.00",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 16",
+      "total_loss_pct": "2.90",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 17",
+      "total_loss_pct": "2.80",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 18",
+      "total_loss_pct": "2.70",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 19",
+      "total_loss_pct": "2.60",
+      "waste_pct": "0.50"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 20",
+      "total_loss_pct": "2.50",
+      "waste_pct": "0.50"
+    }
+  ],
+  "period": {
+    "key": "3m"
+  },
+  "series": {
+    "produced": [
+      {
+        "day": 88,
+        "value": "29115.000"
+      }
+    ]
+  },
+  "unit": "kg"
+}

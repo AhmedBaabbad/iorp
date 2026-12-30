@@ -184,6 +184,7 @@ from app.core.interfaces.user_directory import register_user_directory  # noqa: 
 from app.foundation.application.user_directory import FoundationUserDirectory  # noqa: E402
 from app.notifications.application.service import NotificationProvider  # noqa: E402
 from app.notifications.api.routes import announcements as announcements_router, router as notifications_router  # noqa: E402
+from app.ai.api.routes import router as ai_router  # noqa: E402
 register_user_directory(FoundationUserDirectory())
 register_notifications(NotificationProvider())
 from app.core.interfaces.audit_trail import register_audit_trail  # noqa: E402
@@ -267,6 +268,7 @@ app.include_router(branding_router, prefix=settings.api_prefix)
 app.include_router(delegations_router, prefix=settings.api_prefix)
 app.include_router(approvals_router, prefix=settings.api_prefix)
 app.include_router(notifications_router, prefix=settings.api_prefix)
+app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(announcements_router, prefix=settings.api_prefix)
 app.include_router(reporting_router, prefix=settings.api_prefix)
 app.include_router(customer_reports_router, prefix=settings.api_prefix)

@@ -29,7 +29,8 @@
     "administration": "الإدارة",
     "shipping": "الشحن والتسليم",
     "procurement": "المشتريات",
-    "masterData": "البيانات الأساسية"
+    "masterData": "البيانات الأساسية",
+    "ai": "الذكاء الاصطناعي"
   },
   "links": {
     "productionReports": "مركز التقارير",
@@ -79,6 +80,9 @@
     "purchaseOrders": "أوامر الشراء",
     "products": "المنتجات",
     "generalSettings": "الإعدادات العامة",
+    "aiProductionInsights": "ملخص الإنتاج",
+    "aiSettings": "إعدادات الذكاء الاصطناعي",
+    "aiUsage": "استخدام الذكاء الاصطناعي",
     "referenceLists": "القوائم المرجعية",
     "productionDashboard": "لوحة الإنتاج",
     "commercialDashboard": "لوحة العملاء والمبيعات",
