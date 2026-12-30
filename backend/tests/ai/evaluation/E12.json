@@ -1,0 +1,77 @@
+{
+  "attention_counts": {
+    "open_downtime": 0,
+    "overdue_orders": 0,
+    "waiting_demands": 1
+  },
+  "cards": {
+    "active_orders": 0,
+    "completed_orders": {
+      "previous": "0",
+      "value": "2"
+    },
+    "downtime_hours": {
+      "previous": "0.0",
+      "value": "5.0"
+    },
+    "on_hold_orders": 0,
+    "on_time_pct": {
+      "previous": null,
+      "value": "100.0"
+    },
+    "produced": {
+      "previous": "0",
+      "value": "1930.000"
+    },
+    "waiting_demands": 1
+  },
+  "contract_version": "1",
+  "downtime_by_category": [
+    {
+      "category": "breakdown",
+      "hours": "5.0"
+    }
+  ],
+  "loss": {
+    "orders_count": 2,
+    "orders_missing_weights": 0,
+    "orders_with_weights": 2,
+    "planned_kg": "2000.000",
+    "total_loss_kg": "70.000",
+    "total_loss_pct": "3.50",
+    "waste_kg": "10.000",
+    "waste_pct": "0.50"
+  },
+  "orders_by_status": [
+    {
+      "count": 2,
+      "status": "completed"
+    }
+  ],
+  "orders_loss": [
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 1",
+      "total_loss_pct": "5.00",
+      "waste_pct": "1.00"
+    },
+    {
+      "exceeds_planned_weight": false,
+      "ref": "Order 2",
+      "total_loss_pct": "2.00",
+      "waste_pct": "0.00"
+    }
+  ],
+  "period": {
+    "key": "3m"
+  },
+  "series": {
+    "produced": [
+      {
+        "day": 88,
+        "value": "1930.000"
+      }
+    ]
+  },
+  "unit": "kg"
+}

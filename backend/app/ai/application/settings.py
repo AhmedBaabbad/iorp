@@ -69,7 +69,7 @@ def update(db: Session, tenant: TenantContext, *, enabled: bool, monthly_cost_ca
         reserved, spent = totals(db, organization_id, month_start(now))
         if monthly_cost_cap < spent + reserved:
             raise CapBelowCommitments(spent + reserved)
-        before = None if row is None else {"enabled": row.enabled, "monthly_cost_cap": str(row.monthly_cost_cap)}
+        before_enabled, before_cap = (None, None) if row is None else (row.enabled, str(row.monthly_cost_cap))
         if row is None:
             row = AiOrganizationSettings(organization_id=organization_id)
             db.add(row)
@@ -78,7 +78,9 @@ def update(db: Session, tenant: TenantContext, *, enabled: bool, monthly_cost_ca
         db.flush()
         get_registered_activity_logger().log_activity_strict(
             db, organization_id, ACTION, ENTITY, row.id, None, tenant.user_id, None,
-            {"before": before, "after": {"enabled": enabled, "monthly_cost_cap": str(monthly_cost_cap)}, "reason": reason},
+            # One {before, after} per field: the activity screens write it as "label: before → after" (N-02).
+            {"enabled": {"before": before_enabled, "after": enabled},
+             "monthly_cost_cap": {"before": before_cap, "after": str(monthly_cost_cap)}, "reason": reason},
         )
         db.commit()
     except Exception:

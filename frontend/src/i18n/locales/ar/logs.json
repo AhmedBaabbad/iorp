@@ -71,7 +71,8 @@
     "order": "أمر بيع",
     "sales_order": "أمر بيع",
     "platform_account": "حساب منصة",
-    "event": "سجل"
+    "event": "سجل",
+    "ai_settings": "إعدادات الذكاء الاصطناعي"
   },
   "verbs": {
     "created": "إنشاء",
@@ -223,7 +224,9 @@
     "old_start": "تاريخ البداية السابق",
     "new_start": "تاريخ البداية الجديد",
     "old_end": "تاريخ النهاية السابق",
-    "new_end": "تاريخ النهاية الجديد"
+    "new_end": "تاريخ النهاية الجديد",
+    "enabled": "مفعّل",
+    "monthly_cost_cap": "السقف الشهري للتكلفة"
   },
   "values": {
     "added": "أُضيفت",
@@ -285,6 +288,7 @@
     "ncr_report.contain": "تسجيل الاحتواء في تقرير عدم مطابقة",
     "ncr_report.investigate": "تسجيل السبب الجذري في تقرير عدم مطابقة",
     "return.requested": "تسجيل مرتجع عميل",
-    "production_order.allocation_added": "إضافة كمية مخصصة إلى أمر إنتاج"
+    "production_order.allocation_added": "إضافة كمية مخصصة إلى أمر إنتاج",
+    "ai_settings.updated": "تعديل إعدادات الذكاء الاصطناعي"
   }
 }

@@ -208,7 +208,22 @@ class ModelProvider(Protocol):
 **لا يُكتب سطر، عمدًا، في ثلاث حالات:**
 - `IORP_AI_ENABLED=false`: 404 `ai_disabled`، لأن الميزة كلها مطفأة؛
 - 401: لا مستخدم ولا منظمة؛
-- 422 من FastAPI لجسم غير صالح (فترة أو لغة خارج القيم)، قبل الخدمة. يتميّز عن `ai_output_rejected` برمزه.
+- 422 من FastAPI لطلب غير صالح، قبل الخدمة: فترة أو لغة خارج القيم، أو حقل غير معلن، أو `organization_id` في الجسم أو في معاملات الاستعلام (AI-001c، قرار أحمد 2026-12-29). يتميّز عن `ai_output_rejected` بشكله: قائمة أخطاء تحقق، لا `{"code": ...}`.
+
+**رموز مسار الإعدادات (AI-001c، اعتمدها أحمد 2026-12-29):** `PUT /api/v1/ai/settings` لا يكتب في `ai_usage_events`، ويرد بهذين الرمزين الثابتين مع رسالة AR/EN من ملفات اللغة:
+
+| رمز الخطأ | HTTP | متى | الاختبار |
+|---|---|---|---|
+| `ai_cap_below_commitments` | 422 | السقف الجديد أقل مما التزم به الشهر (المصروف + المحجوز). يحمل الرد `committed` | `backend/tests/ai/test_ai_routes.py::test_a_cap_below_this_months_commitments_is_a_validation_error` |
+| `ai_settings_invalid` | 422 | سبب فارغ بعد حذف المسافات، أو قيمة ترفضها الخدمة | `backend/tests/ai/test_ai_routes.py::test_an_invalid_change_is_refused_and_changes_nothing` |
+
+**عمود «الرمز» في صفحة سجل الاستخدام (AI-001c، شرط أحمد 2026-12-29):**
+- `ai_usage_events` يحفظ `status` فقط، ولا يحفظ رمز الاستجابة. لذلك تشتق الواجهة الرمز بقاعدة هذا القسم: `ai_` + الحالة، للحالات السبع ذات الرمز فقط (`frontend/src/lib/ai-usage-codes.ts`).
+- `succeeded` و`pending` و`reservation_expired` تُعرض بلا رمز.
+- **حالة B-02:** يفشل المزوّد بعد أن سوّى حجزٌ لاحق هذا الحجز. الطلب ردّ بـ `ai_provider_timeout`، لكن السطر يبقى `reservation_expired`، والرد نفسه غير محفوظ، فلا يظهر له رمز في العمود.
+- الاختبارات:
+  - `frontend/tests/ai-usage-codes.test.mjs` يطابق القاعدة مع `USAGE_STATUSES` و`HTTP_CODES` في `backend/app/ai/domain/usage.py`.
+  - `frontend/tests/components/ai-pages.test.tsx` يعرض صفًا لكل حالة من الحالات العشر.
 
 ### 6.2 الحقول
 | الحقل | النوع | null؟ | يُملأ |
@@ -538,7 +553,7 @@ AC-12 (لا اعتمادية ولا مزوّد حقيقي ولا طابور) ي�
 1. سياسة البيانات والمزوّد، ومعها إرسال `orders_loss` (§5، §10).
 2. السقف الشهري الافتراضي والعملة (§6).
 3. مدة الاحتفاظ بسجل الاستخدام (§6).
-4. عتبات التقييم (خطة التقييم §4).
+4. ~~عتبات التقييم (خطة التقييم §4).~~ عمود `fake` معتمد (أحمد، 2026-12-29). عمود المزوّد الحقيقي ما زال مفتوحًا.
 5. حد المعدل لكل مستخدم والمهلة (§7.2).
 6. إضافة `change_pct` للبطاقات في الحمل (§8.3).
 7. `IORP_AI_MAX_OUTPUT_TOKENS`، وحدود المخرج (8 ملاحظات × 4 ادعاءات) (§6.3، §8.1).

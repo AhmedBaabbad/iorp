@@ -42,14 +42,15 @@ def valid_output(payload: dict) -> dict:
         return {"insights": [{"type": T.NO_ACTIVITY, "claims": []}]}
     insights = []
     cards, loss = payload["cards"], payload.get("loss")
-    produced = cards.get("produced")
-    if produced and produced["value"] is not None and produced["previous"] is not None:
-        change = Decimal(produced["value"]) - Decimal(produced["previous"])
-        insights.append({"type": T.TREND, "claims": [
-            _claim("cards.produced", _two(produced["value"]), payload["unit"]),
-            _claim("cards.produced", _two(produced["previous"]), payload["unit"], "previous"),
-            _claim("cards.produced.direction", "up" if change > 0 else "down" if change < 0 else "flat", "direction"),
-        ]})
+    for key, unit in (("produced", payload["unit"]), ("downtime_hours", "hours")):  # a trend for each card that has both,
+        card = cards.get(key)                                                       # unless both are zero (nothing to say)
+        if card and card["value"] is not None and card["previous"] is not None and (Decimal(card["value"]) or Decimal(card["previous"])):
+            change = Decimal(card["value"]) - Decimal(card["previous"])
+            insights.append({"type": T.TREND, "claims": [
+                _claim(f"cards.{key}", _two(card["value"]), unit),
+                _claim(f"cards.{key}", _two(card["previous"]), unit, "previous"),
+                _claim(f"cards.{key}.direction", "up" if change > 0 else "down" if change < 0 else "flat", "direction"),
+            ]})
     if loss and loss["total_loss_pct"] is not None:
         summary = [_claim("loss.total_loss_pct", _two(loss["total_loss_pct"]), "pct")]
         if loss["waste_pct"] is not None:

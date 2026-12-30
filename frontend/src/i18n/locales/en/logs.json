@@ -71,7 +71,8 @@
     "order": "Sales order",
     "sales_order": "Sales order",
     "platform_account": "Platform account",
-    "event": "Record"
+    "event": "Record",
+    "ai_settings": "AI settings"
   },
   "verbs": {
     "created": "created",
@@ -223,7 +224,9 @@
     "old_start": "Previous planned start",
     "new_start": "New planned start",
     "old_end": "Previous planned finish",
-    "new_end": "New planned finish"
+    "new_end": "New planned finish",
+    "enabled": "Enabled",
+    "monthly_cost_cap": "Monthly cost cap"
   },
   "values": {
     "added": "added",
@@ -285,6 +288,7 @@
     "ncr_report.contain": "Non-conformance containment recorded",
     "ncr_report.investigate": "Non-conformance root cause recorded",
     "return.requested": "Customer return registered",
-    "production_order.allocation_added": "Quantity allocated to a production order"
+    "production_order.allocation_added": "Quantity allocated to a production order",
+    "ai_settings.updated": "AI settings changed"
   }
 }

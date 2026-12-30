@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-21 (AI-001b) · `main` at `ebc6ce5`.
+Last updated: 2026-12-29 (AI-001c) · `main` at `690488f`.
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -22,12 +22,12 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI | AI-001b, branch `ai/001b-governance`: AI per organization (off by default) and its activity record, the `ai:*` permissions, the usage ledger with the statuses and codes of spec §6.1, reserve-then-settle under one organization lock, the per-user rate limit, the migration with its PostgreSQL downgrade test (N-09), and the five-scenario canary. Second of three PRs; the route and the AR/EN screens are AI-001c. `fake` provider only. Codex round 1 (Request changes): B-01 (the cap never drops below spent + reserved) and B-02 (a provider error after a stale settlement answers timeout) fixed; N-01 and N-02 deferred to AI-001c; N-03 deferred to the first real adapter | Claude Code | **Implemented.** Not yet Reviewed, Approved or Merged |
+| AI | AI-001c, branch `ai/001c-integration`: the generation, settings and usage routes; AR/EN rendering from local templates, with refs re-linked inside IORP; three AR/EN screens under a new «Artificial intelligence» sidebar section (production summary, AI settings, AI usage). Also: the `ai:*` permissions for existing organizations (N-01, migration `f6a1b2r0`, an exception Ahmed approved); the activity-log words for AI settings (N-02); and the evaluation E01–E12 × AR/EN with R01–R09 on `fake`. Last of three PRs; `fake` provider only. Status of AI-001: **Implemented** (awaiting Codex review; report [AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)) | Claude Code | **Implemented** |
 
 ## Next (awaiting decision)
 
 1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
-2. AI-001c after AI-001b is Merged (the split and its acceptance criteria are in [the spec](../ai/architecture/AI-001-production-insights-spec.md) §12). Built with the `fake` provider and synthetic data; acceptance criteria AC-01…AC-13 in [the spec](../ai/architecture/AI-001-production-insights-spec.md). A real provider needs the policy decision (item 1) first. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
+2. After AI-001c: the AI data and provider policy (item 1) before any real provider (the split and its acceptance criteria are in [the spec](../ai/architecture/AI-001-production-insights-spec.md) §12). Built with the `fake` provider and synthetic data; acceptance criteria AC-01…AC-13 in [the spec](../ai/architecture/AI-001-production-insights-spec.md). A real provider needs the policy decision (item 1) first. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
 3. Open security items: R-SEC-13c (python-jose exception, review by 2027-01-18), R-SEC-11 (platform permission granularity), and a separate CI change that removes the obsolete starlette ignores and the picomatch rule (follow-up of SEC-DEP-001).
 4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
 
@@ -44,6 +44,8 @@ Every row is **Merged** into `main`. Deployment is tracked under Current state.
 | 2026-11-09 → 11-15 | UI dialogs and mobile layout, HR drivers, forms, customers, users UX and offboarding, production backups | #6–#17 |
 | 2026-11-18 → 11-26 | Specification ranges, i18n shared enums, decimals, directory integrity, pickers, reschedule, pagination | #18–#32 |
 | 2026-11-27 → 12-03 | Unified record history, demand rework, bilingual user names, samples restructure | #33–#39 |
+| 2026-12-23 | SEC-DEP-002: pypdf 6.21.4 → 7.2.0 (GHSA-vxwm-8m4v-3m2w); temporary Pillow exception GHSA-rr9w-vmjp-9cg9, review 2026-12-30 (R-SEC-13d). Codex executed, Claude Code reviewed (Approve, CI 9/9) | #60 (`690488f`) |
+| 2026-12-22 | AI-001b: AI per organization, `ai:*` permissions, usage ledger, reserve/settle under one organization lock, per-user rate limit, migration with downgrade test, five-scenario canary; Codex round 1 B-01/B-02 fixed, N-01/N-02 deferred to AI-001c, N-03 to the first real adapter | #59 (`f9376ea`) |
 | 2026-12-20 | AI-001a: the production insights contract, the `app/ai` boundaries (b13), two-organization isolation of the contract, the `fake` provider and the deterministic claim check; Codex review B-01…B-04 and N-12 closed | #58 (`ebc6ce5`) |
 | 2026-12-19 | SEC-DEP-001: Starlette 0.52.1 → 1.11.1, picomatch exception closed (advisory withdrawn), python-jose exception renewed to 2027-01-18. Codex executed, Claude Code reviewed (Approve, full CI 9/9), Ahmed approved | #55 (`7d3a85b`) |
 | 2026-12-19 | ARCH-AI-003 review fixes: constrained claims, hard cost cap under one lock, ledger states, per-scenario log canary, rate-limit key by user (documentation only). Codex notes N-06…N-09 closed in AI-001a | #57 (`f486399`) |
