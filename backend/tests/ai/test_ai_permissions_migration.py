@@ -124,6 +124,9 @@ def test_the_round_trip_on_postgresql():
         assert step(lambda c: c.execute(sa.text("SELECT count(*) FROM foundation_role_permissions")).scalar()) == 0
         step(lambda c: migration.downgrade())
         assert step(lambda c: c.execute(count, dict(org=org)).scalar()) == 0
+        step(lambda c: migration.upgrade())  # the last leg of upgrade -> downgrade -> upgrade (Codex N-02 on PR #62)
+        assert step(lambda c: c.execute(count, dict(org=org)).scalar()) == 3
+        assert step(lambda c: c.execute(sa.text("SELECT count(*) FROM foundation_role_permissions")).scalar()) == 0
     finally:
         isolated.dispose()
         with engine.begin() as connection:

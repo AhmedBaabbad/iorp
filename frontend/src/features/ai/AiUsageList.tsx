@@ -4,7 +4,7 @@
  * refusals included, newest first, one server page at a time. The cost is the confirmed one, or the provisional one
  * (marked) when the provider's token counts were not known.
  */
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
@@ -15,6 +15,7 @@ import { getApiErrorMessage } from "@/lib/api-error-handler";
 import { usageCode } from "@/lib/ai-usage-codes";
 import { useListQuery, type Page } from "@/lib/pagination";
 import { getAiUsage, type UsageRow } from "./api";
+import { formatAmount } from "./amount";
 import css from "./ai.module.css";
 
 const NO_FILTERS = [] as const;
@@ -30,6 +31,7 @@ export function AiUsageList() {
   const languages = useTranslations("ai.insights.languages");
   const messages = useTranslations("messages");
   const format = useFormatter();
+  const locale = useLocale();
   const list = useListQuery(NO_FILTERS), query = list.apiQuery();
   const [data, setData] = useState<Page<UsageRow> | null>(null);
   const [error, setError] = useState("");
@@ -44,7 +46,7 @@ export function AiUsageList() {
   const cost = (row: UsageRow) => {
     const value = row.cost_actual ?? row.cost_provisional;
     if (value === null) return t("noCost");
-    const shown = format.number(value);
+    const shown = formatAmount(value, locale);
     return row.cost_actual === null ? `${shown} (${t("provisional")})` : shown;
   };
   const known = (group: "statuses" | "reasons", code: string) => t.has(`${group}.${code}`) ? t(`${group}.${code}`) : code;

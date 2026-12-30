@@ -4,7 +4,7 @@
  * Every change needs a reason, kept in the activity log. A cap below what this month has committed is refused by the
  * server, which stays the arbiter; this screen only shows the state and the server's answer.
  */
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
@@ -12,6 +12,7 @@ import { useFormatter } from "@/hooks/useFormatter";
 import s from "@/features/production-demands/demands.module.css";
 import { getApiErrorMessage } from "@/lib/api-error-handler";
 import { aiErrorMessage, getAiSettings, updateAiSettings, type AiSettings } from "./api";
+import { formatAmount } from "./amount";
 import css from "./ai.module.css";
 
 const CAP = /^\d{1,6}(\.\d{1,6})?$/;  // the server's bounds: Numeric(12,6), at least zero
@@ -21,6 +22,7 @@ export function AiSettingsPage() {
   const errors = useTranslations("ai.errors");
   const messages = useTranslations("messages");
   const format = useFormatter();
+  const locale = useLocale();
   const [current, setCurrent] = useState<AiSettings | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [cap, setCap] = useState("");
@@ -35,7 +37,7 @@ export function AiSettingsPage() {
 
   const capValid = CAP.test(cap.trim());
   const reasonGiven = reason.trim().length > 0;
-  const money = (value: string) => { const shown = format.number(value); return current?.currency ? `${shown} ${current.currency}` : shown; };
+  const money = (value: string) => { const shown = formatAmount(value, locale); return current?.currency ? `${shown} ${current.currency}` : shown; };
 
   async function submit(event: FormEvent) {
     event.preventDefault();

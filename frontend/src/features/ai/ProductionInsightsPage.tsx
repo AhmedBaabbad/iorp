@@ -3,10 +3,15 @@
  * AI-001c: the production summary (spec §4.3). The user picks a period and a language and asks for a draft. The server
  * writes the text itself from local templates, after checking every figure against the production records; this
  * screen shows it as plain text, with the orders it names as links and what it covers. Nothing here is saved.
+ *
+ * Each request carries a key (its number, period and language). A response is kept only if its request is still the
+ * latest one, and a draft is shown only while the chosen period and language are still those it was asked for: a
+ * response for an earlier choice, or for an earlier request, is dropped without a message (Codex B-01 on PR #62).
+ * A dropped request was still carried out by the server, so it stays in the usage ledger and counts against the cap.
  */
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PageFrame } from "@/components/layout/page-frame";
 import { useFormatter } from "@/hooks/useFormatter";
@@ -17,6 +22,8 @@ import { getApiErrorMessage } from "@/lib/api-error-handler";
 import { aiErrorMessage, generateSummary, SUMMARY_LANGUAGES, type Draft, type SummaryLanguage } from "./api";
 import css from "./ai.module.css";
 
+type Shown = { period: Period; language: SummaryLanguage; draft: Draft };
+
 export function ProductionInsightsPage() {
   const t = useTranslations("ai.insights");
   const errors = useTranslations("ai.errors");
@@ -25,16 +32,31 @@ export function ProductionInsightsPage() {
   const locale = useLocale();
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const [language, setLanguage] = useState<SummaryLanguage>(locale === "en" ? "en" : "ar");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [result, setResult] = useState<Shown | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const latest = useRef(0);  // the number of the latest request; a response from any other one is dropped
+  const draft = result && result.period === period && result.language === language ? result.draft : null;
 
   async function generate() {
     if (busy) return;
-    setBusy(true); setError(""); setDraft(null);
-    try { setDraft(await generateSummary(period, language)); }
-    catch (e) { setError(aiErrorMessage(e, errors, (x) => getApiErrorMessage(x, messages))); }
-    finally { setBusy(false); }
+    const key = { id: ++latest.current, period, language };
+    setBusy(true); setError(""); setResult(null);
+    try {
+      const answer = await generateSummary(key.period, key.language);
+      if (key.id === latest.current) setResult({ period: key.period, language: key.language, draft: answer });
+    } catch (e) {
+      if (key.id === latest.current) setError(aiErrorMessage(e, errors, (x) => getApiErrorMessage(x, messages)));
+    } finally {
+      if (key.id === latest.current) setBusy(false);
+    }
+  }
+
+  // A new choice drops the request in flight and hides what was shown for the old one.
+  function choose(change: () => void) {
+    latest.current += 1;
+    change();
+    setBusy(false); setError(""); setResult(null);
   }
 
   const missing = draft?.coverage.orders_missing_weights ?? 0;
@@ -42,12 +64,12 @@ export function ProductionInsightsPage() {
     <div className={s.panel}>
       <div className={css.controls}>
         <div className={css.control}><span className={css.label}>{t("period")}</span>
-          <PeriodBar period={period} onPeriod={(p) => { setPeriod(p); setDraft(null); }} /></div>
+          <PeriodBar period={period} onPeriod={(p) => choose(() => setPeriod(p))} /></div>
         <div className={css.control}><span className={css.label} id="ai-summary-language">{t("language")}</span>
           <div className={css.segments} role="group" aria-labelledby="ai-summary-language">
             {SUMMARY_LANGUAGES.map((l) => <button key={l} type="button" aria-pressed={l === language}
               className={`${css.segment} ${l === language ? css.segmentOn : ""}`}
-              onClick={() => { setLanguage(l); setDraft(null); }}>{t(`languages.${l}`)}</button>)}
+              onClick={() => choose(() => setLanguage(l))}>{t(`languages.${l}`)}</button>)}
           </div></div>
         <button type="button" className={`${s.button} ${s.primary}`} disabled={busy} onClick={() => void generate()}>
           {busy ? t("generating") : t("generate")}</button>

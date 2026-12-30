@@ -1,7 +1,7 @@
 // AI-001c (AC-11): the production summary, the AI settings and the usage ledger, in Arabic and English. The draft is
 // marked as one, its text is plain text (markup in it stays text), every refusal code shows its own message, the
 // currency reads «غير محددة» while none is configured, and each page and link needs its own ai:* permission.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { readFileSync, readdirSync } from "node:fs";
 import type { ReactNode } from "react";
@@ -26,6 +26,7 @@ vi.mock("@/features/auth/permission-hooks", () => ({
 
 import { AiSettingsPage } from "@/features/ai/AiSettingsPage";
 import { AiUsageList } from "@/features/ai/AiUsageList";
+import { formatAmount } from "@/features/ai/amount";
 import { ERROR_CODES } from "@/features/ai/api";
 import { ProductionInsightsPage } from "@/features/ai/ProductionInsightsPage";
 import { PermissionGate } from "@/features/auth/permission-gate";
@@ -67,6 +68,65 @@ describe("production summary", () => {
     expect(link.getAttribute("href")).toBe("/production-orders/o-1");
     expect(screen.getByText(ai(locale).insights.coverage)).toBeTruthy();
     expect(screen.getByText(ai(locale).insights.sections.results)).toBeTruthy();
+  });
+
+  describe("a response is shown only under the choice it was asked for (Codex B-01 on PR #62)", () => {
+    // A deferred response: the test decides when the server answers.
+    const deferred = () => { let answer!: (v: unknown) => void; const promise = new Promise((r) => { answer = r; }); return { promise, answer }; };
+    const kit = () => (messages.en.dashboard as { kit: { periods: Record<string, string> } }).kit;
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const generate = () => press(ai("en").insights.generate);
+    const settle = async (d: ReturnType<typeof deferred>, text: string) => { await act(async () => { d.answer(draft("en", text)); await d.promise; }); };
+
+    it("a period changed while the request runs drops its response", async () => {
+      const first = deferred();
+      api.apiClient.mockReturnValueOnce(first.promise);
+      ui(<ProductionInsightsPage />, "en");
+      generate();
+      press(kit().periods["6m"]);
+      expect(screen.getByRole("button", { name: kit().periods["6m"] }).getAttribute("aria-pressed")).toBe("true");
+      await settle(first, "Three months.");
+      expect(screen.queryByTestId("ai-draft-text")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText(ai("en").insights.empty)).toBeTruthy();
+      expect((screen.getByRole("button", { name: ai("en").insights.generate }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("a language changed while the request runs drops its response", async () => {
+      const first = deferred();
+      api.apiClient.mockReturnValueOnce(first.promise);
+      ui(<ProductionInsightsPage />, "en");
+      generate();
+      press(ai("en").insights.languages.ar);
+      await settle(first, "In English.");
+      expect(screen.queryByTestId("ai-draft-text")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText(ai("en").insights.empty)).toBeTruthy();
+    });
+
+    it("a choice changed after the draft arrived hides that draft", async () => {
+      api.apiClient.mockResolvedValueOnce(draft("en", "Three months."));
+      ui(<ProductionInsightsPage />, "en");
+      generate();
+      expect((await screen.findByTestId("ai-draft-text")).textContent).toBe("Three months.");
+      press(kit().periods["6m"]);
+      expect(screen.queryByTestId("ai-draft-text")).toBeNull();
+      expect(screen.getByText(ai("en").insights.empty)).toBeTruthy();
+    });
+
+    it("of two requests in a row, only the second shows, even when the first answers last", async () => {
+      const first = deferred(), second = deferred();
+      api.apiClient.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      ui(<ProductionInsightsPage />, "en");
+      generate();
+      press(kit().periods["6m"]);
+      press(kit().periods["3m"]);
+      generate();
+      expect(api.apiClient).toHaveBeenCalledTimes(2);
+      await settle(second, "The second answer.");
+      await settle(first, "The first answer.");
+      expect(screen.getByTestId("ai-draft-text").textContent).toBe("The second answer.");
+    });
   });
 
   it("the Arabic draft label reads as required", async () => {
@@ -135,6 +195,34 @@ describe("AI settings", () => {
       expect((await screen.findByRole("alert")).textContent).toBe(expected);
       cleanup();
     }
+  });
+});
+
+describe("AI amounts keep their six decimal places (Codex N-01 on PR #62)", () => {
+  it.each(["ar", "en"] as const)("formats small, zero and large amounts with the real formatter (%s)", (locale) => {
+    expect(formatAmount("0.000499", locale)).toBe("0.000499");
+    expect(formatAmount("0.000001", locale)).toBe("0.000001");
+    expect(formatAmount("0", locale)).toBe("0");
+    expect(formatAmount("0.000000", locale)).toBe("0");
+    expect(formatAmount("1234567.5", locale)).toBe("1,234,567.5");
+  });
+
+  it.each(["ar", "en"] as const)("the settings page shows a small cap and the month's amounts in full (%s)", async (locale) => {
+    api.apiClient.mockResolvedValue(settings({ monthly_cost_cap: "0.000499", month: { spent: "0", reserved: "1234567.5" } }));
+    ui(<AiSettingsPage />, locale);
+    expect(await screen.findByText("0.000499")).toBeTruthy();
+    expect(screen.getByText("0")).toBeTruthy();
+    expect(screen.getByText("1,234,567.5")).toBeTruthy();
+    expect(screen.getAllByText(ai(locale).settings.currencyUnset).length).toBeGreaterThan(0);
+  });
+
+  it("the usage page shows a small cost in full", async () => {
+    api.apiClient.mockResolvedValue({ items: [{ id: "1", created_at: "2026-12-29T08:00:00Z", user_id: "u1", user_name: "Ahmed",
+      status: "succeeded", reject_reason: null, period_key: "3m", language: "en", provider: "fake", model: "fake", input_tokens: 1,
+      output_tokens: 1, reserved_cost: "0.0005", cost_actual: "0.000499", cost_provisional: null, latency_ms: 1 }],
+      total: 1, page: 1, page_size: 50, pages: 1 });
+    ui(<AiUsageList />, "en");
+    expect(await screen.findByText("0.000499")).toBeTruthy();
   });
 });
 
