@@ -9,6 +9,10 @@
 @media(prefers-reduced-motion:reduce){.page *{transition:none!important;animation:none!important}}
 
 .analytics>.breakdown:last-child:nth-child(odd){grid-column:1/-1}
+.rankingHint{font-size:12px;line-height:1.8;color:var(--text-muted);margin:-10px 0 18px}.weightRank{padding-bottom:16px}.weightRank:first-of-type .rankNumber{background:var(--tone);color:var(--surface)}.weightRank .track{margin-inline-start:43px}
+
+.indicatorGroup{display:grid;gap:16px;padding:22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}.groupHeader h3{font-size:17px;margin:0 0 7px}.groupHeader p{font-size:12px;line-height:1.8;color:var(--text-muted);margin:0;max-width:850px}.rateComparison{display:grid;gap:6px;margin-top:12px}.rateComparison bdi{font-weight:700;color:var(--text)}
+@media(max-width:640px){.indicatorGroup{padding:15px}.rateComparison{line-height:1.6}}
 
 .page,.department{grid-template-columns:minmax(0,1fr)}.department>*{min-width:0}.sectionHeader>div{min-width:0}.metrics,.workload{min-width:0}.gaugeCard>div:first-child{min-width:0}.ranking,.breakdown{overflow-wrap:anywhere}
 

@@ -87,6 +87,60 @@ def login(org, user, permissions):
         auth_user=AuthenticatedUser(user, org, 'dashboard@example.test', permissions=frozenset(permissions)))
 
 
+def test_shipping_ranks_positive_dispatched_weight_not_shipment_count(client, db, test_org, test_user):
+    from datetime import timedelta
+    from decimal import Decimal
+    from app.shipping.infrastructure.models import Shipment
+
+    now = datetime.now(timezone.utc)
+    customer_id = uuid4()
+
+    def shipment(name, weight, *, customer=None, org=None, at=now, status='dispatched'):
+        db.add(Shipment(organization_id=org or test_org.id, shipment_no=str(uuid4()),
+                        shipment_date=at.date(), dispatched_at=at if status != 'draft' else None,
+                        customer_id=customer, customer_name=name, gate_weight_kg=weight,
+                        status=status, created_by_user_id=test_user.id))
+
+    # Same customer, different saved names: one total, not two ranks.
+    shipment('Original name', 600, customer=customer_id)
+    shipment('Renamed customer', 650, customer=customer_id)
+    for _ in range(8):
+        shipment('Many small shipments', 100)
+    for name, weight in [('Third', 700), ('Fourth', 500), ('Fifth', 300), ('Sixth', 200), ('Seventh', 100)]:
+        shipment(name, weight)
+    shipment('Zero', 0)
+    shipment('Missing weight', None)
+    shipment('Previous period', 9000, at=now - timedelta(days=10))
+    shipment('Future', 9500, at=now + timedelta(days=10))
+    shipment('Not dispatched', 9900, status='draft')
+    shipment('Other tenant', 9999, org=uuid4())
+    db.commit()
+    login(test_org.id, test_user.id, ['shipping:shipments:read'])
+    response = client.get('/api/v1/shipping/dashboard?period=1w')
+    assert response.status_code == 200, response.text
+    ranking = next(rank for rank in response.json()['rankings'] if rank['key'] == 'top_customers')
+    assert ranking['unit'] == 'kg'
+    assert [Decimal(item['value']) for item in ranking['items']] == list(map(Decimal, [1250, 800, 700, 500, 300, 200]))
+    assert ranking['items'][0]['key'] == str(customer_id)
+    assert ranking['items'][0]['href'] == f'/customers/{customer_id}'
+    assert ranking['items'][1]['label'] == 'Many small shipments'
+
+
+def test_shipping_ranking_is_empty_for_zero_or_missing_weights(client, db, test_org, test_user):
+    from app.shipping.infrastructure.models import Shipment
+
+    now = datetime.now(timezone.utc)
+    for weight in (0, None):
+        db.add(Shipment(organization_id=test_org.id, shipment_no=str(uuid4()), shipment_date=now.date(),
+                        dispatched_at=now, customer_name='No recorded weight', gate_weight_kg=weight,
+                        status='dispatched', created_by_user_id=test_user.id))
+    db.commit()
+    login(test_org.id, test_user.id, ['shipping:shipments:read'])
+    response = client.get('/api/v1/shipping/dashboard?period=1w')
+    assert response.status_code == 200, response.text
+    assert response.json()['rankings'][0]['items'] == []
+
+
 @pytest.mark.parametrize('module', READ)
 def test_each_dashboard_handles_empty_database_and_rejects_unauthorized_user(client, test_org, test_user, module):
     login(test_org.id, test_user.id, [])

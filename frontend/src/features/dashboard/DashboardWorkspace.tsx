@@ -13,6 +13,7 @@ import { useAuth } from "@/features/auth";
 import { useFormatter } from "@/hooks/useFormatter";
 import { apiClient } from "@/lib/api-client";
 import { DEPARTMENTS, type Department } from "./departments";
+import { DEPARTMENT_GROUPS, indicatorTone } from "./department-groups";
 import s from "./workspace.module.css";
 
 function chartTone(key: string, index: number) {
@@ -28,7 +29,7 @@ function Spark({ values, tone }: { values: string[]; tone: string }) {
   return <svg viewBox="0 0 200 40" className={s.spark} aria-hidden="true"><polyline fill="none" stroke={tone} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={numbers.map((n, i) => `${i * 200 / (numbers.length - 1)},${36 - (n - min) / (max - min) * 30}`).join(" ")} /></svg>;
 }
 
-function Metric({ card, title, period, tone }: { card: DashboardCard; title: string; period: Period; tone: string }) {
+function Metric({ card, title, period, tone, compareRate = false }: { card: DashboardCard; title: string; period: Period; tone: string; compareRate?: boolean }) {
   const t = useTranslations("dashboard.workspace"), f = useFormatter();
   if (card.style === "count") {
     return <Link href={card.href || "#"} className={s.counter} style={{ "--tone": tone } as CSSProperties}>
@@ -38,7 +39,12 @@ function Metric({ card, title, period, tone }: { card: DashboardCard; title: str
   if (card.style === "gauge") {
     const value = Math.max(0, Math.min(100, Number(card.value || 0)));
     return <Link href={card.href || "#"} className={s.gaugeCard}>
-      <div><span className={s.eyebrow}>{t("performance")}</span><h3>{title}</h3><small>{t("selectedPeriod")}</small></div>
+      <div><span className={s.eyebrow}>{t("performance")}</span><h3>{title}</h3><small>{t("selectedPeriod")}</small>
+        {compareRate && <div className={s.rateComparison}>
+          {card.previous != null && <small>{t("previousRate")}: <bdi>{f.decimal(card.previous, 1)}%</bdi></small>}
+          {card.today != null && <small>{t("todayRate")}: <bdi>{f.decimal(card.today, 1)}%</bdi></small>}
+        </div>}
+      </div>
       <div className={s.gauge} style={{ background: `conic-gradient(${tone} ${value}%, var(--border) 0)` }}><strong>{card.value === null ? "—" : `${f.decimal(card.value, 1)}%`}</strong></div>
     </Link>;
   }
@@ -75,7 +81,8 @@ function DepartmentSection({ department, period, refresh, compact = false }: { d
     { key: "followUps", keys: ["overdue_follow_ups", "due_today_follow_ups", "upcoming_follow_ups"] },
     { key: "samples", keys: ["samples_accepted", "samples_partially_accepted", "samples_rejected", "samples_pending_decision", "samples_awaiting_evaluation"] },
   ] : [];
-  const groupedKeys = new Set(commercialGroups.flatMap(group => group.keys));
+  const departmentGroups = compact ? [] : DEPARTMENT_GROUPS[department] || [];
+  const groupedKeys = new Set([...commercialGroups, ...departmentGroups].flatMap(group => group.keys));
   const ordinaryCards = board?.cards.filter(card => !groupedKeys.has(card.key));
   const cards = compact ? ordinaryCards?.slice(0, 4) : ordinaryCards;
   const series = board?.series || [];
@@ -84,6 +91,17 @@ function DepartmentSection({ department, period, refresh, compact = false }: { d
   return <section className={s.department} style={{ "--tone": config.tone } as CSSProperties} aria-label={t("title")}>
     <header className={s.sectionHeader}><div><span className={s.eyebrow}>{common("department")}</span><h2>{t("title")}</h2><p>{t("subtitle")}</p></div>{compact && <Link className={s.openLink} href={`${config.href}?period=${period}`}>{common("explore")} <span aria-hidden="true">↗</span></Link>}</header>
     {error ? <p className={s.error} role="alert">{common("loadError")}</p> : !board ? <div className={s.metrics} aria-label={common("loading")}>{[0, 1, 2, 3].map(i => <div className={`${s.skeleton} iorp-skeleton`} key={i} />)}</div> : <>
+      {departmentGroups.map(group => {
+        const items = group.keys.flatMap(key => board.cards.filter(card => card.key === key));
+        if (!items.length) return null;
+        return <section key={group.key} className={s.indicatorGroup} aria-label={t(`groups.${group.key}`)}>
+          <header className={s.groupHeader}><h3>{t(`groups.${group.key}`)}</h3><p>{t(`groups.${group.key}Hint`)}</p></header>
+          <div className={s.metrics}>{items.filter(card => card.style !== "count").map(card => <Metric key={card.key} card={card}
+            title={label("cards", card.key)} period={period} tone={indicatorTone(card.key, config.tone)} compareRate />)}</div>
+          {items.some(card => card.style === "count") && <div className={s.workload}>{items.filter(card => card.style === "count").map(card => <Metric key={card.key} card={card}
+            title={label("cards", card.key)} period={period} tone={indicatorTone(card.key, config.tone)} />)}</div>}
+        </section>;
+      })}
       <div className={s.metrics}>{cards?.filter(c => c.style !== "count").map(card => <Metric key={card.key} card={card} title={label("cards", card.key)} period={period} tone={config.tone} />)}</div>
       {cards?.some(c => c.style === "count") && <div className={s.workload}>{cards.filter(c => c.style === "count").map(card => <Metric key={card.key} card={card} title={label("cards", card.key)} period={period} tone={config.tone} />)}</div>}
       {commercialGroups.map(group => {
@@ -106,7 +124,19 @@ function DepartmentSection({ department, period, refresh, compact = false }: { d
           </article>;
         })}
       </div>
-      {!compact && board.rankings?.map(rank => <article className={s.ranking} key={rank.key}><h3>{label("rankings", rank.key)} {rank.unit && <small> · {unitLabel(rank.unit)}</small>}</h3>{!rank.items.length ? <p className={s.empty}>{common("empty")}</p> : rank.items.map((item, i) => <div className={s.rankRow} key={`${item.label}-${i}`}><span className={s.rankNumber}>{f.number(i + 1)}</span>{item.href ? <Link href={item.href}>{rank.key === "top_products" ? productName(item.key) : item.label}</Link> : <span>{rank.key === "top_products" ? productName(item.key) : item.label}</span>}<strong>{f.number(item.value)} {unitLabel(rank.unit)}</strong></div>)}</article>)}
+      {!compact && board.rankings?.map(rank => {
+        const byWeight = department === "shipping" && rank.key === "top_customers";
+        const items = byWeight ? rank.items.filter(item => Number(item.value) > 0).sort((a, b) => Number(b.value) - Number(a.value)).slice(0, 6) : rank.items;
+        const maximum = Math.max(...items.map(item => Number(item.value)), 1);
+        return <article className={s.ranking} key={rank.key} aria-label={label("rankings", rank.key)}>
+          <h3>{label("rankings", rank.key)} {rank.unit && <small> · {unitLabel(rank.unit)}</small>}</h3>
+          {byWeight && <p className={s.rankingHint}>{t("rankingWeightHint")}</p>}
+          {!items.length ? <p className={s.empty}>{byWeight ? t("rankingWeightEmpty") : common("empty")}</p> : items.map((item, i) => <div className={byWeight ? s.weightRank : undefined} key={`${item.key || item.label}-${i}`}>
+            <div className={s.rankRow}><span className={s.rankNumber}>{f.number(i + 1)}</span>{item.href ? <Link href={item.href}>{rank.key === "top_products" ? productName(item.key) : item.label}</Link> : <span>{rank.key === "top_products" ? productName(item.key) : item.label}</span>}<strong>{byWeight ? <bdi>{f.decimal(item.value, 3)}</bdi> : f.number(item.value)} {unitLabel(rank.unit)}</strong></div>
+            {byWeight && <div className={s.track} aria-hidden="true"><span style={{ width: `${Number(item.value) / maximum * 100}%`, background: config.tone }} /></div>}
+          </div>)}
+        </article>;
+      })}
       {!compact && <AttentionTable items={board.attention} total={board.attention_total} kinds={key => label("attention", key)} />}
       {compact && <footer className={s.departmentFooter}><span>{common("waiting", { count: board.attention_total })}</span><Link href={`${config.href}?period=${period}`}>{common("viewPriorities")}</Link></footer>}
     </>}

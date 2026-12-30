@@ -152,6 +152,14 @@
       "failed": "Failed inspections",
       "dispatched": "Dispatched shipments",
       "delivered": "Received shipments"
+    },
+    "groups": {
+      "performance": "Inspection performance",
+      "performanceHint": "Closed inspections and issued certificates in the selected period. Acceptance includes accepted and conditionally accepted inspections; it is based on inspection counts, not mixed quantities.",
+      "decisions": "Inspections and rejection decisions",
+      "decisionsHint": "Current open inspections and rejections awaiting a decision, regardless of the selected period.",
+      "corrective": "Non-conformances and corrective actions",
+      "correctiveHint": "New non-conformances belong to the selected period; open reports and overdue actions show the current workload."
     }
   },
   "capa": {
@@ -331,7 +339,9 @@
       "workforce_active_count": "Active Employees",
       "users_count": "System users",
       "roles_count": "Access roles"
-    }
+    },
+    "previousRate": "Previous period",
+    "todayRate": "Today"
   },
   "commercial": {
     "title": "Customers & sales",
@@ -417,6 +427,8 @@
     }
   },
   "shipping": {
+    "rankingWeightHint": "Top 6 customers by total dispatched weight (kg) in the selected period, largest first. Based on gate weight, not shipment count; zero or missing weights are excluded.",
+    "rankingWeightEmpty": "No customers with a positive recorded dispatched weight in this period.",
     "title": "Shipping & delivery",
     "subtitle": "Dispatch, delivery outcomes, returns and the work waiting at the gate.",
     "cards": {
@@ -427,7 +439,7 @@
       "failed": "Failed deliveries",
       "ready": "Ready for dispatch",
       "in_transit": "In transit",
-      "returns": "Customer returns"
+      "returns": "Registered returns"
     },
     "breakdowns": {
       "pipeline": "Customer relationship stages",
@@ -483,6 +495,14 @@
       "failed": "Failed inspections",
       "dispatched": "Dispatched shipments",
       "delivered": "Received shipments"
+    },
+    "groups": {
+      "performance": "Dispatch and delivery performance",
+      "performanceHint": "Dispatches, received deliveries and dispatched weight in the selected period. Successful delivery includes full and partial receipt among settled deliveries.",
+      "movement": "At the gate and on the road",
+      "movementHint": "Current shipments ready for dispatch or in transit, regardless of the selected period.",
+      "exceptions": "Delivery failures and returns",
+      "exceptionsHint": "Failed deliveries and all registered returns in the selected period, including delivery refusals and customer returns."
     }
   },
   "procurement": {

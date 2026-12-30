@@ -98,6 +98,21 @@ def test_the_chart_has_a_point_for_every_day_or_week(floor):
     assert len(next(s for s in yearly["series"] if s["key"] == "produced")["points"]) in (53, 54)  # weeks
 
 
+@pytest.mark.parametrize("reason", [None, "", "قص الحواف", "process"])
+def test_scrap_breakdown_distinguishes_entered_reasons_from_result_dispositions(floor, db, reason):
+    floor.as_user(ALL)
+    loss = db.query(ProductionResultEntry).filter(ProductionResultEntry.counts_as_loss.is_(True)).one()
+    loss.reason_code = reason
+    db.commit()
+    response = floor.client.get(f"{URL}?period=3m")
+    assert response.status_code == 200
+    breakdown = next(b for b in response.json()["breakdowns"] if b["key"] == "scrap_by_reason")
+    [item] = breakdown["items"]
+    assert item["key"] == (reason or "scrap")
+    assert item["label"] == (reason or None)
+    assert Decimal(item["value"]) == Decimal(100)
+
+
 def test_what_waits_for_someone(floor):
     floor.as_user(ALL)
     board = floor.client.get(URL).json()
