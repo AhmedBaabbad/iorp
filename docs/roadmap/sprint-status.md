@@ -22,7 +22,7 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| AI | DOC-AI-001, branch `docs/ai-001-closure`: AI-001 closure in the status documents, the post-AI-001 agreements in [docs/ai/TASKS.md](../ai/TASKS.md#اتفاقات-ما-بعد-ai-001-أحمد-2026-122930), and the review and technology methodology rules in [AGENTS.md](../../AGENTS.md) (documentation only) | Claude Code | **Implemented**; Codex review pending |
+| AI | DOC-AI-001, branch `docs/ai-001-closure`: AI-001 closure in the status documents, the post-AI-001 agreements in [docs/ai/TASKS.md](../ai/TASKS.md#اتفاقات-ما-بعد-ai-001-أحمد-2026-12-2930), and the review and technology methodology rules in [AGENTS.md](../../AGENTS.md) (documentation only) | Claude Code | **Implemented**; Codex review pending |
 
 **AI-001 (AI Production Insights) is Merged:** AI-001a in #58, AI-001b in #59, AI-001c in #62 (`2aec9c7`).
 - The system evaluation with the `fake` adapter passed every threshold of the approved `fake` column ([AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)).
