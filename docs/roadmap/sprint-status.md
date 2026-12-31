@@ -2,7 +2,7 @@
 
 **The single source of truth for what is done, deployed, in progress and next.** Update it in the same PR that changes the status. Other files point here instead of restating the status.
 
-Last updated: 2026-12-30 (dashboard polish integrated with AI-001c) · `main` at `2aec9c7`.
+Last updated: 2026-12-31 (AI-001 closure documentation, DOC-AI-001) · `main` at `c79a72a` (merge of #63).
 
 Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](../../AGENTS.md#work-states)). No state implies the next one. Deployment is tracked separately.
 
@@ -22,15 +22,36 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 
 | Track | Task | Executing agent | State |
 |-------|------|-----------------|-------|
-| Dashboards | Branch `feat/dashboard-polish`: production loss-reason translation fix; AR/EN quality and shipping indicator groups; top six shipping customers by positive dispatched gate weight in the selected period, grouped by customer ID and sorted descending. No schema changes. | Codex | **Implemented.** Review and merge pending; not deployed to staging or production. Deployment follows owner merge, green main CI/GHCR images, then staging verification before production |
-| AI | AI-001c, branch `ai/001c-integration`: the generation, settings and usage routes; AR/EN rendering from local templates, with refs re-linked inside IORP; three AR/EN screens under a new «Artificial intelligence» sidebar section (production summary, AI settings, AI usage). Also: the `ai:*` permissions for existing organizations (N-01, migration `f6a1b2r0`, an exception Ahmed approved); the activity-log words for AI settings (N-02); and the evaluation E01–E12 × AR/EN with R01–R09 on `fake`. Last of three PRs; `fake` provider only. Status of AI-001: **Merged** in PR #62 (`2aec9c7`), after Codex approval on `73e95ca`; deployment is not recorded here (report [AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)) | Claude Code | **Merged** in PR #62; deployment unverified |
+| AI | DOC-AI-001, branch `docs/ai-001-closure`: AI-001 closure in the status documents, the post-AI-001 agreements in [docs/ai/TASKS.md](../ai/TASKS.md#اتفاقات-ما-بعد-ai-001-أحمد-2026-122930), and the review and technology methodology rules in [AGENTS.md](../../AGENTS.md) (documentation only) | Claude Code | **Implemented**; Codex review pending |
+
+**AI-001 (AI Production Insights) is Merged:** AI-001a in #58, AI-001b in #59, AI-001c in #62 (`2aec9c7`).
+- The system evaluation with the `fake` adapter passed every threshold of the approved `fake` column ([AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)).
+- The model evaluation was not run.
+- The provider is `fake` only. AI-001 is not deployed, and `IORP_AI_ENABLED` defaults to false.
 
 ## Next (awaiting decision)
 
-1. AI data and provider policy (PDPL), including the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
-2. After AI-001c: the AI data and provider policy (item 1) before any real provider (the split and its acceptance criteria are in [the spec](../ai/architecture/AI-001-production-insights-spec.md) §12). Built with the `fake` provider and synthetic data; acceptance criteria AC-01…AC-13 in [the spec](../ai/architecture/AI-001-production-insights-spec.md). A real provider needs the policy decision (item 1) first. Phases and tasks: [docs/ai/ROADMAP.md](../ai/ROADMAP.md), [docs/ai/TASKS.md](../ai/TASKS.md).
-3. Open security items: R-SEC-13c (python-jose exception, review by 2027-01-18), R-SEC-11 (platform permission granularity), and a separate CI change that removes the obsolete starlette ignores and the picomatch rule (follow-up of SEC-DEP-001).
-4. Security and operations track: R-SEC-AUD, re-verify the remaining AUD-xx findings of the 2026-10-08 assessment. Separate from the AI track.
+1. **The AI data and provider policy (PDPL)**, decided through a Technology & Architecture Brief before any implementation. The brief keeps two decisions apart: where the model is hosted, and how IORP integrates with it (SDK or HTTP). It includes the allowlist of what may be sent (AI_READINESS §3). Ahmed decides. This blocks any AI call to an external provider. See [docs/ai/AI_READINESS.md](../ai/AI_READINESS.md).
+2. **Then AI-PREP-05…07:** technology and cost comparison, an isolated trial, and the decision to continue. The criterion for continuing is the value added over the deterministic baseline. Tasks: [docs/ai/TASKS.md](../ai/TASKS.md); phases: [docs/ai/ROADMAP.md](../ai/ROADMAP.md).
+3. **Then QA-001, the quality task** (planned, not started): Playwright in CI, the vitest timeout and the page-frame fallback, with their own acceptance criteria. The vitest timeout is diagnosed before it is changed. See [docs/ai/TASKS.md](../ai/TASKS.md).
+
+Separate from the AI track:
+- **Open security items:**
+  - R-SEC-13c: the python-jose exception, reviewed by 2027-01-18.
+  - R-SEC-13d: the Pillow exception, next review 2027-01-12.
+  - R-SEC-11: platform permission granularity.
+  - A separate CI change that removes the obsolete starlette ignores and the picomatch rule (follow-up of SEC-DEP-001).
+- **Security and operations track:** R-SEC-AUD, re-verifying the remaining AUD-xx findings of the 2026-10-08 assessment.
+
+## Deferred
+
+| Item | Where it goes |
+|------|---------------|
+| Playwright runs outside CI. The current Playwright tests use a mocked API, so there is no real end-to-end test from the UI to the server | QA-001 |
+| The vitest timeout in `procurement.test.tsx` | QA-001, diagnosed before any change |
+| The fallback title «التجاري» in the page frame | QA-001 |
+| Storing the response code in `AiUsageEvent`. The usage page derives the code from the status, and B-02 shows "—" | The real-provider integration task (agreement 2 in [docs/ai/TASKS.md](../ai/TASKS.md)) |
+| The model evaluation | AI-PREP-05…07, after the data and provider policy |
 
 ## History
 
@@ -45,6 +66,9 @@ Every row is **Merged** into `main`. Deployment is tracked under Current state.
 | 2026-11-09 → 11-15 | UI dialogs and mobile layout, HR drivers, forms, customers, users UX and offboarding, production backups | #6–#17 |
 | 2026-11-18 → 11-26 | Specification ranges, i18n shared enums, decimals, directory integrity, pickers, reschedule, pagination | #18–#32 |
 | 2026-11-27 → 12-03 | Unified record history, demand rework, bilingual user names, samples restructure | #33–#39 |
+| 2026-12-30 | Dashboard polish: production loss-reason translation fix; AR/EN quality and shipping indicator groups; top six shipping customers by dispatched gate weight in the selected period. No schema changes. Codex executed. No review is posted on the PR | #63 (`c79a72a`) |
+| 2026-12-30 | AI-001c: the generation, settings and usage routes; AR/EN rendering from local templates; three AR/EN screens (production summary, AI settings, AI usage); `ai:*` permissions for existing organizations (migration `f6a1b2r0`); the system evaluation E01–E12 × AR/EN and R01–R09 on `fake`. Codex round 1: Request changes (B-01 blocking; N-01 and N-02 notes), all addressed in `73e95ca`, then Approve on `73e95ca` (CI 9/9). Closes AI-001 | #62 (`2aec9c7`) |
+| 2026-12-29 | SEC-DEP-003: the Pillow exception GHSA-rr9w-vmjp-9cg9 (R-SEC-13d) was reviewed again. No patched release exists, so the exception stays, and the next review is 2027-01-12. Codex executed, Claude Code reviewed (Approve, CI 9/9) | #61 (`66ee77d`) |
 | 2026-12-23 | SEC-DEP-002: pypdf 6.21.4 → 7.2.0 (GHSA-vxwm-8m4v-3m2w); temporary Pillow exception GHSA-rr9w-vmjp-9cg9, review 2026-12-30 (R-SEC-13d). Codex executed, Claude Code reviewed (Approve, CI 9/9) | #60 (`690488f`) |
 | 2026-12-22 | AI-001b: AI per organization, `ai:*` permissions, usage ledger, reserve/settle under one organization lock, per-user rate limit, migration with downgrade test, five-scenario canary; Codex round 1 B-01/B-02 fixed, N-01/N-02 deferred to AI-001c, N-03 to the first real adapter | #59 (`f9376ea`) |
 | 2026-12-20 | AI-001a: the production insights contract, the `app/ai` boundaries (b13), two-organization isolation of the contract, the `fake` provider and the deterministic claim check; Codex review B-01…B-04 and N-12 closed | #58 (`ebc6ce5`) |

@@ -1,6 +1,6 @@
 # الحالة الحالية
 
-آخر تحديث: 2026-12-29. هذه لقطة فحص محلي وليست بيانًا عن الإنتاج.
+آخر تحديث: 2026-12-30. هذه لقطة فحص محلي وليست بيانًا عن الإنتاج.
 
 ## ما تحقق
 
@@ -13,13 +13,14 @@
 | تقييم الجاهزية (AI-PREP-01) | [AI_READINESS](AI_READINESS.md) | Merged (PR #54، `0d57043`). لا عائق معماري لحالة قراءة فقط؛ ثلاثة عوائق فعلية: سياسة البيانات، عقد core واختبار عزل، سجل استخدام |
 
 | تصميم AI-001 (AI-PREP-02…04) | [المواصفة](architecture/AI-001-production-insights-spec.md)، [ADR-011](../adr/ADR-011-ai-integration-boundaries.md)، [خطة التقييم](evaluations/AI-001-evaluation-plan.md) | Merged (ARCH-AI-003، #56 و#57). مواصفة قابلة للتنفيذ مستقلة عن المزوّد |
-| AI-001: AI Production Insights بالمحوّل `fake` | [TASKS](TASKS.md)، [تقرير التقييم](../verification/AI_001C_EVALUATION_2026-12-29.md) | **Implemented** (2026-12-29). AI-001a (#58) وAI-001b (#59) Merged، وAI-001c بانتظار مراجعة Codex. تقييم النظام بالمحوّل `fake` نجح بكل عتبات عمود `fake` المعتمد |
+| AI-001: AI Production Insights بالمحوّل `fake` | [TASKS](TASKS.md)، [تقرير التقييم](../verification/AI_001C_EVALUATION_2026-12-29.md) | **Merged**: AI-001a ([#58](https://github.com/AhmedBaabbad/iorp/pull/58))، وAI-001b ([#59](https://github.com/AhmedBaabbad/iorp/pull/59))، وAI-001c ([#62](https://github.com/AhmedBaabbad/iorp/pull/62)، `2aec9c7`). تقييم النظام (System Evaluation) بالمحوّل `fake` نجح بكل عتبات عمود `fake` المعتمد. تقييم النموذج لم يُجرَ |
 
 حالة المراحل والمهام في [ROADMAP](ROADMAP.md) و[TASKS](TASKS.md)؛ هذا الملف لا يكررها.
 
 ## ما لم يُثبت بعد
 
 - وجود ميزة AI عاملة في بيئة تشغيل: AI-001 لم يُنشر، و`IORP_AI_ENABLED` افتراضيًا false.
+- اختبار E2E حقيقي لكامل النظام: اختبارات Playwright الحالية بواجهة API وهمية، وتعمل خارج CI (QA-001).
 - أي مزوّد حقيقي: `fake` فقط.
 - **تقييم النموذج (Model Evaluation):** لم يُجرَ. مؤجل إلى ما بعد سياسة البيانات (AI-PREP-05…07).
 - جاهزية بيانات الاسترجاع أو اعتماد مشاركة البيانات.
@@ -28,4 +29,4 @@
 
 ## الخطوة التالية
 
-مراجعة Codex لـ AI-001c، ثم قرار أحمد في الدمج. بعده: سياسة البيانات والمزوّد (AI-PREP-05…07) قبل أي مزوّد حقيقي أو تقييم نموذج. لا تُسجل مهمة منجزة إلا مع دليل.
+قرار سياسة البيانات والمزوّد بإحاطة تقنية (Technology & Architecture Brief) قبل أي تنفيذ، ثم AI-PREP-05…07، ثم مهمة الجودة QA-001. الاتفاقات التي تحكم هذه الخطوات في [TASKS](TASKS.md#اتفاقات-ما-بعد-ai-001-أحمد-2026-122930). لا تُسجل مهمة منجزة إلا مع دليل.
