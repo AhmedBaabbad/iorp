@@ -27,6 +27,7 @@ Work states: **Implemented → Reviewed → Approved → Merged** ([AGENTS.md](.
 **AI-001 (AI Production Insights) is Merged:** AI-001a in #58, AI-001b in #59, AI-001c in #62 (`2aec9c7`).
 - The system evaluation with the `fake` adapter passed every threshold of the approved `fake` column ([AI_001C_EVALUATION_2026-12-29](../verification/AI_001C_EVALUATION_2026-12-29.md)).
 - The model evaluation was not run.
+- AI-001 جُرّبت يدويًا في بيئة أحمد المحلية بالمحوّل fake (2026-12-31): الإعدادات والتوليد والسجل تعمل. This is a manual check, not an automated E2E test.
 - The provider is `fake` only. AI-001 is not deployed, and `IORP_AI_ENABLED` defaults to false.
 
 ## Next (awaiting decision)
