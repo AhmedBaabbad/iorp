@@ -24,6 +24,30 @@ Status documents use these words, not "done", until the task is Merged.
   - **Deferred**, with the written reason.
 - A note that is missing from that list counts as open.
 - When no blocking note is left open, the reviewer approves without a new review round. Deferred non-blocking notes do not block approval.
+- The review is posted on the PR as a comment that states the decision (Approve / Request changes) and the commit that was reviewed. GitHub does not allow a formal approval from the PR author's own account.
+- Evidence in the PR description matches what the test actually runs, word for word. Anything checked by hand is stated as manual.
+
+## Technology methodology
+- **Technology & Architecture Brief, before implementation,** whenever a task adds a new dependency, a new architectural pattern or an external service. It covers:
+  - the technology (Arabic and English) and its category;
+  - its layer, L0–L12;
+  - the problem it solves;
+  - the alternatives, including a deterministic solution or adding nothing;
+  - the rationale, where it sits, and its dependencies;
+  - its license and pinned version;
+  - the trade-offs and the evaluation.
+
+  Otherwise one line is enough: «لا تقنية جديدة».
+- **Technology & Implementation Walkthrough, in every PR description,** written for a reader who has not seen the code. It covers:
+  - a file map split into Backend, Frontend, Tests and Docs, giving each file as new or changed, with its role in one line;
+  - the concepts and patterns used;
+  - the libraries and their versions, with new ones marked clearly;
+  - the main functions and classes, by file path and line number;
+  - the direction of dependencies and the data flow;
+  - the tests that prove each part;
+  - the lessons learned.
+
+  Code is referenced by file path and line number, never pasted.
 
 ## Architecture (see [ARCHITECTURE_BASELINE](docs/architecture/ARCHITECTURE_BASELINE.md))
 - A module never imports another module's models or services. Cross-module reads go through `backend/app/core/interfaces/*` (Protocol + `register_*` in `main.py`), with a boundary test.
